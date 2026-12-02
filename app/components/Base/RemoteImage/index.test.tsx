@@ -100,6 +100,8 @@ describe('RemoteImage', () => {
     let getSizeSpy: jest.SpyInstance;
 
     beforeEach(() => {
+      mockGetFormattedIpfsUrl.mockReset();
+      mockGetFormattedIpfsUrl.mockResolvedValue(undefined);
       getSizeSpy = jest
         .spyOn(Image, 'getSize')
         .mockImplementation((_uri, success) => success?.(400, 200));
@@ -119,6 +121,21 @@ describe('RemoteImage', () => {
 
     it('does not measure plain (non fadeIn) images', async () => {
       render(<RemoteImage source={{ uri: imageUri }} />);
+      // eslint-disable-next-line no-empty-function
+      await act(async () => {});
+
+      expect(getSizeSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not measure full-ratio SVG images', async () => {
+      render(
+        <RemoteImage
+          fadeIn
+          isTokenImage
+          isFullRatio
+          source={{ uri: 'https://example.com/nft.svg' }}
+        />,
+      );
       // eslint-disable-next-line no-empty-function
       await act(async () => {});
 
