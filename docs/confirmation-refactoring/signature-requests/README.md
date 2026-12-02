@@ -32,7 +32,7 @@
    - Personal Message Signature requests are handled by [PersonalMessageManager](https://github.com/MetaMask/core/blob/main/packages/message-manager/src/PersonalMessageManager.ts)
    - Typed Message Signature requests are handled by [TypedMessageManager](https://github.com/MetaMask/core/blob/main/packages/message-manager/src/TypedMessageManager.ts)
 
-2. [RootRPCMethodsUI](https://github.com/MetaMask/metamask-mobile/blob/main/app/components/Nav/Main/RootRPCMethodsUI.js) has event listeners defined to handle new un-approved message. It triggers the signature modal and renders one of the following components:
+2. [RootRPCMethodsUI](https://github.com/MetaMask/metamask-mobile/blob/main/app/components/Nav/Main/RootRPCMethodsUI.tsx) has event listeners defined to handle new un-approved message. It triggers the signature modal and renders one of the following components:
 
    - [MessageSign](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/UI/MessageSign)
    - [PersonalSign](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/UI/PersonalSign)
@@ -42,7 +42,7 @@
 
 ### Proposed Refactoring / Code Cleanup:
 
-1. [RootRPCMethodsUI](https://github.com/MetaMask/metamask-mobile/blob/main/app/components/Nav/Main/RootRPCMethodsUI.js): All Signature request related code from here should all be moved to a component `/app/components/Nav/UI/SignatureRequestBase`. This component will have events listeners for `un-approved messages` and render modal appropriately. `SignatureRequestBase` can be imported in `RootRPCMethodsUI`.
+1. [RootRPCMethodsUI](https://github.com/MetaMask/metamask-mobile/blob/main/app/components/Nav/Main/RootRPCMethodsUI.tsx): All Signature request related code from here should all be moved to a component `/app/components/Nav/UI/SignatureRequestBase`. This component will have events listeners for `un-approved messages` and render modal appropriately. `SignatureRequestBase` can be imported in `RootRPCMethodsUI`.
 2. Signature Request Components - [MessageSign](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/UI/MessageSign), [PersonalSign](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/UI/PersonalSign), [TypedSign](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/UI/TypedSign). The 3 components have a lot of code duplication:
    - `showWalletConnectNotification` this function is duplicated in 3 components. It can be moved to [SignatureRequest](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/UI/SignatureRequest)
      Additionally this is partially duplicated at many places in the app and should be moved to a re-usable utility function.

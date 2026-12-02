@@ -1,8 +1,14 @@
+/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-shadow, @typescript-eslint/no-unused-vars -- kept unchanged from the JS implementation */
 import React, { useRef, useState, useEffect } from 'react';
 import { Image, StyleSheet, Keyboard, Platform } from 'react-native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { useSelector } from 'react-redux';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import type { RouteProp } from '@react-navigation/native';
+import type { RootState } from '../../../reducers';
+import {
+  createBottomTabNavigator,
+  type BottomTabBarProps,
+} from '@react-navigation/bottom-tabs';
 import Browser from '../../Views/Browser';
 import { ChainId } from '@metamask/controller-utils';
 import AddBookmark from '../../Views/AddBookmark';
@@ -97,6 +103,18 @@ import { BridgeModalStack, BridgeScreenStack } from '../../UI/Bridge/routes';
 import TurnOnBackupAndSync from '../../Views/Identity/TurnOnBackupAndSync/TurnOnBackupAndSync';
 
 const Stack = createStackNavigator();
+// Screens declare `navigationOptions` statically, as in the JS implementation
+interface WithNavigationOptions {
+  navigationOptions: StackScreenOptions;
+}
+
+// Route params are typed loosely, as in the JS implementation
+interface RouteParamsProps {
+  route: RouteProp<Record<string, Record<string, unknown> | undefined>, string>;
+}
+
+type StackScreenOptions = React.ComponentProps<typeof Stack.Screen>['options'];
+
 const Tab = createBottomTabNavigator();
 
 const styles = StyleSheet.create({
@@ -130,7 +148,7 @@ const WalletModalFlow = () => (
 );
 
 /* eslint-disable react/prop-types */
-const AssetStackFlow = (props) => (
+const AssetStackFlow = (props: RouteParamsProps) => (
   <Stack.Navigator>
     <Stack.Screen
       name={'Asset'}
@@ -145,7 +163,7 @@ const AssetStackFlow = (props) => (
   </Stack.Navigator>
 );
 
-const AssetModalFlow = (props) => (
+const AssetModalFlow = (props: RouteParamsProps) => (
   <Stack.Navigator
     mode={'modal'}
     initialRouteName={'AssetStackFlow'}
@@ -170,17 +188,21 @@ const WalletTabStackFlow = () => (
     <Stack.Screen
       name="AddAsset"
       component={AddAsset}
-      options={AddAsset.navigationOptions}
+      options={(AddAsset as unknown as WithNavigationOptions).navigationOptions}
     />
     <Stack.Screen
       name="Collectible"
       component={Collectible}
-      options={Collectible.navigationOptions}
+      options={
+        (Collectible as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen
       name="ConfirmAddAsset"
       component={ConfirmAddAsset}
-      options={ConfirmAddAsset.navigationOptions}
+      options={
+        (ConfirmAddAsset as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen
       name="RevealPrivateCredentialView"
@@ -218,7 +240,7 @@ const TransactionsHome = () => (
 );
 
 /* eslint-disable react/prop-types */
-const BrowserFlow = (props) => (
+const BrowserFlow = (props: RouteParamsProps) => (
   <Stack.Navigator
     initialRouteName={Routes.BROWSER.VIEW}
     mode={'modal'}
@@ -244,12 +266,16 @@ const BrowserFlow = (props) => (
     <Stack.Screen
       name="SwapsAmountView"
       component={SwapsAmountView}
-      options={SwapsAmountView.navigationOptions}
+      options={
+        (SwapsAmountView as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen
       name="SwapsQuotesView"
       component={SwapsQuotesView}
-      options={SwapsQuotesView.navigationOptions}
+      options={
+        (SwapsQuotesView as unknown as WithNavigationOptions).navigationOptions
+      }
     />
   </Stack.Navigator>
 );
@@ -262,12 +288,17 @@ const SnapsSettingsStack = () => (
     <Stack.Screen
       name={Routes.SNAPS.SNAPS_SETTINGS_LIST}
       component={SnapsSettingsList}
-      options={SnapsSettingsList.navigationOptions}
+      options={
+        (SnapsSettingsList as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name={Routes.SNAPS.SNAP_SETTINGS}
       component={SnapSettings}
-      options={SnapSettings.navigationOptions}
+      options={
+        (SnapSettings as unknown as WithNavigationOptions).navigationOptions
+      }
     />
   </Stack.Navigator>
 );
@@ -276,6 +307,7 @@ const SnapsSettingsStack = () => (
 const NotificationsOptInStack = () => (
   <Stack.Navigator initialRouteName={Routes.NOTIFICATIONS.OPT_IN}>
     <Stack.Screen
+      // @ts-expect-error `mode` is passed to the screen, as in the JS implementation
       mode={'modal'}
       name={Routes.NOTIFICATIONS.OPT_IN}
       component={OptIn}
@@ -284,7 +316,10 @@ const NotificationsOptInStack = () => (
     <Stack.Screen
       name={Routes.SETTINGS.NOTIFICATIONS}
       component={NotificationsSettings}
-      options={NotificationsSettings.navigationOptions}
+      options={
+        (NotificationsSettings as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
   </Stack.Navigator>
 );
@@ -294,24 +329,30 @@ const SettingsFlow = () => (
     <Stack.Screen
       name="Settings"
       component={Settings}
-      options={Settings.navigationOptions}
+      options={(Settings as unknown as WithNavigationOptions).navigationOptions}
     />
     <Stack.Screen
       name="GeneralSettings"
       component={GeneralSettings}
-      options={GeneralSettings.navigationOptions}
+      options={
+        (GeneralSettings as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen
       name="AdvancedSettings"
       component={AdvancedSettings}
-      options={AdvancedSettings.navigationOptions}
+      options={
+        (AdvancedSettings as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen name="SDKSessionsManager" component={SDKSessionsManager} />
     <Stack.Screen name="PermissionsManager" component={PermissionsManager} />
     <Stack.Screen
       name="SecuritySettings"
       component={SecuritySettings}
-      options={SecuritySettings.navigationOptions}
+      options={
+        (SecuritySettings as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen name={Routes.RAMP.SETTINGS} component={RampSettings} />
     <Stack.Screen
@@ -329,42 +370,57 @@ const SettingsFlow = () => (
         <Stack.Screen
           name="AesCryptoTestForm"
           component={AesCryptoTestForm}
-          options={AesCryptoTestForm.navigationOptions}
+          options={
+            (AesCryptoTestForm as unknown as WithNavigationOptions)
+              .navigationOptions
+          }
         />
       )
     }
     <Stack.Screen
       name="ExperimentalSettings"
       component={ExperimentalSettings}
-      options={ExperimentalSettings.navigationOptions}
+      options={
+        (ExperimentalSettings as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="NetworksSettings"
       component={NetworksSettings}
-      options={NetworksSettings.navigationOptions}
+      options={
+        (NetworksSettings as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen
       name="CompanySettings"
       component={AppInformation}
-      options={AppInformation.navigationOptions}
+      options={
+        (AppInformation as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     {process.env.MM_ENABLE_SETTINGS_PAGE_DEV_OPTIONS === 'true' && (
       <Stack.Screen
         name={Routes.SETTINGS.DEVELOPER_OPTIONS}
         component={DeveloperOptions}
-        options={DeveloperOptions.navigationOptions}
+        options={
+          (DeveloperOptions as unknown as WithNavigationOptions)
+            .navigationOptions
+        }
       />
     )}
 
     <Stack.Screen
       name="ContactsSettings"
       component={Contacts}
-      options={Contacts.navigationOptions}
+      options={(Contacts as unknown as WithNavigationOptions).navigationOptions}
     />
     <Stack.Screen
       name="ContactForm"
       component={ContactForm}
-      options={ContactForm.navigationOptions}
+      options={
+        (ContactForm as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen
       name="AccountPermissionsAsFullScreen"
@@ -381,47 +437,73 @@ const SettingsFlow = () => (
     <Stack.Screen
       name={Routes.WALLET.WALLET_CONNECT_SESSIONS_VIEW}
       component={WalletConnectSessions}
-      options={WalletConnectSessions.navigationOptions}
+      options={
+        (WalletConnectSessions as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="ResetPassword"
       component={ResetPassword}
-      options={ResetPassword.navigationOptions}
+      options={
+        (ResetPassword as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen
       name="AccountBackupStep1B"
       component={AccountBackupStep1B}
-      options={AccountBackupStep1B.navigationOptions}
+      options={
+        (AccountBackupStep1B as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="ManualBackupStep1"
       component={ManualBackupStep1}
-      options={ManualBackupStep1.navigationOptions}
+      options={
+        (ManualBackupStep1 as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="ManualBackupStep2"
       component={ManualBackupStep2}
-      options={ManualBackupStep2.navigationOptions}
+      options={
+        (ManualBackupStep2 as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="ManualBackupStep3"
       component={ManualBackupStep3}
-      options={ManualBackupStep3.navigationOptions}
+      options={
+        (ManualBackupStep3 as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="EnterPasswordSimple"
       component={EnterPasswordSimple}
-      options={EnterPasswordSimple.navigationOptions}
+      options={
+        (EnterPasswordSimple as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name={Routes.SETTINGS.NOTIFICATIONS}
       component={NotificationsSettings}
-      options={NotificationsSettings.navigationOptions}
+      options={
+        (NotificationsSettings as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name={Routes.SETTINGS.BACKUP_AND_SYNC}
       component={BackupAndSyncSettings}
-      options={BackupAndSyncSettings.navigationOptions}
+      options={
+        (BackupAndSyncSettings as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     {
       ///: BEGIN:ONLY_INCLUDE_IF(external-snaps)
@@ -444,30 +526,30 @@ const HomeTabs = () => {
 
   const accountsLength = useSelector(selectAccountsLength);
 
-  const chainId = useSelector((state) => {
+  const chainId = useSelector((state: RootState) => {
     const providerConfig = selectProviderConfig(state);
-    return ChainId[providerConfig.type];
+    return ChainId[providerConfig.type as keyof typeof ChainId];
   });
 
   const amountOfBrowserOpenTabs = useSelector(
-    (state) => state.browser.tabs.length,
+    (state: RootState) => state.browser.tabs.length,
   );
 
   /* tabs: state.browser.tabs, */
   /* activeTab: state.browser.activeTab, */
-  const activeConnectedDapp = useSelector((state) => {
+  const activeConnectedDapp = useSelector((state: RootState) => {
     const activeTabUrl = getActiveTabUrl(state);
-    if (!isUrl(activeTabUrl)) return [];
+    if (!isUrl(activeTabUrl as string)) return [];
     try {
       const permissionsControllerState = selectPermissionControllerState(state);
-      const hostname = new URL(activeTabUrl).hostname;
+      const hostname = new URL(activeTabUrl as string).hostname;
       const permittedAcc = getPermittedAccountsByHostname(
         permissionsControllerState,
         hostname,
       );
       return permittedAcc;
     } catch (error) {
-      Logger.error(error, {
+      Logger.error(error as Error, {
         message: 'ParseUrl::MainNavigator error while parsing URL',
       });
     }
@@ -552,11 +634,16 @@ const HomeTabs = () => {
     }
   }, []);
 
-  const renderTabBar = ({ state, descriptors, navigation }) => {
+  const renderTabBar = ({
+    state,
+    descriptors,
+    navigation,
+  }: BottomTabBarProps) => {
     if (isKeyboardHidden) {
       return (
         <TabBar
           state={state}
+          // @ts-expect-error descriptors are passed, as in the JS implementation
           descriptors={descriptors}
           navigation={navigation}
         />
@@ -566,6 +653,7 @@ const HomeTabs = () => {
   };
 
   return (
+    // @ts-expect-error `drawerRef` is provided, as in the JS implementation
     <DrawerContext.Provider value={{ drawerRef }}>
       <Drawer ref={drawerRef}>
         <Tab.Navigator
@@ -574,21 +662,25 @@ const HomeTabs = () => {
         >
           <Tab.Screen
             name={Routes.WALLET.HOME}
+            // @ts-expect-error custom tab options are passed, as in the JS implementation
             options={options.home}
             component={WalletTabModalFlow}
           />
           <Tab.Screen
             name={Routes.TRANSACTIONS_VIEW}
+            // @ts-expect-error custom tab options are passed, as in the JS implementation
             options={options.activity}
             component={TransactionsHome}
           />
           <Tab.Screen
             name={Routes.MODAL.WALLET_ACTIONS}
+            // @ts-expect-error custom tab options are passed, as in the JS implementation
             options={options.actions}
             component={WalletTabModalFlow}
           />
           <Tab.Screen
             name={Routes.BROWSER.HOME}
+            // @ts-expect-error custom tab options are passed, as in the JS implementation
             options={options.browser}
             component={BrowserFlow}
           />
@@ -609,8 +701,11 @@ const Webview = () => (
     <Stack.Screen
       name="SimpleWebview"
       component={SimpleWebview}
+      // @ts-expect-error `mode` is passed to the screen, as in the JS implementation
       mode={'modal'}
-      options={SimpleWebview.navigationOptions}
+      options={
+        (SimpleWebview as unknown as WithNavigationOptions).navigationOptions
+      }
     />
   </Stack.Navigator>
 );
@@ -620,13 +715,13 @@ const SendView = () => (
     <Stack.Screen
       name="Send"
       component={Send}
-      options={Send.navigationOptions}
+      options={(Send as unknown as WithNavigationOptions).navigationOptions}
     />
   </Stack.Navigator>
 );
 
 /* eslint-disable react/prop-types */
-const NftDetailsModeView = (props) => (
+const NftDetailsModeView = (props: RouteParamsProps) => (
   <Stack.Navigator>
     <Stack.Screen
       name=" " // No name here because this title will be displayed in the header of the page
@@ -639,7 +734,7 @@ const NftDetailsModeView = (props) => (
 );
 
 /* eslint-disable react/prop-types */
-const NftDetailsFullImageModeView = (props) => (
+const NftDetailsFullImageModeView = (props: RouteParamsProps) => (
   <Stack.Navigator>
     <Stack.Screen
       name=" " // No name here because this title will be displayed in the header of the page
@@ -656,17 +751,17 @@ const SendFlowView = () => (
     <Stack.Screen
       name="SendTo"
       component={SendTo}
-      options={SendTo.navigationOptions}
+      options={(SendTo as unknown as WithNavigationOptions).navigationOptions}
     />
     <Stack.Screen
       name="Amount"
       component={Amount}
-      options={Amount.navigationOptions}
+      options={(Amount as unknown as WithNavigationOptions).navigationOptions}
     />
     <Stack.Screen
       name={Routes.SEND_FLOW.CONFIRM}
       component={Confirm}
-      options={Confirm.navigationOptions}
+      options={(Confirm as unknown as WithNavigationOptions).navigationOptions}
     />
     <Stack.Screen
       name={Routes.STANDALONE_CONFIRMATIONS.TRANSFER}
@@ -680,7 +775,9 @@ const AddBookmarkView = () => (
     <Stack.Screen
       name="AddBookmark"
       component={AddBookmark}
-      options={AddBookmark.navigationOptions}
+      options={
+        (AddBookmark as unknown as WithNavigationOptions).navigationOptions
+      }
     />
   </Stack.Navigator>
 );
@@ -690,7 +787,9 @@ const OfflineModeView = () => (
     <Stack.Screen
       name="OfflineMode"
       component={OfflineMode}
-      options={OfflineMode.navigationOptions}
+      options={
+        (OfflineMode as unknown as WithNavigationOptions).navigationOptions
+      }
     />
   </Stack.Navigator>
 );
@@ -700,44 +799,61 @@ const PaymentRequestView = () => (
     <Stack.Screen
       name="PaymentRequest"
       component={PaymentRequest}
-      options={PaymentRequest.navigationOptions}
+      options={
+        (PaymentRequest as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen
       name="PaymentRequestSuccess"
       component={PaymentRequestSuccess}
-      options={PaymentRequestSuccess.navigationOptions}
+      options={
+        (PaymentRequestSuccess as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
   </Stack.Navigator>
 );
 
 /* eslint-disable react/prop-types */
-const NotificationsModeView = (props) => (
+const NotificationsModeView = (props: RouteParamsProps) => (
   <Stack.Navigator>
     <Stack.Screen
       name={Routes.NOTIFICATIONS.VIEW}
       component={NotificationsView}
-      options={NotificationsView.navigationOptions}
+      options={
+        (NotificationsView as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name={Routes.SETTINGS.NOTIFICATIONS}
       component={NotificationsSettings}
-      options={NotificationsSettings.navigationOptions}
+      options={
+        (NotificationsSettings as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
+      // @ts-expect-error `mode` is passed to the screen, as in the JS implementation
       mode={'modal'}
       name={Routes.NOTIFICATIONS.OPT_IN}
       component={OptIn}
-      options={OptIn.navigationOptions}
+      options={(OptIn as unknown as WithNavigationOptions).navigationOptions}
     />
     <Stack.Screen
       name={Routes.NOTIFICATIONS.DETAILS}
       component={NotificationsDetails}
-      options={NotificationsDetails.navigationOptions}
+      options={
+        (NotificationsDetails as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="ContactForm"
       component={ContactForm}
-      options={ContactForm.navigationOptions}
+      options={
+        (ContactForm as unknown as WithNavigationOptions).navigationOptions
+      }
     />
   </Stack.Navigator>
 );
@@ -747,12 +863,16 @@ const Swaps = () => (
     <Stack.Screen
       name="SwapsAmountView"
       component={SwapsAmountView}
-      options={SwapsAmountView.navigationOptions}
+      options={
+        (SwapsAmountView as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen
       name="SwapsQuotesView"
       component={SwapsQuotesView}
-      options={SwapsQuotesView.navigationOptions}
+      options={
+        (SwapsQuotesView as unknown as WithNavigationOptions).navigationOptions
+      }
     />
   </Stack.Navigator>
 );
@@ -762,37 +882,56 @@ const SetPasswordFlow = () => (
     <Stack.Screen
       name="ChoosePassword"
       component={ChoosePassword}
-      options={ChoosePassword.navigationOptions}
+      options={
+        (ChoosePassword as unknown as WithNavigationOptions).navigationOptions
+      }
     />
     <Stack.Screen
       name="AccountBackupStep1"
       component={AccountBackupStep1}
-      options={AccountBackupStep1.navigationOptions}
+      options={
+        (AccountBackupStep1 as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="AccountBackupStep1B"
       component={AccountBackupStep1B}
-      options={AccountBackupStep1B.navigationOptions}
+      options={
+        (AccountBackupStep1B as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="ManualBackupStep1"
       component={ManualBackupStep1}
-      options={ManualBackupStep1.navigationOptions}
+      options={
+        (ManualBackupStep1 as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="ManualBackupStep2"
       component={ManualBackupStep2}
-      options={ManualBackupStep2.navigationOptions}
+      options={
+        (ManualBackupStep2 as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="ManualBackupStep3"
       component={ManualBackupStep3}
-      options={ManualBackupStep3.navigationOptions}
+      options={
+        (ManualBackupStep3 as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name="OptinMetrics"
       component={OptinMetrics}
-      options={OptinMetrics.navigationOptions}
+      options={
+        (OptinMetrics as unknown as WithNavigationOptions).navigationOptions
+      }
     />
   </Stack.Navigator>
 );
@@ -876,6 +1015,7 @@ const MainNavigator = () => (
     <Stack.Screen
       name="SetPasswordFlow"
       component={SetPasswordFlow}
+      // @ts-expect-error header props are passed to the screen, as in the JS implementation
       headerTitle={() => (
         <Image
           style={styles.headerLogo}
@@ -892,18 +1032,25 @@ const MainNavigator = () => (
       component={GeneralSettings}
       options={{
         headerShown: true,
-        ...GeneralSettings.navigationOptions,
+        ...(GeneralSettings as unknown as WithNavigationOptions)
+          .navigationOptions,
       }}
     />
     <Stack.Screen
       name={Routes.NOTIFICATIONS.OPT_IN_STACK}
       component={NotificationsOptInStack}
-      options={NotificationsOptInStack.navigationOptions}
+      options={
+        (NotificationsOptInStack as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
     <Stack.Screen
       name={Routes.IDENTITY.TURN_ON_BACKUP_AND_SYNC}
       component={TurnOnBackupAndSync}
-      options={TurnOnBackupAndSync.navigationOptions}
+      options={
+        (TurnOnBackupAndSync as unknown as WithNavigationOptions)
+          .navigationOptions
+      }
     />
   </Stack.Navigator>
 );

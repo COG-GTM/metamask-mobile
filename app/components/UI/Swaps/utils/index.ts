@@ -43,7 +43,7 @@ if (__DEV__) {
   allowedChainIds.push(...allowedTestnetChainIds);
 }
 
-export function isSwapsAllowed(chainId) {
+export function isSwapsAllowed(chainId: string) {
   if (!AppConstants.SWAPS.ACTIVE) {
     return false;
   }
@@ -57,19 +57,28 @@ export function isSwapsAllowed(chainId) {
   }
   ///: END:ONLY_INCLUDE_IF(keyring-snaps)
 
-  return allowedChainIds.includes(chainId);
+  return (allowedChainIds as string[]).includes(chainId);
 }
 
-export function isSwapsNativeAsset(token) {
+export function isSwapsNativeAsset(
+  token: { address?: string } | null | undefined,
+) {
   return (
     Boolean(token) && token?.address === swapsUtils.NATIVE_SWAPS_TOKEN_ADDRESS
   );
 }
 
-export function isDynamicToken(token) {
+interface DynamicTokenCandidate {
+  occurrences?: number;
+  aggregators: string[];
+}
+
+export function isDynamicToken(
+  token: DynamicTokenCandidate | null | undefined,
+) {
   return (
     Boolean(token) &&
-    token.occurrences === 1 &&
+    (token as DynamicTokenCandidate).occurrences === 1 &&
     token?.aggregators.length === 1 &&
     token.aggregators[0] === 'dynamic'
   );
@@ -84,12 +93,12 @@ export function isDynamicToken(token) {
  * @param {array} tokens Tokens selected for trade
  * @return {object} Object containing sourceTokenAddress, destinationTokenAddress, sourceAmount and slippage
  */
-export function setQuotesNavigationsParams(
-  sourceTokenAddress,
-  destinationTokenAddress,
-  sourceAmount,
-  slippage,
-  tokens = [],
+export function setQuotesNavigationsParams<T = unknown>(
+  sourceTokenAddress: string,
+  destinationTokenAddress: string,
+  sourceAmount: string,
+  slippage: string | number,
+  tokens: T[] = [],
 ) {
   return {
     sourceTokenAddress,
@@ -104,7 +113,17 @@ export function setQuotesNavigationsParams(
  * Gets required parameters for Swaps Quotes View
  * @return {object} Object containing sourceTokenAddress, destinationTokenAddress, sourceAmount and slippage
  */
-export function getQuotesNavigationsParams(route) {
+export interface QuotesNavigationParams {
+  slippage?: string | number;
+  sourceTokenAddress?: string;
+  destinationTokenAddress?: string;
+  sourceAmount?: string;
+  tokens?: unknown[];
+}
+
+export function getQuotesNavigationsParams(route: {
+  params?: QuotesNavigationParams;
+}) {
   const slippage = route.params?.slippage ?? 1;
   const sourceTokenAddress = route.params?.sourceTokenAddress ?? '';
   const destinationTokenAddress = route.params?.destinationTokenAddress ?? '';
@@ -131,7 +150,7 @@ export function getQuotesNavigationsParams(route) {
  * @param {string} networkClientId Current network client ID
  * @param {boolean} enableGasIncludedQuotes Enable quotes with gas included
  */
-export function getFetchParams({
+export function getFetchParams<T extends { address: string }>({
   slippage = 1,
   sourceToken,
   destinationToken,
@@ -139,6 +158,14 @@ export function getFetchParams({
   walletAddress,
   networkClientId,
   enableGasIncludedQuotes,
+}: {
+  slippage?: string | number;
+  sourceToken: T;
+  destinationToken: T;
+  sourceAmount: string;
+  walletAddress: string;
+  networkClientId: string;
+  enableGasIncludedQuotes?: boolean;
 }) {
   return {
     slippage,
@@ -156,17 +183,19 @@ export function getFetchParams({
 }
 
 export function useRatio(
-  numeratorAmount,
-  numeratorDecimals,
-  denominatorAmount,
-  denominatorDecimals,
+  numeratorAmount: BigNumber.Value | undefined,
+  numeratorDecimals: number | undefined,
+  denominatorAmount: BigNumber.Value | undefined,
+  denominatorDecimals: number | undefined,
 ) {
   const ratio = useMemo(
     () =>
-      new BigNumber(numeratorAmount)
-        .dividedBy(denominatorAmount)
+      new BigNumber(numeratorAmount as BigNumber.Value)
+        .dividedBy(denominatorAmount as BigNumber.Value)
         .multipliedBy(
-          new BigNumber(10).pow(denominatorDecimals - numeratorDecimals),
+          new BigNumber(10).pow(
+            (denominatorDecimals as number) - (numeratorDecimals as number),
+          ),
         ),
     [
       denominatorAmount,
@@ -179,7 +208,7 @@ export function useRatio(
   return ratio;
 }
 
-export function getErrorMessage(errorKey) {
+export function getErrorMessage(errorKey?: string) {
   const { SwapsError } = swapsUtils;
   const errorAction =
     errorKey === SwapsError.QUOTES_EXPIRED_ERROR
@@ -212,7 +241,7 @@ export function getErrorMessage(errorKey) {
   }
 }
 
-export function getQuotesSourceMessage(type) {
+export function getQuotesSourceMessage(type?: string) {
   switch (type) {
     case 'DEX': {
       return [
@@ -259,6 +288,10 @@ export function shouldShowMaxBalanceLink({
   sourceToken,
   shouldUseSmartTransaction,
   hasBalance,
+}: {
+  sourceToken?: { symbol?: string | null; address?: string } | null;
+  shouldUseSmartTransaction?: boolean;
+  hasBalance?: boolean;
 }) {
   if (!sourceToken?.symbol || !hasBalance) {
     return false;

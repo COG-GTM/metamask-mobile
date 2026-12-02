@@ -1,7 +1,7 @@
+/* eslint-disable @typescript-eslint/no-shadow -- kept unchanged from the JS implementation */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 
 import { Alert } from 'react-native';
-import PropTypes from 'prop-types';
 import { connect, useSelector } from 'react-redux';
 import { ethers } from 'ethers';
 import abi from 'human-standard-token-abi';
@@ -33,7 +33,10 @@ import { query } from '@metamask/controller-utils';
 import BigNumber from 'bignumber.js';
 import { toLowerCaseEquals } from '../../../util/general';
 import { KEYSTONE_TX_CANCELED } from '../../../constants/error';
-import { MetaMetricsEvents } from '../../../core/Analytics';
+import {
+  MetaMetricsEvents,
+  type IMetaMetricsEvent,
+} from '../../../core/Analytics';
 import {
   getAddressAccountType,
   isHardwareAccount,
@@ -80,6 +83,11 @@ import SnapDialogApproval from '../../Snaps/SnapDialogApproval/SnapDialogApprova
 import SnapAccountCustomNameApproval from '../../Approvals/SnapAccountCustomNameApproval';
 ///: END:ONLY_INCLUDE_IF
 
+import type { NavigationProp, ParamListBase } from '@react-navigation/native';
+import type { Dispatch } from 'redux';
+import type { RootState } from '../../../reducers';
+import type { TransactionMeta } from '@metamask/transaction-controller';
+
 const hstInterface = new ethers.utils.Interface(abi);
 
 function useSwapsTransactions() {
@@ -89,11 +97,30 @@ function useSwapsTransactions() {
   return useMemo(() => swapTransactions ?? {}, [swapTransactions]);
 }
 
-export const useSwapConfirmedEvent = ({ trackSwaps }) => {
-  const [transactionMetaIdsForListening, setTransactionMetaIdsForListening] =
-    useState([]);
+type SwapsTransactionsMap = ReturnType<typeof useSwapsTransactions>;
 
-  const addTransactionMetaIdForListening = useCallback((txMetaId) => {
+type TrackSwaps = (
+  event: IMetaMetricsEvent,
+  transactionMeta: TransactionMeta,
+  swapsTransactions: SwapsTransactionsMap,
+) => Promise<void>;
+
+interface TransferAsset {
+  address?: string;
+  symbol?: string;
+  decimals?: number | string | BN;
+  [key: string]: unknown;
+}
+
+export const useSwapConfirmedEvent = ({
+  trackSwaps,
+}: {
+  trackSwaps: TrackSwaps;
+}) => {
+  const [transactionMetaIdsForListening, setTransactionMetaIdsForListening] =
+    useState<string[]>([]);
+
+  const addTransactionMetaIdForListening = useCallback((txMetaId: string) => {
     setTransactionMetaIdsForListening((transactionMetaIdsForListening) => [
       ...transactionMetaIdsForListening,
       txMetaId,
@@ -132,9 +159,22 @@ export const useSwapConfirmedEvent = ({ trackSwaps }) => {
   };
 };
 
-const RootRPCMethodsUI = (props) => {
+interface RootRPCMethodsUIOwnProps {
+  /**
+   * Object that represents the navigator
+   */
+  navigation: NavigationProp<ParamListBase>;
+}
+
+type RootRPCMethodsUIProps = RootRPCMethodsUIOwnProps &
+  ReturnType<typeof mapStateToProps> &
+  ReturnType<typeof mapDispatchToProps>;
+
+const RootRPCMethodsUI = (props: RootRPCMethodsUIProps) => {
   const { trackEvent, createEventBuilder } = useMetrics();
-  const [transactionModalType, setTransactionModalType] = useState(undefined);
+  const [transactionModalType, setTransactionModalType] = useState<
+    TransactionModalType | undefined
+  >(undefined);
   const tokenList = useSelector(selectTokenList);
   const setTransactionObject = props.setTransactionObject;
   const setEtherTransaction = props.setEtherTransaction;
@@ -144,7 +184,11 @@ const RootRPCMethodsUI = (props) => {
   };
 
   const trackSwaps = useCallback(
-    async (event, transactionMeta, swapsTransactions) => {
+    async (
+      event: IMetaMetricsEvent,
+      transactionMeta: TransactionMeta,
+      swapsTransactions: SwapsTransactionsMap,
+    ) => {
       try {
         const { TransactionController, SmartTransactionsController } =
           Engine.context;
@@ -185,6 +229,7 @@ const RootRPCMethodsUI = (props) => {
           receipt,
           approvalReceipt,
           transactionMeta?.txParams,
+          // @ts-expect-error txParams may be undefined, as in the JS implementation
           approvalTransaction?.txParams,
           swapTransaction.destinationToken,
           ethAccountBalance,
@@ -198,6 +243,7 @@ const RootRPCMethodsUI = (props) => {
           .toFixed(2)}%`;
         const quoteVsExecutionRatio = `${swapsUtils
           .calcTokenAmount(
+            // @ts-expect-error token amount is a hex string, as in the JS implementation
             tokensReceived || '0x0',
             swapTransaction.destinationTokenDecimals,
           )
@@ -205,6 +251,7 @@ const RootRPCMethodsUI = (props) => {
           .times(100)
           .toFixed(2)}%`;
         const tokenToAmountReceived = swapsUtils.calcTokenAmount(
+          // @ts-expect-error token amount is a hex string, as in the JS implementation
           tokensReceived,
           swapTransaction.destinationToken.decimals,
         );
@@ -229,6 +276,7 @@ const RootRPCMethodsUI = (props) => {
         });
 
         const smartTransactionMetricsProperties =
+          // @ts-expect-error called with two arguments, as in the JS implementation
           getSmartTransactionMetricsProperties(
             SmartTransactionsController,
             transactionMeta,
@@ -262,15 +310,17 @@ const RootRPCMethodsUI = (props) => {
 
         trackEvent(
           createEventBuilder(event)
+            // @ts-expect-error swap analytics properties are passed, as in the JS implementation
             .addProperties({ ...parameters })
             .addSensitiveProperties({ ...sensitiveParameters })
             .build(),
         );
       } catch (e) {
-        Logger.error(e, MetaMetricsEvents.SWAP_TRACKING_FAILED);
+        Logger.error(e as Error, MetaMetricsEvents.SWAP_TRACKING_FAILED);
         trackEvent(
           createEventBuilder(MetaMetricsEvents.SWAP_TRACKING_FAILED)
             .addProperties({
+              // @ts-expect-error the error is tracked, as in the JS implementation
               error: e,
             })
             .build(),
@@ -291,7 +341,7 @@ const RootRPCMethodsUI = (props) => {
   const swapsTransactions = useSwapsTransactions();
 
   const autoSign = useCallback(
-    async (transactionMeta) => {
+    async (transactionMeta: TransactionMeta) => {
       const { KeyringController } = Engine.context;
       const { id: transactionId } = transactionMeta;
 
@@ -302,6 +352,7 @@ const RootRPCMethodsUI = (props) => {
             if (transactionMeta.status === 'submitted') {
               NotificationManager.watchSubmittedTransaction({
                 ...transactionMeta,
+                // @ts-expect-error `assetType` is read from txParams, as in the JS implementation
                 assetType: transactionMeta.txParams.assetType,
               });
             } else {
@@ -338,6 +389,7 @@ const RootRPCMethodsUI = (props) => {
               deviceId,
               // eslint-disable-next-line no-empty-function
               onConfirmationComplete: () => {},
+              // @ts-expect-error `type` is passed, as in the JS implementation
               type: 'signTransaction',
             }),
           );
@@ -346,15 +398,18 @@ const RootRPCMethodsUI = (props) => {
         }
       } catch (error) {
         if (
-          !error?.message.startsWith(KEYSTONE_TX_CANCELED) &&
-          !error?.message.startsWith(STX_NO_HASH_ERROR)
+          !(error as Error)?.message.startsWith(KEYSTONE_TX_CANCELED) &&
+          !(error as Error)?.message.startsWith(STX_NO_HASH_ERROR)
         ) {
           Alert.alert(
             strings('transactions.transaction_error'),
-            error && error.message,
+            (error && (error as Error).message) as string | undefined,
             [{ text: strings('navigation.ok') }],
           );
-          Logger.error(error, 'error while trying to send transaction (Main)');
+          Logger.error(
+            error as Error,
+            'error while trying to send transaction (Main)',
+          );
         } else {
           trackEvent(
             createEventBuilder(
@@ -375,7 +430,7 @@ const RootRPCMethodsUI = (props) => {
   );
 
   const onUnapprovedTransaction = useCallback(
-    async (transactionMetaOriginal) => {
+    async (transactionMetaOriginal: TransactionMeta) => {
       const transactionMeta = cloneDeep(transactionMetaOriginal);
 
       if (transactionMeta.origin === TransactionTypes.MMM) return;
@@ -399,7 +454,9 @@ const RootRPCMethodsUI = (props) => {
           txParams: { value, gas, gasPrice, data },
         } = transactionMeta;
         const { AssetsContractController } = Engine.context;
+        // @ts-expect-error txParams are mutated with BN values, as in the JS implementation
         transactionMeta.txParams.gas = hexToBN(gas);
+        // @ts-expect-error txParams are mutated with BN values, as in the JS implementation
         transactionMeta.txParams.gasPrice = gasPrice && hexToBN(gasPrice);
 
         if (
@@ -410,8 +467,8 @@ const RootRPCMethodsUI = (props) => {
           (await getMethodData(data, networkClientId)).name ===
             TOKEN_METHOD_TRANSFER
         ) {
-          let asset = props.tokens.find(({ address }) =>
-            toLowerCaseEquals(address, to),
+          let asset: TransferAsset | undefined = props.tokens.find(
+            ({ address }) => toLowerCaseEquals(address, to),
           );
           if (!asset) {
             // try to lookup contract by lowercased address `to`
@@ -438,11 +495,18 @@ const RootRPCMethodsUI = (props) => {
           const tokenValue = getTokenValueParam(tokenData);
           const toAddress = getTokenAddressParam(tokenData);
           const tokenAmount =
-            tokenData && calcTokenAmount(tokenValue, asset.decimals).toFixed();
+            tokenData &&
+            calcTokenAmount(
+              // @ts-expect-error token value may be undefined, as in the JS implementation
+              tokenValue,
+              (asset as TransferAsset).decimals as string | number,
+            ).toFixed();
 
+          // @ts-expect-error txParams are mutated with BN values, as in the JS implementation
           transactionMeta.txParams.value = hexToBN(
             getTokenValueParamAsHex(tokenData),
           );
+          // @ts-expect-error `readableValue` is added to txParams, as in the JS implementation
           transactionMeta.txParams.readableValue = tokenAmount;
           transactionMeta.txParams.to = toAddress;
 
@@ -456,7 +520,9 @@ const RootRPCMethodsUI = (props) => {
             ...transactionMeta.txParams,
           });
         } else {
+          // @ts-expect-error txParams are mutated with BN values, as in the JS implementation
           transactionMeta.txParams.value = hexToBN(value);
+          // @ts-expect-error `readableValue` is added to txParams, as in the JS implementation
           transactionMeta.txParams.readableValue = fromWei(
             transactionMeta.txParams.value,
           );
@@ -510,7 +576,11 @@ const RootRPCMethodsUI = (props) => {
     initializeWalletConnect();
 
     return function cleanup() {
-      Engine.context.TokensController?.hub?.removeAllListeners();
+      (
+        Engine.context.TokensController as unknown as {
+          hub?: { removeAllListeners: () => void };
+        }
+      )?.hub?.removeAllListeners();
       WalletConnect?.hub?.removeAllListeners();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -552,38 +622,7 @@ const RootRPCMethodsUI = (props) => {
   );
 };
 
-RootRPCMethodsUI.propTypes = {
-  /**
-   * Object that represents the navigator
-   */
-  navigation: PropTypes.object,
-  /**
-   * Action that sets an ETH transaction
-   */
-  setEtherTransaction: PropTypes.func,
-  /**
-   * Action that sets a transaction
-   */
-  setTransactionObject: PropTypes.func,
-  /**
-   * Array of ERC20 assets
-   */
-  tokens: PropTypes.array,
-  /**
-   * Selected address
-   */
-  selectedAddress: PropTypes.string,
-  /**
-   * Chain id
-   */
-  chainId: PropTypes.string,
-  /**
-   * If smart transactions should be used
-   */
-  shouldUseSmartTransaction: PropTypes.bool,
-};
-
-const mapStateToProps = (state) => ({
+const mapStateToProps = (state: RootState) => ({
   selectedAddress: selectSelectedInternalAccountFormattedAddress(state),
   chainId: selectEvmChainId(state),
   tokens: selectTokens(state),
@@ -594,11 +633,13 @@ const mapStateToProps = (state) => ({
   ),
 });
 
-const mapDispatchToProps = (dispatch) => ({
-  setEtherTransaction: (transaction) =>
-    dispatch(setEtherTransaction(transaction)),
-  setTransactionObject: (transaction) =>
-    dispatch(setTransactionObject(transaction)),
+const mapDispatchToProps = (dispatch: Dispatch) => ({
+  setEtherTransaction: (
+    transaction: Parameters<typeof setEtherTransaction>[0],
+  ) => dispatch(setEtherTransaction(transaction)),
+  setTransactionObject: (
+    transaction: Parameters<typeof setTransactionObject>[0],
+  ) => dispatch(setTransactionObject(transaction)),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(RootRPCMethodsUI);

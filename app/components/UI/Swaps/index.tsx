@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-shadow -- kept unchanged from the JS implementation */
 import React, {
   useCallback,
   useEffect,
@@ -5,7 +6,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import PropTypes from 'prop-types';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -13,8 +13,17 @@ import {
   TouchableOpacity,
   InteractionManager,
 } from 'react-native';
-import { connect } from 'react-redux';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { connect, ConnectedProps } from 'react-redux';
+import {
+  useNavigation,
+  useRoute,
+  RouteProp,
+  ParamListBase,
+} from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
+import type { Dispatch } from 'redux';
+import type { Hex } from '@metamask/utils';
+import type { RootState } from '../../../reducers';
 import { View as AnimatableView } from 'react-native-animatable';
 import IonicIcon from 'react-native-vector-icons/Ionicons';
 import Logger from '../../../util/Logger';
@@ -67,6 +76,7 @@ import { toLowerCaseEquals } from '../../../util/general';
 import { AlertType } from '../../Base/Alert';
 import { isZero, gte } from '../../../util/lodash';
 import { useTheme } from '../../../util/theme';
+import type { Colors } from '../../../util/theme/models';
 import {
   selectEvmChainId,
   selectEvmNetworkConfigurationsByChainId,
@@ -87,7 +97,7 @@ import { useMetrics } from '../../../components/hooks/useMetrics';
 import { getSwapsLiveness } from '../../../reducers/swaps/utils';
 import { selectShouldUseSmartTransaction } from '../../../selectors/smartTransactionsController';
 import { useStablecoinsDefaultSlippage } from './useStablecoinsDefaultSlippage';
-const createStyles = (colors) =>
+const createStyles = (colors: Colors) =>
   StyleSheet.create({
     container: { backgroundColor: colors.background.default },
     screen: {
@@ -180,6 +190,80 @@ const SWAPS_NATIVE_ADDRESS = swapsUtils.NATIVE_SWAPS_TOKEN_ADDRESS;
 const TOKEN_MINIMUM_SOURCES = 1;
 const MAX_TOP_ASSETS = 20;
 
+// Swaps tokens are typed loosely, as in the JS implementation
+type SwapsToken = Record<string, unknown> & {
+  address: string;
+  symbol: string;
+  decimals: number;
+  name?: string;
+  iconUrl?: string;
+  occurrences: number;
+  aggregators: string[];
+};
+
+interface SwapsRouteParams {
+  sourceToken?: string;
+  destinationToken?: string;
+  sourcePage?: string;
+}
+
+const mapStateToProps = (state: RootState) => ({
+  swapsTokens: swapsTokensSelector(state) as unknown as SwapsToken[],
+  swapsControllerTokens: swapsControllerTokens(state),
+  /**
+   * Map of accounts to information objects including balances
+   */
+  accountsByChainId: selectAccountsByChainId(state),
+  /**
+   * An object containing token balances for current account and network in the format address => balance
+   */
+  balances: selectContractBalances(state),
+  /**
+   * A string that represents the selected address
+   */
+  selectedAddress: selectSelectedInternalAccountFormattedAddress(state),
+  /**
+   * ETH to current currency conversion rate
+   */
+  conversionRate: selectConversionRate(state),
+  /**
+   * Currency code of the currently-active currency
+   */
+  currentCurrency: selectCurrentCurrency(state),
+  /**
+   * An object containing token exchange rates in the format address => exchangeRate
+   */
+  tokenExchangeRates: selectContractExchangeRates(state),
+  networkConfigurations: selectEvmNetworkConfigurationsByChainId(state),
+  /**
+   * Chain Id
+   */
+  chainId: selectEvmChainId(state),
+  selectedNetworkClientId: selectSelectedNetworkClientId(state),
+  tokensWithBalance: swapsTokensWithBalanceSelector(
+    state,
+  ) as unknown as SwapsToken[],
+  tokensTopAssets: swapsTopAssetsSelector(state) as unknown as SwapsToken[],
+  /**
+   * Whether to use smart transactions
+   */
+  shouldUseSmartTransaction: selectShouldUseSmartTransaction(
+    state,
+    selectEvmChainId(state),
+  ),
+});
+
+const mapDispatchToProps = (dispatch: Dispatch) => ({
+  setLiveness: (
+    chainId: Parameters<typeof setSwapsLiveness>[0],
+    featureFlags: Parameters<typeof setSwapsLiveness>[1],
+  ) => dispatch(setSwapsLiveness(chainId, featureFlags)),
+});
+
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+type SwapsAmountViewProps = ConnectedProps<typeof connector>;
+
 function SwapsAmountView({
   swapsTokens,
   swapsControllerTokens,
@@ -196,22 +280,25 @@ function SwapsAmountView({
   currentCurrency,
   setLiveness,
   shouldUseSmartTransaction,
-}) {
+}: SwapsAmountViewProps) {
   const accounts = accountsByChainId[chainId];
-  const navigation = useNavigation();
-  const route = useRoute();
+  const navigation = useNavigation<StackNavigationProp<ParamListBase>>();
+  const route =
+    useRoute<RouteProp<Record<string, SwapsRouteParams | undefined>, string>>();
   const { colors } = useTheme();
   const { trackEvent, createEventBuilder } = useMetrics();
   const styles = createStyles(colors);
 
-  const previousSelectedAddress = useRef();
+  const previousSelectedAddress = useRef<string>();
 
   const explorer = useBlockExplorer(networkConfigurations);
   const initialSource = route.params?.sourceToken ?? SWAPS_NATIVE_ADDRESS;
   const initialDestination = route.params?.destinationToken;
 
   const [amount, setAmount] = useState('0');
-  const [slippage, setSlippage] = useState(AppConstants.SWAPS.DEFAULT_SLIPPAGE);
+  const [slippage, setSlippage] = useState<number>(
+    AppConstants.SWAPS.DEFAULT_SLIPPAGE,
+  );
   const [isInitialLoadingTokens, setInitialLoadingTokens] = useState(false);
   const [, setLoadingTokens] = useState(false);
   const [isSourceSet, setIsSourceSet] = useState(() =>
@@ -223,15 +310,17 @@ function SwapsAmountView({
   );
   const [isDestinationSet, setIsDestinationSet] = useState(false);
 
-  const [sourceToken, setSourceToken] = useState(() =>
-    swapsTokens?.find((token) =>
-      toLowerCaseEquals(token.address, initialSource),
-    ),
+  // Tokens may be undefined/null at runtime, as in the JS implementation
+  const [sourceToken, setSourceToken] = useState<SwapsToken>(
+    () =>
+      swapsTokens?.find((token) =>
+        toLowerCaseEquals(token.address, initialSource),
+      ) as SwapsToken,
   );
-  const [destinationToken, setDestinationToken] = useState(
+  const [destinationToken, setDestinationToken] = useState<SwapsToken>(
     swapsTokens?.find((token) =>
       toLowerCaseEquals(token.address, initialDestination),
-    ),
+    ) as SwapsToken,
   );
 
   useStablecoinsDefaultSlippage({
@@ -242,7 +331,7 @@ function SwapsAmountView({
   });
 
   const [hasDismissedTokenAlert, setHasDismissedTokenAlert] = useState(true);
-  const [contractBalance, setContractBalance] = useState(null);
+  const [contractBalance, setContractBalance] = useState<string | null>(null);
   const [contractBalanceAsUnits, setContractBalanceAsUnits] = useState(
     safeNumberToBN(0),
   );
@@ -260,7 +349,13 @@ function SwapsAmountView({
   ] = useModalHandler(false);
 
   useEffect(() => {
-    navigation.setOptions(getSwapsAmountNavbar(navigation, route, colors));
+    navigation.setOptions(
+      getSwapsAmountNavbar(
+        navigation,
+        route as unknown as Parameters<typeof getSwapsAmountNavbar>[1],
+        colors,
+      ),
+    );
   }, [navigation, route, colors]);
 
   useEffect(() => {
@@ -271,7 +366,10 @@ function SwapsAmountView({
           AppConstants.SWAPS.CLIENT_ID,
         );
 
-        const liveness = getSwapsLiveness(featureFlags, chainId);
+        const liveness = getSwapsLiveness(
+          featureFlags as Parameters<typeof getSwapsLiveness>[0],
+          chainId,
+        );
         setLiveness(chainId, featureFlags);
 
         if (liveness) {
@@ -295,7 +393,10 @@ function SwapsAmountView({
           navigation.pop();
         }
       } catch (error) {
-        Logger.error(error, 'Swaps: error while fetching swaps liveness');
+        Logger.error(
+          error as Error,
+          'Swaps: error while fetching swaps liveness',
+        );
         setLiveness(chainId, null);
         navigation.pop();
       }
@@ -303,7 +404,7 @@ function SwapsAmountView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSource, chainId, navigation, setLiveness]);
 
-  const keypadViewRef = useRef(null);
+  const keypadViewRef = useRef<{ shake?: () => void }>(null);
 
   useEffect(() => {
     (async () => {
@@ -317,7 +418,7 @@ function SwapsAmountView({
         });
       } catch (error) {
         Logger.error(
-          error,
+          error as Error,
           'Swaps: Error while updating agg metadata and top assets in amount view',
         );
       }
@@ -343,7 +444,7 @@ function SwapsAmountView({
         setInitialLoadingTokens(false);
       } catch (error) {
         Logger.error(
-          error,
+          error as Error,
           'Swaps: Error while fetching tokens in amount view',
         );
       } finally {
@@ -366,7 +467,7 @@ function SwapsAmountView({
       setSourceToken(
         swapsTokens.find((token) =>
           toLowerCaseEquals(token.address, initialSource),
-        ),
+        ) as SwapsToken,
       );
     }
   }, [canSetAnInitialSourceToken, initialSource, swapsTokens]);
@@ -384,7 +485,7 @@ function SwapsAmountView({
       setDestinationToken(
         swapsTokens.find((token) =>
           toLowerCaseEquals(token.address, initialDestination),
-        ),
+        ) as SwapsToken,
       );
     }
   }, [canSetAnInitialTokenDestination, initialDestination, swapsTokens]);
@@ -395,7 +496,7 @@ function SwapsAmountView({
 
   const isTokenInBalances =
     sourceToken && !isSwapsNativeAsset(sourceToken)
-      ? safeToChecksumAddress(sourceToken.address) in balances
+      ? (safeToChecksumAddress(sourceToken.address) as string) in balances
       : false;
 
   useEffect(() => {
@@ -411,9 +512,11 @@ function SwapsAmountView({
         try {
           const balance = await AssetsContractController.getERC20BalanceOf(
             sourceToken.address,
-            selectedAddress,
+            selectedAddress as string,
           );
-          setContractBalanceAsUnits(balance);
+          setContractBalanceAsUnits(
+            balance as unknown as ReturnType<typeof safeNumberToBN>,
+          );
           setContractBalance(
             renderFromTokenMinimalUnit(balance, sourceToken.decimals),
           );
@@ -433,9 +536,9 @@ function SwapsAmountView({
       setSourceToken(
         swapsTokens?.find((token) =>
           toLowerCaseEquals(token.address, initialSource),
-        ),
+        ) as SwapsToken,
       );
-      setDestinationToken(null);
+      setDestinationToken(null as unknown as SwapsToken);
       setSlippage(AppConstants.SWAPS.DEFAULT_SLIPPAGE);
       previousSelectedAddress.current = selectedAddress;
     }
@@ -459,13 +562,13 @@ function SwapsAmountView({
   const controllerBalance = useBalance(
     accounts,
     balances,
-    selectedAddress,
+    selectedAddress as string,
     sourceToken,
   );
   const controllerBalanceAsUnits = useBalance(
     accounts,
     balances,
-    selectedAddress,
+    selectedAddress as string,
     sourceToken,
     { asUnits: true },
   );
@@ -496,7 +599,12 @@ function SwapsAmountView({
     }
 
     // TODO: Cannot call .gte on balanceAsUnits since it isn't always guaranteed to be type BN. Should consolidate into one type.
-    return gte(balanceAsUnits, amountAsUnits) ?? false;
+    return (
+      gte(
+        balanceAsUnits as unknown as Parameters<typeof gte>[0],
+        amountAsUnits as unknown as Parameters<typeof gte>[1],
+      ) ?? false
+    );
   }, [amountAsUnits, balanceAsUnits, hasBalance, hasInvalidDecimals]);
 
   const currencyAmount = useMemo(() => {
@@ -511,10 +619,12 @@ function SwapsAmountView({
         currentCurrency,
       );
     } else {
-      const sourceAddress = safeToChecksumAddress(sourceToken.address);
+      const sourceAddress = safeToChecksumAddress(
+        sourceToken.address,
+      ) as string;
       const exchangeRate =
         tokenExchangeRates && sourceAddress in tokenExchangeRates
-          ? tokenExchangeRates[sourceAddress]?.price
+          ? tokenExchangeRates[sourceAddress as Hex]?.price
           : undefined;
       balanceFiat = balanceToFiat(
         amount,
@@ -584,7 +694,7 @@ function SwapsAmountView({
 
   /* Keypad Handlers */
   const handleKeypadChange = useCallback(
-    ({ value }) => {
+    ({ value }: { value: string }) => {
       if (value === amount) {
         return;
       }
@@ -595,11 +705,14 @@ function SwapsAmountView({
   );
 
   const setSlippageAfterTokenPress = useCallback(
-    (sourceTokenAddress, destinationTokenAddress) => {
+    (
+      sourceTokenAddress: string | undefined,
+      destinationTokenAddress: string | undefined,
+    ) => {
       const enableDirectWrapping = swapsUtils.shouldEnableDirectWrapping(
         chainId,
-        sourceTokenAddress,
-        destinationTokenAddress,
+        sourceTokenAddress as string,
+        destinationTokenAddress as string,
       );
       if (enableDirectWrapping && !isDirectWrapping) {
         // ETH <> WETH, set slippage to 0
@@ -615,7 +728,7 @@ function SwapsAmountView({
   );
 
   const handleSourceTokenPress = useCallback(
-    (item) => {
+    (item: SwapsToken) => {
       toggleSourceModal();
       setSourceToken(item);
       setSlippageAfterTokenPress(item.address, destinationToken?.address);
@@ -624,7 +737,7 @@ function SwapsAmountView({
   );
 
   const handleDestinationTokenPress = useCallback(
-    (item) => {
+    (item: SwapsToken) => {
       toggleDestinationModal();
       setDestinationToken(item);
       setSlippageAfterTokenPress(sourceToken?.address, item.address);
@@ -644,7 +757,7 @@ function SwapsAmountView({
     );
   }, [balanceAsUnits, sourceToken]);
 
-  const handleSlippageChange = useCallback((value) => {
+  const handleSlippageChange = useCallback((value: number) => {
     setSlippage(value);
   }, []);
 
@@ -687,6 +800,7 @@ function SwapsAmountView({
 
   return (
     <ScreenView
+      // @ts-expect-error props are passed through to the underlying view, as in the JS implementation
       style={styles.container}
       contentContainerStyle={styles.screen}
       keyboardShouldPersistTaps="handled"
@@ -717,7 +831,7 @@ function SwapsAmountView({
             title={strings('swaps.convert_from')}
             tokens={swapsTokens}
             initialTokens={tokensWithBalance}
-            onItemPress={handleSourceTokenPress}
+            onItemPress={handleSourceTokenPress as (token: unknown) => void}
             excludeAddresses={[destinationToken?.address]}
           />
         </View>
@@ -808,7 +922,9 @@ function SwapsAmountView({
                     swapsUtils.getNativeSwapsToken(chainId).address,
                 ),
             ]}
-            onItemPress={handleDestinationTokenPress}
+            onItemPress={
+              handleDestinationTokenPress as (token: unknown) => void
+            }
             excludeAddresses={[sourceToken?.address]}
           />
         </View>
@@ -908,7 +1024,10 @@ function SwapsAmountView({
         style={[styles.keypad, disabledView && styles.disabled]}
         pointerEvents={disabledView ? 'none' : 'auto'}
       >
-        <AnimatableView ref={keypadViewRef}>
+        <AnimatableView
+          // @ts-expect-error `ref` is not in the typed props, passed as in the JS implementation
+          ref={keypadViewRef}
+        >
           <Keypad
             onChange={handleKeypadChange}
             value={amount}
@@ -982,80 +1101,4 @@ function SwapsAmountView({
   );
 }
 
-SwapsAmountView.propTypes = {
-  swapsTokens: PropTypes.arrayOf(PropTypes.object),
-  swapsControllerTokens: PropTypes.arrayOf(PropTypes.object),
-  tokensWithBalance: PropTypes.arrayOf(PropTypes.object),
-  tokensTopAssets: PropTypes.arrayOf(PropTypes.object),
-  /**
-   * Map of chainId to accounts to information objects including balances
-   */
-  accountsByChainId: PropTypes.object,
-  /**
-   * A string that represents the selected address
-   */
-  selectedAddress: PropTypes.string,
-  /**
-   * An object containing token balances for current account and network in the format address => balance
-   */
-  balances: PropTypes.object,
-  /**
-   * ETH to current currency conversion rate
-   */
-  conversionRate: PropTypes.number,
-  /**
-   * Currency code of the currently-active currency
-   */
-  currentCurrency: PropTypes.string,
-  /**
-   * An object containing token exchange rates in the format address => exchangeRate
-   */
-  tokenExchangeRates: PropTypes.object,
-  /**
-   * Chain Id
-   */
-  chainId: PropTypes.string,
-  /**
-   * Selected network client ID
-   */
-  selectedNetworkClientId: PropTypes.string,
-  /**
-   * Network configurations
-   */
-  networkConfigurations: PropTypes.object,
-  /**
-   * Function to set liveness
-   */
-  setLiveness: PropTypes.func,
-  /**
-   * Whether to use smart transactions
-   */
-  shouldUseSmartTransaction: PropTypes.bool,
-};
-
-const mapStateToProps = (state) => ({
-  swapsTokens: swapsTokensSelector(state),
-  swapsControllerTokens: swapsControllerTokens(state),
-  accountsByChainId: selectAccountsByChainId(state),
-  balances: selectContractBalances(state),
-  selectedAddress: selectSelectedInternalAccountFormattedAddress(state),
-  conversionRate: selectConversionRate(state),
-  currentCurrency: selectCurrentCurrency(state),
-  tokenExchangeRates: selectContractExchangeRates(state),
-  networkConfigurations: selectEvmNetworkConfigurationsByChainId(state),
-  chainId: selectEvmChainId(state),
-  selectedNetworkClientId: selectSelectedNetworkClientId(state),
-  tokensWithBalance: swapsTokensWithBalanceSelector(state),
-  tokensTopAssets: swapsTopAssetsSelector(state),
-  shouldUseSmartTransaction: selectShouldUseSmartTransaction(
-    state,
-    selectEvmChainId(state),
-  ),
-});
-
-const mapDispatchToProps = (dispatch) => ({
-  setLiveness: (chainId, featureFlags) =>
-    dispatch(setSwapsLiveness(chainId, featureFlags)),
-});
-
-export default connect(mapStateToProps, mapDispatchToProps)(SwapsAmountView);
+export default connector(SwapsAmountView);

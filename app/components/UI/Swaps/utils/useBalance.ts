@@ -1,4 +1,6 @@
+/* eslint-disable @typescript-eslint/prefer-optional-chain -- `a && a.b` kept verbatim from JS */
 import { useMemo } from 'react';
+import type BN4 from 'bnjs4';
 import { isSwapsNativeAsset } from '.';
 import {
   renderFromTokenMinimalUnit,
@@ -7,12 +9,18 @@ import {
 } from '../../../../util/number';
 import { safeToChecksumAddress } from '../../../../util/address';
 
+interface BalanceToken {
+  address: string;
+  decimals: number;
+  symbol?: string;
+}
+
 function useBalance(
-  accounts,
-  balances,
-  selectedAddress,
-  sourceToken,
-  { asUnits = false } = {},
+  accounts: Record<string, { balance?: string }>,
+  balances: Record<string, string | BN4>,
+  selectedAddress: string,
+  sourceToken: BalanceToken | null | undefined,
+  { asUnits = false }: { asUnits?: boolean } = {},
 ) {
   // TODO: This doesn't always return type BN. Objects down the line may attempt to call functions on the BN object.
   const balance = useMemo(() => {
@@ -30,7 +38,7 @@ function useBalance(
         accounts[selectedAddress] && accounts[selectedAddress].balance,
       );
     }
-    const tokenAddress = safeToChecksumAddress(sourceToken.address);
+    const tokenAddress = safeToChecksumAddress(sourceToken.address) as string;
 
     if (tokenAddress in balances) {
       if (asUnits) {

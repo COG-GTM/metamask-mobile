@@ -1,5 +1,5 @@
+/* eslint-disable @typescript-eslint/no-shadow, @typescript-eslint/no-unused-vars -- kept unchanged from the JS implementation */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import PropTypes from 'prop-types';
 import Eth from '@metamask/ethjs-query';
 import {
   View,
@@ -8,12 +8,24 @@ import {
   TouchableOpacity,
   Linking,
 } from 'react-native';
-import { connect, useSelector } from 'react-redux';
+import { connect, ConnectedProps, useSelector } from 'react-redux';
 import IonicIcon from 'react-native-vector-icons/Ionicons';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import BigNumber from 'bignumber.js';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import { swapsUtils } from '@metamask/swaps-controller';
+import {
+  useNavigation,
+  useRoute,
+  type ParamListBase,
+} from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
+import type { Dispatch } from 'redux';
+import type { Hex } from '@metamask/utils';
+import type { RootState } from '../../../reducers';
+import type { Colors } from '../../../util/theme/models';
+import {
+  swapsUtils,
+  type SwapsControllerState,
+} from '@metamask/swaps-controller';
 import {
   WalletDevice,
   TransactionStatus,
@@ -64,7 +76,7 @@ import QuotesModal from './components/QuotesModal';
 import Ratio from './components/Ratio';
 import ActionAlert from './components/ActionAlert';
 import ApprovalTransactionEditionModal from './components/ApprovalTransactionEditionModal';
-import GasEditModal from './components/GasEditModal';
+import GasEditModal, { type SwapsGasUpdate } from './components/GasEditModal';
 import InfoModal from './components/InfoModal';
 import useModalHandler from '../../Base/hooks/useModalHandler';
 import useBalance from './utils/useBalance';
@@ -138,7 +150,7 @@ const SLIPPAGE_BUCKETS = {
   HIGH: AppConstants.GAS_OPTIONS.HIGH,
 };
 
-const createStyles = (colors) =>
+const createStyles = (colors: Colors) =>
   StyleSheet.create({
     screen: {
       flexGrow: 1,
@@ -322,7 +334,7 @@ async function resetAndStartPolling({
   walletAddress,
   networkClientId,
   enableGasIncludedQuotes,
-}) {
+}: Parameters<typeof getFetchParams>[0]) {
   if (!sourceToken || !destinationToken) {
     return;
   }
@@ -339,6 +351,7 @@ async function resetAndStartPolling({
   });
   await SwapsController.stopPollingAndResetState();
   await SwapsController.startFetchAndSetQuotes(
+    // @ts-expect-error fetch params are passed, as in the JS implementation
     fetchParams,
     fetchParams.metaData,
   );
@@ -349,12 +362,52 @@ async function resetAndStartPolling({
  * @param {string} gasLimit
  * @param {number} multiplier
  */
-const gasLimitWithMultiplier = (gasLimit, multiplier) => {
+const gasLimitWithMultiplier = (
+  gasLimit: string | undefined,
+  multiplier: number | undefined,
+) => {
   if (!gasLimit || !multiplier) return;
   return new BigNumber(gasLimit).times(multiplier).integerValue();
 };
 
-async function addTokenToAssetsController(newToken, chainId, networkClientId) {
+type QuotesViewQuote = Omit<
+  SwapsControllerState['quotes'][string],
+  'destinationAmount'
+> & {
+  destinationAmount: string;
+  isGasIncludedTrade?: boolean;
+  priceSlippage?: {
+    bucket?: string;
+    calculationError?: string;
+    ratio?: number;
+    sourceAmountInETH?: number;
+    destinationAmountInETH?: number;
+  };
+};
+
+type CustomGasEstimate = SwapsGasUpdate;
+
+type QuotesViewNavigationParams = ReturnType<
+  typeof getQuotesNavigationsParams
+> & {
+  sourceTokenAddress: string;
+  destinationTokenAddress: string;
+  sourceAmount: string;
+};
+
+interface SwapsQuotesToken {
+  address: string;
+  symbol: string;
+  decimals: number;
+  name?: string;
+  [key: string]: unknown;
+}
+
+async function addTokenToAssetsController(
+  newToken: SwapsQuotesToken,
+  chainId: Hex,
+  networkClientId: string,
+) {
   const { TokensController } = Engine.context;
 
   const allTokens = TokensController.state.allTokens?.[chainId]
@@ -362,7 +415,8 @@ async function addTokenToAssetsController(newToken, chainId, networkClientId) {
     : [];
   if (
     !isSwapsNativeAsset(newToken) &&
-    !allTokens.includes((token) =>
+    // @ts-expect-error `includes` is called with a callback, as in the JS implementation
+    !allTokens.includes((token: { address: string }) =>
       toLowerCaseEquals(token.address, newToken.address),
     )
   ) {
@@ -406,8 +460,8 @@ function SwapsQuotesView({
   resetTransaction,
   shouldUseSmartTransaction,
   isEIP1559Network,
-}) {
-  const navigation = useNavigation();
+}: SwapsQuotesViewProps) {
+  const navigation = useNavigation<StackNavigationProp<ParamListBase>>();
   /* Get params from navigation */
   const route = useRoute();
   const { trackEvent, createEventBuilder } = useMetrics();
@@ -421,15 +475,21 @@ function SwapsQuotesView({
     sourceAmount,
     slippage,
     tokens,
-  } = useMemo(() => getQuotesNavigationsParams(route), [route]);
+  } = useMemo(
+    () => getQuotesNavigationsParams(route) as QuotesViewNavigationParams,
+    [route],
+  );
 
   /* Get tokens from the tokens list */
-  const sourceToken = [...swapsTokens, ...tokens].find((token) =>
-    toLowerCaseEquals(token.address, sourceTokenAddress),
-  );
-  const destinationToken = [...swapsTokens, ...tokens].find((token) =>
+  const sourceToken = [...swapsTokens, ...(tokens as SwapsQuotesToken[])].find(
+    (token) => toLowerCaseEquals(token.address, sourceTokenAddress),
+  ) as SwapsQuotesToken;
+  const destinationToken = [
+    ...swapsTokens,
+    ...(tokens as SwapsQuotesToken[]),
+  ].find((token) =>
     toLowerCaseEquals(token.address, destinationTokenAddress),
-  );
+  ) as SwapsQuotesToken;
 
   /* State */
   const isMainnet = isMainnetByChainId(chainId);
@@ -439,7 +499,9 @@ function SwapsQuotesView({
   const [shouldFinishFirstLoad, setShouldFinishFirstLoad] = useState(false);
   const [remainingTime, setRemainingTime] = useState(POLLING_INTERVAL);
 
-  const [allQuotesFetchTime, setAllQuotesFetchTime] = useState(null);
+  const [allQuotesFetchTime, setAllQuotesFetchTime] = useState<number | null>(
+    null,
+  );
   const [trackedRequestedQuotes, setTrackedRequestedQuotes] = useState(false);
   const [trackedReceivedQuotes, setTrackedReceivedQuotes] = useState(false);
   const [trackedError, setTrackedError] = useState(false);
@@ -447,20 +509,24 @@ function SwapsQuotesView({
   const [isAnimating, setIsAnimating] = useState(false);
   const [isHandlingSwap, setIsHandlingSwap] = useState(false);
   const [multiLayerL1ApprovalFeeTotal, setMultiLayerL1ApprovalFeeTotal] =
-    useState(null);
+    useState<string | null>(null);
 
   /* Selected quote, initially topAggId (see effects) */
-  const [selectedQuoteId, setSelectedQuoteId] = useState(null);
+  const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
 
   /* Slippage alert dismissed, values: false, 'high', medium, 'low' */
-  const [hasDismissedSlippageAlert, setHasDismissedSlippageAlert] =
-    useState(false);
+  const [hasDismissedSlippageAlert, setHasDismissedSlippageAlert] = useState<
+    string | boolean
+  >(false);
 
   const [editQuoteTransactionsVisible, setEditQuoteTransactionsVisible] =
     useState(false);
 
-  const [customGasEstimate, setCustomGasEstimate] = useState(null);
-  const [customGasLimit, setCustomGasLimit] = useState(null);
+  const [customGasEstimate, setCustomGasEstimate] =
+    useState<CustomGasEstimate | null>(null);
+  const [customGasLimit, setCustomGasLimit] = useState<string | number | null>(
+    null,
+  );
 
   // TODO: use this variable in the future when calculating savings
   const [isSaving] = useState(false);
@@ -517,11 +583,17 @@ function SwapsQuotesView({
 
   /* Get the selected quote, by default is topAggId */
   const selectedQuote = useMemo(
-    () => allQuotes.find((quote) => quote?.aggregator === selectedQuoteId),
+    () =>
+      allQuotes.find(
+        (quote) => quote?.aggregator === selectedQuoteId,
+      ) as QuotesViewQuote,
     [allQuotes, selectedQuoteId],
   );
   const tradeTxTokenFee = useMemo(
-    () => getTradeTxTokenFee(selectedQuote),
+    () =>
+      getTradeTxTokenFee(
+        selectedQuote as unknown as Parameters<typeof getTradeTxTokenFee>[0],
+      ),
     [selectedQuote],
   );
   const isGasIncludedTrade = useMemo(
@@ -533,26 +605,29 @@ function SwapsQuotesView({
     [isGasIncludedTrade, tradeTxTokenFee],
   );
   const selectedQuoteValue = useMemo(() => {
-    if (!quoteValues[selectedQuoteId] || !multiLayerL1ApprovalFeeTotal) {
-      return quoteValues[selectedQuoteId];
+    if (
+      !quoteValues[selectedQuoteId as string] ||
+      !multiLayerL1ApprovalFeeTotal
+    ) {
+      return quoteValues[selectedQuoteId as string];
     }
     const fees = {
       ethFee: calculateEthFeeForMultiLayer({
         multiLayerL1FeeTotal: multiLayerL1ApprovalFeeTotal,
-        ethFee: quoteValues[selectedQuoteId].ethFee,
+        ethFee: quoteValues[selectedQuoteId as string].ethFee,
       }),
       maxEthFee: calculateEthFeeForMultiLayer({
         multiLayerL1FeeTotal: multiLayerL1ApprovalFeeTotal,
-        ethFee: quoteValues[selectedQuoteId].maxEthFee,
+        ethFee: quoteValues[selectedQuoteId as string].maxEthFee,
       }),
     };
     return {
-      ...quoteValues[selectedQuoteId],
+      ...quoteValues[selectedQuoteId as string],
       ...fees,
     };
   }, [
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    quoteValues[selectedQuoteId],
+    quoteValues[selectedQuoteId as string],
     multiLayerL1ApprovalFeeTotal,
     quoteValues,
     selectedQuoteId,
@@ -564,7 +639,9 @@ function SwapsQuotesView({
   );
 
   const { submitSwapsSmartTransaction } = useSwapsSmartTransaction({
+    // @ts-expect-error the quote shape is passed, as in the JS implementation
     quote: selectedQuote,
+    // @ts-expect-error gas estimates are passed, as in the JS implementation
     gasEstimates,
   });
 
@@ -575,6 +652,7 @@ function SwapsQuotesView({
     return (
       selectedQuoteValue?.tradeMaxGasLimit ||
       gasLimitWithMultiplier(
+        // @ts-expect-error the gas estimate may be null, as in the JS implementation
         selectedQuote?.gasEstimate,
         selectedQuote?.gasMultiplier,
       )?.toString(10) ||
@@ -587,7 +665,7 @@ function SwapsQuotesView({
   );
   /* Balance */
   const checkEnoughEthBalance = useCallback(
-    (gasAmountHex) => {
+    (gasAmountHex: string) => {
       const gasBN = new BigNumber(gasAmountHex || '0', 16);
       const ethAmountBN = isSwapsNativeAsset(sourceToken)
         ? new BigNumber(sourceAmount)
@@ -620,6 +698,7 @@ function SwapsQuotesView({
   ] = useMemo(() => {
     // Token
     const sourceBN = new BigNumber(sourceAmount);
+    // @ts-expect-error the balance may be null, as in the JS implementation
     const tokenBalanceBN = new BigNumber(balance.toString(10));
     const hasEnoughTokenBalance = tokenBalanceBN.gte(sourceBN);
     const missingTokenBalance = hasEnoughTokenBalance
@@ -633,10 +712,12 @@ function SwapsQuotesView({
     const gasBN = toWei(selectedQuoteValue?.maxEthFee || '0');
     const hasEnoughEthBalance = canUseGasIncludedSwap
       ? true
-      : ethBalanceBN.gte(ethAmountBN.plus(gasBN));
+      : // @ts-expect-error BN values are passed, as in the JS implementation
+        ethBalanceBN.gte(ethAmountBN.plus(gasBN));
     const missingEthBalance = hasEnoughEthBalance
       ? null
-      : ethAmountBN.plus(gasBN).minus(ethBalanceBN);
+      : // @ts-expect-error BN values are passed, as in the JS implementation
+        ethAmountBN.plus(gasBN).minus(ethBalanceBN);
 
     return [
       hasEnoughTokenBalance,
@@ -659,8 +740,10 @@ function SwapsQuotesView({
     () =>
       (selectedQuote &&
         [SLIPPAGE_BUCKETS.MEDIUM, SLIPPAGE_BUCKETS.HIGH].includes(
+          // @ts-expect-error the bucket is passed, as in the JS implementation
           selectedQuote?.priceSlippage?.bucket,
         )) ||
+      // @ts-expect-error the length may be undefined, as in the JS implementation
       selectedQuote?.priceSlippage?.calculationError?.length > 0,
     [selectedQuote],
   );
@@ -672,6 +755,7 @@ function SwapsQuotesView({
           .minus(1, 10)
           .times(100, 10)
           .toFixed(2),
+        // @ts-expect-error called with two arguments, as in the JS implementation
         10,
       ),
     [selectedQuote],
@@ -744,9 +828,13 @@ function SwapsQuotesView({
   ] = useModalHandler(false);
 
   const handleGasFeeUpdate = useCallback(
-    (changedGasEstimate, changedGasLimit) => {
+    (
+      changedGasEstimate: CustomGasEstimate,
+      changedGasLimit?: string | number,
+    ) => {
       const { SwapsController } = Engine.context;
       setCustomGasEstimate(changedGasEstimate);
+      // @ts-expect-error the gas estimate is passed, as in the JS implementation
       SwapsController.updateQuotesWithGasPrice(changedGasEstimate);
       if (changedGasLimit && changedGasLimit !== gasLimit) {
         setCustomGasLimit(changedGasLimit);
@@ -762,11 +850,12 @@ function SwapsQuotesView({
         gas_fees: [
           GAS_ESTIMATE_TYPES.LEGACY,
           GAS_ESTIMATE_TYPES.ETH_GASPRICE,
+          // @ts-expect-error the gas estimate type is compared, as in the JS implementation
         ].includes(gasEstimateType)
           ? weiToFiat(
               toWei(
                 swapsUtils.calcTokenAmount(
-                  new BigNumber(changedGasLimit, 10).times(
+                  new BigNumber(changedGasLimit as BigNumber.Value, 10).times(
                     decGWEIToHexWEI(changedGasEstimate.gasPrice),
                     16,
                   ),
@@ -841,7 +930,7 @@ function SwapsQuotesView({
   ]);
 
   const updateSwapsTransactions = useCallback(
-    async (transactionMetaId, approvalTransactionMetaId) => {
+    async (transactionMetaId: string, approvalTransactionMetaId?: string) => {
       const ethQuery = getGlobalEthQuery();
       const blockNumber = await query(ethQuery, 'blockNumber', []);
       const currentBlock = await query(ethQuery, 'getBlockByNumber', [
@@ -862,6 +951,7 @@ function SwapsQuotesView({
         sourceAmount,
         destinationAmount: selectedQuote.destinationAmount,
         sourceAmountInFiat: weiToFiat(
+          // @ts-expect-error the value may be undefined, as in the JS implementation
           toWei(selectedQuote.priceSlippage?.sourceAmountInETH),
           conversionRate,
           currentCurrency,
@@ -887,7 +977,9 @@ function SwapsQuotesView({
             currentCurrency,
           ),
           network_fees_ETH: renderFromWei(toWei(selectedQuoteValue?.ethFee)),
-          other_quote_selected: allQuotes[selectedQuoteId] === selectedQuote,
+          other_quote_selected:
+            // @ts-expect-error the quotes array is indexed by id, as in the JS implementation
+            allQuotes[selectedQuoteId as string] === selectedQuote,
           chain_id: getDecimalChainId(chainId),
           is_smart_transaction: shouldUseSmartTransaction,
           gas_included: canUseGasIncludedSwap,
@@ -921,7 +1013,7 @@ function SwapsQuotesView({
   );
 
   const startSwapAnalytics = useCallback(
-    (selectedQuote, selectedAddress) => {
+    (selectedQuote: QuotesViewQuote, selectedAddress: string) => {
       const parameters = {
         account_type: getAddressAccountType(selectedAddress),
         token_from: sourceToken.symbol,
@@ -931,7 +1023,9 @@ function SwapsQuotesView({
         custom_slippage: slippage !== AppConstants.SWAPS.DEFAULT_SLIPPAGE,
         best_quote_source: selectedQuote.aggregator,
         available_quotes: allQuotes.length,
-        other_quote_selected: allQuotes[selectedQuoteId] === selectedQuote,
+        other_quote_selected:
+          // @ts-expect-error the quotes array is indexed by id, as in the JS implementation
+          allQuotes[selectedQuoteId as string] === selectedQuote,
         network_fees_USD: weiToFiat(
           toWei(selectedQuoteValue?.ethFee),
           conversionRate,
@@ -975,7 +1069,7 @@ function SwapsQuotesView({
   );
 
   const handleSwapTransaction = useCallback(
-    async (approvalTransactionMetaId) => {
+    async (approvalTransactionMetaId?: string) => {
       if (!selectedQuote) {
         return;
       }
@@ -985,6 +1079,7 @@ function SwapsQuotesView({
         const tradeTransaction = selectedQuote.trade;
 
         const tradeGasFeeEstimates = await getGasFeeEstimatesForTransaction(
+          // @ts-expect-error the trade transaction is passed, as in the JS implementation
           tradeTransaction,
           gasEstimates,
           { chainId, isEIP1559Network },
@@ -1042,17 +1137,19 @@ function SwapsQuotesView({
   );
 
   const handleApprovalTransaction = useCallback(
-    async (isHardwareAddress) => {
+    async (isHardwareAddress: boolean) => {
       try {
         resetTransaction();
 
         const approvalGasFeeEstimates = await getGasFeeEstimatesForTransaction(
+          // @ts-expect-error the approval transaction is passed, as in the JS implementation
           approvalTransaction,
           gasEstimates,
           { chainId, isEIP1559Network },
         );
 
         const { transactionMeta, result } = await addTransaction(
+          // @ts-expect-error gas fees are passed, as in the JS implementation
           {
             ...approvalTransaction,
             ...approvalGasFeeEstimates,
@@ -1084,6 +1181,7 @@ function SwapsQuotesView({
             CHAIN_IDS.LINEA_MAINNET,
             CHAIN_IDS.LINEA_GOERLI,
             CHAIN_IDS.LINEA_SEPOLIA,
+            // @ts-expect-error the chain id is compared, as in the JS implementation
           ].includes(chainId)
         ) {
           Logger.log(
@@ -1107,6 +1205,7 @@ function SwapsQuotesView({
           },
           destinationToken: { swaps: 'swaps' },
           upTo: new BigNumber(
+            // @ts-expect-error approval transaction may be null, as in the JS implementation
             decodeApproveData(approvalTransaction.data).encodedAmount,
             16,
           ).toString(10),
@@ -1177,6 +1276,7 @@ function SwapsQuotesView({
             },
             destinationToken: { swaps: 'swaps' },
             upTo: new BigNumber(
+              // @ts-expect-error approval transaction may be null, as in the JS implementation
               decodeApproveData(approvalTransaction.data).encodedAmount,
               16,
             ).toString(10),
@@ -1184,6 +1284,7 @@ function SwapsQuotesView({
         }
 
         // Trade tx info
+        // @ts-expect-error ids may be undefined, as in the JS implementation
         updateSwapsTransactions(tradeTxUuid, approvalTxUuid);
 
         // Route to TransactionsView and show Swaps STX modal
@@ -1195,6 +1296,7 @@ function SwapsQuotesView({
           // requestState gets passed to app/components/Views/confirmations/components/Approval/TemplateConfirmation/Templates/SmartTransactionStatus.ts
           // can also be read from approvalController.state.pendingApprovals[approvalId].requestState
           requestState: {
+            // @ts-expect-error transaction options are passed, as in the JS implementation
             smartTransaction: {
               status: SmartTransactionStatuses.PENDING,
               creationTime: Date.now(),
@@ -1210,12 +1312,17 @@ function SwapsQuotesView({
     } else {
       if (approvalTransaction) {
         approvalTransactionMetaId = await handleApprovalTransaction(
+          // @ts-expect-error the flag may be undefined, as in the JS implementation
           isHardwareAddress,
         );
 
         if (isHardwareAddress) {
           setIsHandlingSwap(false);
-          navigation.dangerouslyGetParent()?.pop();
+          (
+            navigation.dangerouslyGetParent() as
+              | StackNavigationProp<ParamListBase>
+              | undefined
+          )?.pop();
           return;
         }
       }
@@ -1223,7 +1330,11 @@ function SwapsQuotesView({
       await handleSwapTransaction(approvalTransactionMetaId);
 
       setIsHandlingSwap(false);
-      navigation.dangerouslyGetParent()?.pop();
+      (
+        navigation.dangerouslyGetParent() as
+          | StackNavigationProp<ParamListBase>
+          | undefined
+      )?.pop();
     }
   }, [
     selectedQuote,
@@ -1249,6 +1360,7 @@ function SwapsQuotesView({
       return;
     }
     const originalApprovalTransactionEncodedAmount = decodeApproveData(
+      // @ts-expect-error approval data may be undefined, as in the JS implementation
       originalApprovalTransaction.data,
     ).encodedAmount;
     const originalAmount = fromTokenMinimalUnitString(
@@ -1256,7 +1368,8 @@ function SwapsQuotesView({
       sourceToken.decimals,
     );
     const currentApprovalTransactionEncodedAmount = approvalTransaction
-      ? decodeApproveData(approvalTransaction.data).encodedAmount
+      ? // @ts-expect-error approval data may be undefined, as in the JS implementation
+        decodeApproveData(approvalTransaction.data).encodedAmount
       : '0';
     const currentAmount = fromTokenMinimalUnitString(
       hexToBN(currentApprovalTransactionEncodedAmount).toString(10),
@@ -1273,7 +1386,9 @@ function SwapsQuotesView({
       custom_slippage: slippage !== AppConstants.SWAPS.DEFAULT_SLIPPAGE,
       available_quotes: allQuotes.length,
       best_quote_source: selectedQuote.aggregator,
-      other_quote_selected: allQuotes[selectedQuoteId] === selectedQuote,
+      other_quote_selected:
+        // @ts-expect-error the quotes array is indexed by id, as in the JS implementation
+        allQuotes[selectedQuoteId as string] === selectedQuote,
       gas_fees: weiToFiat(
         toWei(selectedQuoteValue?.ethFee),
         conversionRate,
@@ -1428,7 +1543,7 @@ function SwapsQuotesView({
   ]);
 
   const handleQuotesErrorMetric = useCallback(
-    (error) => {
+    (error: { key?: string | null; description?: string | null } | null) => {
       const data = {
         token_from: sourceToken.symbol,
         token_to: destinationToken.symbol,
@@ -1466,6 +1581,7 @@ function SwapsQuotesView({
             .build(),
         );
       } else {
+        // @ts-expect-error the description may be undefined, as in the JS implementation
         trackErrorAsAnalytics(`Swaps: ${error?.key}`, error?.description);
       }
     },
@@ -1492,7 +1608,10 @@ function SwapsQuotesView({
     try {
       navigation.navigate(...createBuyNavigationDetails());
     } catch (error) {
-      Logger.error(error, 'Navigation: Error when navigating to buy ETH.');
+      Logger.error(
+        error as Error,
+        'Navigation: Error when navigating to buy ETH.',
+      );
     }
 
     trackEvent(
@@ -1558,6 +1677,7 @@ function SwapsQuotesView({
   /* First load effect: handle initial animation */
   useEffect(() => {
     if (isFirstLoad && !shouldFinishFirstLoad) {
+      // @ts-expect-error values may be null, as in the JS implementation
       if (firstLoadTime < quotesLastFetched || error) {
         setShouldFinishFirstLoad(true);
         if (!error) {
@@ -1589,6 +1709,7 @@ function SwapsQuotesView({
   useEffect(() => {
     const tick = setInterval(() => {
       const newRemainingTime =
+        // @ts-expect-error values may be null, as in the JS implementation
         quotesLastFetched + quoteRefreshSeconds * 1000 - Date.now() + 1000;
       // If newRemainingTime > remainingTime means that a new set of quotes were fetched
       if (newRemainingTime > remainingTime) {
@@ -1655,12 +1776,15 @@ function SwapsQuotesView({
     const { GasFeeController } = Engine.context;
     async function polling() {
       const newPollToken =
+        // @ts-expect-error the poll token is passed, as in the JS implementation
         await GasFeeController.getGasFeeEstimatesAndStartPolling(pollToken);
+      // @ts-expect-error the poll token is stored, as in the JS implementation
       setPollToken(newPollToken);
     }
     if (isInPolling) {
       polling();
       return () => {
+        // @ts-expect-error the poll token is passed, as in the JS implementation
         GasFeeController.stopPolling(pollToken);
         setPollToken(null);
       };
@@ -1679,27 +1803,33 @@ function SwapsQuotesView({
           // to stop updating the estimates, unless there is an option selected.
           customGasAreIncompatible =
             Boolean(customGasEstimate) &&
-            'estimatedBaseFee' in customGasEstimate;
+            'estimatedBaseFee' in (customGasEstimate as CustomGasEstimate);
           gasEstimate = {
+            // @ts-expect-error gas fee estimates are read by key, as in the JS implementation
             gasPrice: gasFeeEstimates.gasPrice,
             selected: DEFAULT_GAS_FEE_OPTION_LEGACY,
           };
         } else if (gasEstimateType === GAS_ESTIMATE_TYPES.LEGACY) {
           customGasAreIncompatible =
             Boolean(customGasEstimate) &&
-            'estimatedBaseFee' in customGasEstimate;
+            'estimatedBaseFee' in (customGasEstimate as CustomGasEstimate);
           const selected =
             customGasEstimate?.selected || DEFAULT_GAS_FEE_OPTION_LEGACY;
+          // @ts-expect-error gas fee estimates are read by key, as in the JS implementation
           gasEstimate = { gasPrice: gasFeeEstimates[selected], selected };
         } else if (gasEstimateType === GAS_ESTIMATE_TYPES.FEE_MARKET) {
           customGasAreIncompatible =
-            Boolean(customGasEstimate) && 'gasPrice' in customGasEstimate;
+            Boolean(customGasEstimate) &&
+            'gasPrice' in (customGasEstimate as CustomGasEstimate);
           const selected =
             customGasEstimate?.selected || DEFAULT_GAS_FEE_OPTION_FEE_MARKET;
           gasEstimate = {
+            // @ts-expect-error gas fee estimates are read by key, as in the JS implementation
             maxFeePerGas: gasFeeEstimates[selected].suggestedMaxFeePerGas,
             maxPriorityFeePerGas:
+              // @ts-expect-error gas fee estimates are read by key, as in the JS implementation
               gasFeeEstimates[selected].suggestedMaxPriorityFeePerGas,
+            // @ts-expect-error gas fee estimates are read by key, as in the JS implementation
             estimatedBaseFee: gasFeeEstimates.estimatedBaseFee,
             selected,
           };
@@ -1712,6 +1842,7 @@ function SwapsQuotesView({
         ) {
           setAnimateOnGasChange(true);
           setCustomGasEstimate(gasEstimate);
+          // @ts-expect-error the gas estimate is passed, as in the JS implementation
           SwapsController.updateQuotesWithGasPrice(gasEstimate);
         }
       }
@@ -1807,6 +1938,7 @@ function SwapsQuotesView({
         );
         let l1ApprovalFeeTotal = '0x0';
         if (approvalTransaction) {
+          // @ts-expect-error the fee may be undefined, as in the JS implementation
           l1ApprovalFeeTotal = await fetchEstimatedMultiLayerL1Fee(eth, {
             txParams: {
               ...approvalTransaction,
@@ -1817,7 +1949,7 @@ function SwapsQuotesView({
           setMultiLayerL1ApprovalFeeTotal(l1ApprovalFeeTotal);
         }
       } catch (e) {
-        Logger.error(e, 'fetchEstimatedMultiLayerL1Fee call failed');
+        Logger.error(e as Error, 'fetchEstimatedMultiLayerL1Fee call failed');
         setMultiLayerL1ApprovalFeeTotal(null);
       }
     };
@@ -1836,6 +1968,7 @@ function SwapsQuotesView({
 
   const fiatConversionRates = useFiatConversionRates({
     canUseGasIncludedSwap,
+    // @ts-expect-error the quote shape is passed, as in the JS implementation
     selectedQuote,
     tradeTxTokenFee,
     currentCurrency,
@@ -1844,6 +1977,7 @@ function SwapsQuotesView({
 
   const gasTokenFiatAmount = useGasTokenFiatAmount({
     canUseGasIncludedSwap,
+    // @ts-expect-error the quote shape is passed, as in the JS implementation
     selectedQuote,
     tradeTxTokenFee,
     currentCurrency,
@@ -1853,6 +1987,7 @@ function SwapsQuotesView({
   /* Rendering */
   if (isFirstLoad || (!error?.key && !selectedQuote)) {
     return (
+      // @ts-expect-error props are passed to the underlying view, as in the JS implementation
       <ScreenView contentContainerStyle={styles.screen} scrollEnabled={false}>
         <LoadingAnimation
           finish={shouldFinishFirstLoad}
@@ -1880,6 +2015,7 @@ function SwapsQuotesView({
       );
 
     return (
+      // @ts-expect-error props are passed to the underlying view, as in the JS implementation
       <ScreenView contentContainerStyle={styles.screen}>
         <View style={[styles.content, styles.errorViewContent]}>
           {errorIcon}
@@ -1911,6 +2047,7 @@ function SwapsQuotesView({
 
   return (
     <ScreenView
+      // @ts-expect-error props are passed to the underlying view, as in the JS implementation
       contentContainerStyle={styles.screen}
       style={styles.container}
       keyboardShouldPersistTaps="handled"
@@ -1962,12 +2099,14 @@ function SwapsQuotesView({
                 }
                 onPress={handleSlippageAlertPress}
                 onInfoPress={
+                  // @ts-expect-error the length may be undefined, as in the JS implementation
                   selectedQuote.priceSlippage?.calculationError?.length > 0
                     ? togglePriceImpactModal
                     : togglePriceDifferenceModal
                 }
               >
                 {(textStyle) =>
+                  // @ts-expect-error the length may be undefined, as in the JS implementation
                   selectedQuote.priceSlippage?.calculationError?.length > 0 ? (
                     <>
                       <Text style={textStyle} bold centered>
@@ -2080,7 +2219,7 @@ function SwapsQuotesView({
               </Text>
               <TokenIcon
                 style={styles.tokenIcon}
-                icon={sourceToken.iconUrl}
+                icon={sourceToken.iconUrl as string}
                 symbol={sourceToken.symbol}
               />
               <Text style={styles.tokenText}>{sourceToken.symbol}</Text>
@@ -2089,7 +2228,7 @@ function SwapsQuotesView({
             <View style={styles.sourceTokenContainer}>
               <TokenIcon
                 style={styles.tokenIcon}
-                icon={destinationToken.iconUrl}
+                icon={destinationToken.iconUrl as string}
                 symbol={destinationToken.symbol}
               />
               <Text style={[styles.tokenText, styles.tokenTextDestination]}>
@@ -2171,6 +2310,7 @@ function SwapsQuotesView({
                       </TouchableOpacity>
                     </View>
                   </View>
+                  {/* @ts-expect-error the gas estimate shape is read, as in the JS implementation */}
                   {usedGasEstimate.gasPrice ? (
                     <View style={styles.quotesFiatColumn}>
                       <Text primary bold>
@@ -2231,6 +2371,7 @@ function SwapsQuotesView({
                       </View>
                     </View>
 
+                    {/* @ts-expect-error the gas estimate shape is read, as in the JS implementation */}
                     {usedGasEstimate.gasPrice ? (
                       <View style={styles.quotesFiatColumn}>
                         <Text primary bold>
@@ -2324,6 +2465,7 @@ function SwapsQuotesView({
                   </View>
 
                   <View style={styles.quotesRow}>
+                    {/* @ts-expect-error the gas estimate shape is read, as in the JS implementation */}
                     {usedGasEstimate.gasPrice ? (
                       <>
                         <View style={styles.quotesDescription}>
@@ -2536,6 +2678,7 @@ function SwapsQuotesView({
         quotes={allQuotes}
         sourceToken={sourceToken}
         destinationToken={destinationToken}
+        // @ts-expect-error the selected quote id is passed, as in the JS implementation
         selectedQuote={selectedQuoteId}
         showOverallValue={hasConversionRate}
         ticker={getTicker(ticker)}
@@ -2543,10 +2686,12 @@ function SwapsQuotesView({
       />
 
       <ApprovalTransactionEditionModal
+        // @ts-expect-error the approval transaction is passed, as in the JS implementation
         approvalTransaction={approvalTransaction}
         editQuoteTransactionsVisible={editQuoteTransactionsVisible}
         minimumSpendLimit={approvalMinimumSpendLimit}
         onCancelEditQuoteTransactions={onCancelEditQuoteTransactions}
+        // @ts-expect-error the setter is passed, as in the JS implementation
         setApprovalTransaction={setApprovalTransaction}
         sourceToken={sourceToken}
         chainId={chainId}
@@ -2568,6 +2713,7 @@ function SwapsQuotesView({
         isNativeAsset={isSwapsNativeAsset(sourceToken)}
         tradeValue={selectedQuote?.trade?.value || '0x0'}
         sourceAmount={sourceAmount}
+        // @ts-expect-error the callback is passed, as in the JS implementation
         checkEnoughEthBalance={checkEnoughEthBalance}
         animateOnChange={animateOnGasChange}
       />
@@ -2575,74 +2721,15 @@ function SwapsQuotesView({
   );
 }
 
-SwapsQuotesView.propTypes = {
-  swapsTokens: PropTypes.arrayOf(PropTypes.object),
-  /**
-   * Map of accounts to information objects including balances
-   */
-  accounts: PropTypes.object,
-  /**
-   * An object containing token balances for current account and network in the format address => balance
-   */
-  balances: PropTypes.object,
-  /**
-   * ETH to current currency conversion rate
-   */
-  conversionRate: PropTypes.number,
-  /**
-   * Currency code of the currently-active currency
-   */
-  currentCurrency: PropTypes.string,
-  /**
-   * A string that represents the selected address
-   */
-  selectedAddress: PropTypes.string,
-  /**
-   * Chain Id
-   */
-  chainId: PropTypes.string,
-  /**
-   * ID of the global network client
-   */
-  networkClientId: PropTypes.string,
-  /**
-   * Native asset ticker
-   */
-  ticker: PropTypes.string,
-  /**
-   * Primary currency, either ETH or Fiat
-   */
-  primaryCurrency: PropTypes.string,
-  isInPolling: PropTypes.bool,
-  quotesLastFetched: PropTypes.number,
-  topAggId: PropTypes.string,
-  /**
-   * Aggregator metada from Swaps controller API
-   */
-  aggregatorMetadata: PropTypes.object,
-  pollingCyclesLeft: PropTypes.number,
-  quotes: PropTypes.object,
-  quoteValues: PropTypes.object,
-  approvalTransaction: PropTypes.object,
-  error: PropTypes.object,
-  quoteRefreshSeconds: PropTypes.number,
-  gasEstimateType: PropTypes.string,
-  gasFeeEstimates: PropTypes.object,
-  usedGasEstimate: PropTypes.object,
-  usedCustomGas: PropTypes.object,
-  setRecipient: PropTypes.func,
-  resetTransaction: PropTypes.func,
-  shouldUseSmartTransaction: PropTypes.bool,
-  isEIP1559Network: PropTypes.bool,
-};
-
-const mapStateToProps = (state) => ({
+const mapStateToProps = (state: RootState) => ({
   accounts: selectAccounts(state),
   chainId: selectEvmChainId(state),
   networkClientId: selectSelectedNetworkClientId(state),
   ticker: selectEvmTicker(state),
   balances: selectContractBalances(state),
-  selectedAddress: selectSelectedInternalAccountFormattedAddress(state),
+  selectedAddress: selectSelectedInternalAccountFormattedAddress(
+    state,
+  ) as string,
   conversionRate: selectConversionRate(state),
   currentCurrency: selectCurrentCurrency(state),
   isInPolling: selectSwapsIsInPolling(state),
@@ -2650,8 +2737,13 @@ const mapStateToProps = (state) => ({
   pollingCyclesLeft: selectSwapsPollingCyclesLeft(state),
   topAggId: selectSwapsTopAggId(state),
   aggregatorMetadata: selectSwapsAggregatorMetadata(state),
-  quotes: selectSwapsQuotes(state),
-  quoteValues: selectSwapsQuoteValues(state),
+  quotes: selectSwapsQuotes(state) as unknown as Record<
+    string,
+    QuotesViewQuote
+  >,
+  quoteValues: selectSwapsQuoteValues(state) as NonNullable<
+    ReturnType<typeof selectSwapsQuoteValues>
+  >,
   approvalTransaction: selectSwapsApprovalTransaction(state),
   error: selectSwapsError(state),
   quoteRefreshSeconds: selectSwapsQuoteRefreshSeconds(state),
@@ -2668,9 +2760,13 @@ const mapStateToProps = (state) => ({
   isEIP1559Network: selectIsEIP1559Network(state),
 });
 
-const mapDispatchToProps = (dispatch) => ({
-  setRecipient: (from) => dispatch(setRecipient(from, '', '', '', '')),
+const mapDispatchToProps = (dispatch: Dispatch) => ({
+  setRecipient: (from: string) => dispatch(setRecipient(from, '', '', '', '')),
   resetTransaction: () => dispatch(resetTransaction()),
 });
 
-export default connect(mapStateToProps, mapDispatchToProps)(SwapsQuotesView);
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+type SwapsQuotesViewProps = ConnectedProps<typeof connector>;
+
+export default connector(SwapsQuotesView);

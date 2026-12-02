@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import PropTypes from 'prop-types';
 import {
   StyleSheet,
   View,
@@ -12,7 +11,7 @@ import {
 } from 'react-native';
 import Modal from 'react-native-modal';
 import IonicIcon from 'react-native-vector-icons/Ionicons';
-import { connect } from 'react-redux';
+import { connect, ConnectedProps } from 'react-redux';
 import BigNumber from 'bignumber.js';
 import { strings } from '../../../../../locales/i18n';
 import {
@@ -28,13 +27,15 @@ import Text from '../../../Base/Text';
 import Title from '../../../Base/Title';
 import Ratio from './Ratio';
 import { useTheme } from '../../../../util/theme';
+import type { Colors, Shadows } from '../../../../util/theme/models';
+import type { RootState } from '../../../../reducers';
 import {
   selectConversionRate,
   selectCurrentCurrency,
 } from '../../../../selectors/currencyRateController';
 import { selectSwapsQuoteValues } from '../../../../reducers/swaps';
 
-const createStyles = (colors, shadows) =>
+const createStyles = (colors: Colors, shadows: Shadows) =>
   StyleSheet.create({
     modalView: {
       backgroundColor: colors.background.default,
@@ -127,6 +128,63 @@ if (
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
+interface QuotesModalToken {
+  symbol: string;
+  decimals: number;
+}
+
+// Quote objects are typed loosely, as in the JS implementation
+type QuotesModalQuote = Record<string, unknown> & {
+  aggregator: string;
+  sourceAmount: string;
+  destinationAmount: string;
+  slippage?: number;
+  priceSlippage?: Record<string, unknown> & {
+    calculationError?: string;
+    destinationAmountInETH?: string | number | null;
+  };
+  aggType?: string;
+};
+
+type QuotesModalQuoteValue = Record<string, unknown> & {
+  ethFee?: string;
+  overallValueOfQuote?: number;
+};
+
+interface OwnProps {
+  isVisible?: boolean;
+  toggleModal: () => void;
+  quotes: QuotesModalQuote[];
+  selectedQuote?: string;
+  destinationToken: QuotesModalToken;
+  sourceToken: QuotesModalToken;
+  /**
+   * Native asset ticker
+   */
+  ticker?: string;
+  showOverallValue?: boolean;
+  multiLayerL1ApprovalFeeTotal?: string | null;
+}
+
+const mapStateToProps = (state: RootState) => ({
+  /**
+   * ETH to current currency conversion rate
+   */
+  conversionRate: selectConversionRate(state),
+  /**
+   * Currency code of the currently-active currency
+   */
+  currentCurrency: selectCurrentCurrency(state),
+  quoteValues: selectSwapsQuoteValues(state) as unknown as Record<
+    string,
+    QuotesModalQuoteValue
+  >,
+});
+
+const connector = connect(mapStateToProps);
+
+type QuotesModalProps = OwnProps & ConnectedProps<typeof connector>;
+
 function QuotesModal({
   isVisible,
   toggleModal,
@@ -140,12 +198,13 @@ function QuotesModal({
   showOverallValue,
   ticker,
   multiLayerL1ApprovalFeeTotal,
-}) {
+}: QuotesModalProps) {
   const bestOverallValue =
     quoteValues?.[quotes[0].aggregator]?.overallValueOfQuote ?? 0;
   const [displayDetails, setDisplayDetails] = useState(false);
-  const [selectedDetailsQuoteIndex, setSelectedDetailsQuoteIndex] =
-    useState(null);
+  const [selectedDetailsQuoteIndex, setSelectedDetailsQuoteIndex] = useState<
+    number | null
+  >(null);
   const { colors, shadows } = useTheme();
   const styles = createStyles(colors, shadows);
 
@@ -181,7 +240,7 @@ function QuotesModal({
 
   // Toggle to the details in case the quote exist
   const handleQuoteDetailsPress = useCallback(
-    (index) => {
+    (index: number) => {
       if (quotes?.[index]) {
         setSelectedDetailsQuoteIndex(index);
         toggleDetails();
@@ -207,7 +266,9 @@ function QuotesModal({
 
   // When quotes change go back to the first quote as selected
   useEffect(() => {
-    setSelectedDetailsQuoteIndex(quotes?.[0] || null);
+    setSelectedDetailsQuoteIndex(
+      (quotes?.[0] || null) as unknown as number | null,
+    );
   }, [quotes]);
 
   // If details are going to be displayed but the quotes does not exist,
@@ -218,7 +279,9 @@ function QuotesModal({
     }
   }, [displayDetails, selectedDetailsQuote]);
 
-  let selectedDetailsQuoteValuesEthFee = selectedDetailsQuoteValues?.ethFee;
+  let selectedDetailsQuoteValuesEthFee = selectedDetailsQuoteValues?.ethFee as
+    | string
+    | number;
   if (multiLayerL1ApprovalFeeTotal) {
     selectedDetailsQuoteValuesEthFee = calculateEthFeeForMultiLayer({
       multiLayerL1FeeTotal: multiLayerL1ApprovalFeeTotal,
@@ -246,11 +309,7 @@ function QuotesModal({
               style={styles.titleButton}
               hitSlop={{ top: 10, left: 20, right: 10, bottom: 10 }}
             >
-              <IonicIcon
-                name="arrow-back"
-                style={styles.backIcon}
-                size={20}
-              />
+              <IonicIcon name="arrow-back" style={styles.backIcon} size={20} />
               <Title>{strings('swaps.quote_details')}</Title>
             </TouchableOpacity>
           ) : (
@@ -389,7 +448,7 @@ function QuotesModal({
                       const { aggregator } = quote;
                       const isSelected = aggregator === selectedQuote;
                       const quoteValue = quoteValues[aggregator];
-                      let quoteEthFee = quoteValue?.ethFee;
+                      let quoteEthFee = quoteValue?.ethFee as string | number;
                       if (multiLayerL1ApprovalFeeTotal) {
                         quoteEthFee = calculateEthFeeForMultiLayer({
                           multiLayerL1FeeTotal: multiLayerL1ApprovalFeeTotal,
@@ -471,40 +530,4 @@ function QuotesModal({
   );
 }
 
-QuotesModal.propTypes = {
-  isVisible: PropTypes.bool,
-  toggleModal: PropTypes.func,
-  quotes: PropTypes.array,
-  selectedQuote: PropTypes.string,
-  destinationToken: PropTypes.shape({
-    symbol: PropTypes.string,
-    decimals: PropTypes.number,
-  }),
-  sourceToken: PropTypes.shape({
-    symbol: PropTypes.string,
-    decimals: PropTypes.number,
-  }),
-  /**
-   * ETH to current currency conversion rate
-   */
-  conversionRate: PropTypes.number,
-  /**
-   * Currency code of the currently-active currency
-   */
-  currentCurrency: PropTypes.string,
-  /**
-   * Native asset ticker
-   */
-  ticker: PropTypes.string,
-  quoteValues: PropTypes.object,
-  showOverallValue: PropTypes.bool,
-  multiLayerL1ApprovalFeeTotal: PropTypes.string,
-};
-
-const mapStateToProps = (state) => ({
-  conversionRate: selectConversionRate(state),
-  currentCurrency: selectCurrentCurrency(state),
-  quoteValues: selectSwapsQuoteValues(state),
-});
-
-export default connect(mapStateToProps)(QuotesModal);
+export default connector(QuotesModal);
