@@ -116,6 +116,11 @@ class NotificationManager {
 
   _transactionSpeedupListener;
 
+  /**
+   * SmartTransactionsController:smartTransaction listeners keyed by watched transaction id
+   */
+  _smartTransactionListeners = new Map();
+
   _handleAppStateChange = (appState) => {
     this._backgroundMode = appState === 'background';
   };
@@ -125,7 +130,17 @@ class NotificationManager {
     this.goTo('TransactionsHome');
   };
 
-  _removeListeners = () => {
+  _removeListeners = (transactionId) => {
+    const smartTransactionListener =
+      this._smartTransactionListeners.get(transactionId);
+    if (smartTransactionListener) {
+      Engine.controllerMessenger.tryUnsubscribe(
+        'SmartTransactionsController:smartTransaction',
+        smartTransactionListener,
+      );
+      this._smartTransactionListeners.delete(transactionId);
+    }
+
     Engine.controllerMessenger.tryUnsubscribe(
       'TransactionController:transactionConfirmed',
       this._transactionConfirmedListener,
@@ -395,6 +410,12 @@ class NotificationManager {
         'SmartTransactionsController:smartTransaction',
         smartTransactionListener,
       );
+      if (
+        this._smartTransactionListeners.get(transaction.id) ===
+        smartTransactionListener
+      ) {
+        this._smartTransactionListeners.delete(transaction.id);
+      }
       if (smartTransaction.status !== SmartTransactionStatuses.CANCELLED) {
         // If the smart transaction is not cancelled, notifications are already handled.
         return;
@@ -415,6 +436,10 @@ class NotificationManager {
 
     Engine.controllerMessenger.subscribe(
       'SmartTransactionsController:smartTransaction',
+      smartTransactionListener,
+    );
+    this._smartTransactionListeners.set(
+      transaction.id,
       smartTransactionListener,
     );
   }
