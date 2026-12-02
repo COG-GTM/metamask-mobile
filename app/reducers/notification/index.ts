@@ -1,8 +1,33 @@
+/* eslint-disable @typescript-eslint/default-param-last */
+import { type Action } from 'redux';
 import { createSelector } from 'reselect';
 import { NotificationTypes } from '../../util/notifications';
+import type { RootState } from '..';
 const { TRANSACTION, SIMPLE } = NotificationTypes;
 
-export const initialState = {
+export type NotificationId = string | number;
+
+export interface NotificationTransaction {
+  id: NotificationId;
+  [key: string]: unknown;
+}
+
+export interface InAppNotification {
+  id?: NotificationId;
+  isVisible: boolean;
+  autodismiss?: number | boolean;
+  transaction?: NotificationTransaction;
+  title?: string;
+  description?: string;
+  status?: string;
+  type: typeof TRANSACTION | typeof SIMPLE;
+}
+
+export interface NotificationState {
+  notifications: InAppNotification[];
+}
+
+export const initialState: NotificationState = {
   notifications: [],
 };
 
@@ -19,23 +44,106 @@ export const ACTIONS = {
   SHOW_SIMPLE_NOTIFICATION: 'SHOW_SIMPLE_NOTIFICATION',
   SHOW_TRANSACTION_NOTIFICATION: 'SHOW_TRANSACTION_NOTIFICATION',
   UPDATE_NOTIFICATION_STATUS: 'UPDATE_NOTIFICATION_STATUS',
+} as const;
+
+interface TransactionNotificationFields {
+  autodismiss?: number | boolean;
+  transaction: NotificationTransaction;
+  status?: string;
+}
+
+interface SimpleNotificationFields {
+  autodismiss?: number | boolean;
+  title?: string;
+  description?: string;
+  status?: string;
+}
+
+export type HideCurrentNotificationAction = Action<
+  typeof ACTIONS.HIDE_CURRENT_NOTIFICATION
+>;
+
+export type HideNotificationByIdAction = Action<
+  typeof ACTIONS.HIDE_NOTIFICATION_BY_ID
+> & {
+  id: NotificationId;
 };
 
-const enqueue = (notifications, notification) => [
-  ...notifications,
-  notification,
-];
-const dequeue = (notifications) => notifications.slice(1);
+export type ModifyOrShowTransactionNotificationAction = Action<
+  typeof ACTIONS.MODIFY_OR_SHOW_TRANSACTION_NOTIFICATION
+> &
+  TransactionNotificationFields & {
+    id?: NotificationId;
+  };
+
+export type ModifyOrShowSimpleNotificationAction = Action<
+  typeof ACTIONS.MODIFY_OR_SHOW_SIMPLE_NOTIFICATION
+> &
+  SimpleNotificationFields & {
+    id?: NotificationId;
+  };
+
+export type ReplaceNotificationByIdAction = Action<
+  typeof ACTIONS.REPLACE_NOTIFICATION_BY_ID
+> & {
+  notification: InAppNotification;
+  id?: NotificationId;
+};
+
+export type RemoveNotificationByIdAction = Action<
+  typeof ACTIONS.REMOVE_NOTIFICATION_BY_ID
+> & {
+  id: NotificationId;
+};
+
+export type RemoveCurrentNotificationAction = Action<
+  typeof ACTIONS.REMOVE_CURRENT_NOTIFICATION
+>;
+
+export type RemoveNotVisibleNotificationsAction = Action<
+  typeof ACTIONS.REMOVE_NOT_VISIBLE_NOTIFICATIONS
+>;
+
+export type ShowSimpleNotificationAction = Action<
+  typeof ACTIONS.SHOW_SIMPLE_NOTIFICATION
+> &
+  SimpleNotificationFields & {
+    id?: NotificationId;
+  };
+
+export type ShowTransactionNotificationAction = Action<
+  typeof ACTIONS.SHOW_TRANSACTION_NOTIFICATION
+> &
+  TransactionNotificationFields;
+
+export type NotificationAction =
+  | HideCurrentNotificationAction
+  | HideNotificationByIdAction
+  | ModifyOrShowTransactionNotificationAction
+  | ModifyOrShowSimpleNotificationAction
+  | ReplaceNotificationByIdAction
+  | RemoveNotificationByIdAction
+  | RemoveCurrentNotificationAction
+  | RemoveNotVisibleNotificationsAction
+  | ShowSimpleNotificationAction
+  | ShowTransactionNotificationAction;
+
+const enqueue = (
+  notifications: InAppNotification[],
+  notification: InAppNotification,
+): InAppNotification[] => [...notifications, notification];
+const dequeue = (notifications: InAppNotification[]): InAppNotification[] =>
+  notifications.slice(1);
 
 export const currentNotificationSelector = createSelector(
-  (
-    /** @type {import('..').RootState} */
-    state,
-  ) => state?.notifications,
+  (state: RootState) => state?.notifications,
   (notifications) => notifications[0] || {},
 );
 
-const notificationReducer = (state = initialState, action) => {
+const notificationReducer = (
+  state: NotificationState = initialState,
+  action: NotificationAction,
+): NotificationState => {
   const { notifications } = state;
   switch (action.type) {
     // make current notification isVisible props false
