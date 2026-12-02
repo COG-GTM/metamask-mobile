@@ -1,5 +1,11 @@
 /* eslint-disable @typescript-eslint/no-shadow -- names kept verbatim from the JS implementation */
-import React, { useEffect, useState, useCallback } from 'react';
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import { StyleSheet, View, Text, Dimensions } from 'react-native';
 import { connect, ConnectedProps } from 'react-redux';
 import Animated, { SharedValue, useSharedValue } from 'react-native-reanimated';
@@ -55,6 +61,8 @@ import { selectSelectedInternalAccountFormattedAddress } from '../../../../selec
 const WINDOW_WIDTH = Dimensions.get('window').width;
 const ACTION_CANCEL = 'cancel';
 const ACTION_SPEEDUP = 'speedup';
+const EMPTY_ARRAY: never[] = [];
+const EMPTY_OBJECT: Record<string, unknown> = {};
 
 const createStyles = (colors: Colors) =>
   StyleSheet.create({
@@ -157,7 +165,25 @@ function TransactionNotification(props: TransactionNotificationProps) {
     transactions,
     animatedTimingStart,
     smartTransactions,
+    selectedAddress,
+    ticker,
+    chainId,
+    conversionRate,
+    currentCurrency,
+    contractExchangeRates,
+    collectibleContracts,
+    tokens,
+    primaryCurrency,
+    swapsTransactions,
+    swapsTokens,
   } = props;
+  // exchangeRate is not mapped from state; kept to preserve the decoded args
+  const { exchangeRate } = props as TransactionNotificationProps & {
+    exchangeRate?: number;
+  };
+  const notificationTxId = (
+    currentNotification.transaction as NotificationTransaction
+  ).id;
 
   const [transactionDetails, setTransactionDetails] = useState<
     TransactionDetailsData | undefined
@@ -173,7 +199,6 @@ function TransactionNotification(props: TransactionNotificationProps) {
   >(undefined);
   const [transactionActionDisabled, setTransactionActionDisabled] =
     useState(false);
-  const [gasFee, setGasFee] = useState('0x0');
 
   const detailsYAnimated = useSharedValue(0);
   const actionXAnimated = useSharedValue(0);
@@ -266,32 +291,27 @@ function TransactionNotification(props: TransactionNotificationProps) {
     );
   }, [safelyExecute, tx]);
 
+  const notifiedTx = useMemo(
+    () =>
+      transactions.find(({ id }: TransactionMeta) => id === notificationTxId),
+    [transactions, notificationTxId],
+  );
+
+  const decodeSeqRef = useRef(0);
+  const appliedDecodeSeqRef = useRef(0);
+  const notificationTxIdRef = useRef(notificationTxId);
+
   useEffect(() => {
+    notificationTxIdRef.current = notificationTxId;
+  }, [notificationTxId]);
+
+  useEffect(() => {
+    if (!notifiedTx) return;
+    const txToDecode = notifiedTx;
+    const seq = ++decodeSeqRef.current;
     async function getTransactionInfo() {
-      const tx = transactions.find(
-        ({ id }: TransactionMeta) =>
-          id ===
-          (currentNotification.transaction as NotificationTransaction).id,
-      );
-      if (!tx) return;
-      const {
-        selectedAddress,
-        ticker,
-        chainId,
-        conversionRate,
-        currentCurrency,
-        exchangeRate,
-        contractExchangeRates,
-        collectibleContracts,
-        tokens,
-        primaryCurrency,
-        swapsTransactions,
-        swapsTokens,
-        // exchangeRate is not mapped from state; kept to preserve the decoded args
-      } = props as TransactionNotificationProps & { exchangeRate?: number };
       const [transactionElement, transactionDetails] = await decodeTransaction({
-        ...props,
-        tx,
+        tx: txToDecode,
         selectedAddress,
         ticker,
         chainId,
@@ -305,29 +325,47 @@ function TransactionNotification(props: TransactionNotificationProps) {
         swapsTransactions,
         swapsTokens,
       } as unknown as DecodeTransactionInput);
-      const existingGasPrice = new BigNumber(tx?.txParams?.gasPrice || '0x0');
-      const gasFeeValue = fastSplit(
-        existingGasPrice
-          .times(
-            transactionAction === ACTION_CANCEL ? CANCEL_RATE : SPEED_UP_RATE,
-          )
-          .toString(),
-      ); // strips decimals if any, coming from the 'times' operation
-      setGasFee(gasFeeValue);
-      setTx(tx);
+      // Drop results for a previous notification, or older than one already applied.
+      if (
+        notificationTxIdRef.current !== txToDecode.id ||
+        seq < appliedDecodeSeqRef.current
+      )
+        return;
+      appliedDecodeSeqRef.current = seq;
+      setTx(txToDecode);
       setTransactionElement(transactionElement);
       setTransactionDetails(transactionDetails);
     }
     getTransactionInfo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    transactions,
+    notifiedTx,
     smartTransactions,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    (currentNotification.transaction as NotificationTransaction).id,
-    transactionAction,
-    props,
+    selectedAddress,
+    ticker,
+    chainId,
+    conversionRate,
+    currentCurrency,
+    exchangeRate,
+    contractExchangeRates,
+    collectibleContracts,
+    tokens,
+    primaryCurrency,
+    swapsTransactions,
+    swapsTokens,
   ]);
+
+  const gasFee = useMemo(() => {
+    const existingGasPrice = new BigNumber(tx?.txParams?.gasPrice || '0x0');
+    // fastSplit strips decimals coming from the 'times' operation
+    return fastSplit(
+      existingGasPrice
+        .times(
+          transactionAction === ACTION_CANCEL ? CANCEL_RATE : SPEED_UP_RATE,
+        )
+        .toString(),
+    );
+  }, [tx, transactionAction]);
 
   useEffect(() => onCloseNotification(), [onCloseNotification]);
 
@@ -440,7 +478,7 @@ const mapStateToProps = (state: RootState) => {
   const smartTransactions =
     SmartTransactionsController?.smartTransactionsState?.smartTransactions?.[
       chainId as Hex
-    ] || [];
+    ] || EMPTY_ARRAY;
 
   return {
     accounts: selectAccounts(state),
@@ -459,7 +497,7 @@ const mapStateToProps = (state: RootState) => {
         TransactionController as unknown as {
           swapsTransactions?: Record<string, unknown>;
         }
-      ).swapsTransactions || {},
+      ).swapsTransactions || EMPTY_OBJECT,
     swapsTokens: SwapsController.tokens,
     smartTransactions,
   };
