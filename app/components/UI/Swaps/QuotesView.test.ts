@@ -367,6 +367,45 @@ describe('QuotesView', () => {
     }
   });
 
+  it('advances the visible countdown without re-rendering the whole view while polling', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
+    try {
+      const now = Date.now();
+      const pollingState = merge({}, mockInitialState, {
+        engine: {
+          backgroundState: {
+            SwapsController: {
+              isInPolling: true,
+              pollingCyclesLeft: 2,
+              quotesLastFetched: now,
+              quoteRefreshSeconds: 30,
+            },
+          },
+        },
+      });
+      const useModalHandlerMock = jest.mocked(useModalHandler);
+      const wrapper = render(QuotesView, pollingState);
+      await act(async () => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(wrapper.getByText('0:29')).toBeTruthy();
+      const callsAfterSettle = useModalHandlerMock.mock.calls.length;
+
+      for (let tick = 0; tick < 5; tick++) {
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+      }
+
+      expect(wrapper.getByText('0:24')).toBeTruthy();
+      expect(useModalHandlerMock.mock.calls.length).toBe(callsAfterSettle);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   describe('should use TransactionController estimations for EIP1559 networks', () => {
     it('for approval transactions', async () => {
       const wrapper = render(QuotesView, mockInitialState);
