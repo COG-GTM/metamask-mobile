@@ -264,6 +264,33 @@ describe('TransactionNotification', () => {
     expect(calls[calls.length - 1][0].data.title).not.toBe('first-title');
   });
 
+  it('drops a decode for a previous notification when the new transaction is not in the store', async () => {
+    let resolveFirstDecode: (value: unknown) => void = () => undefined;
+    mockDecodeTransaction.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirstDecode = resolve;
+        }),
+    );
+
+    const { rerenderWithNotification } = renderNotification(
+      buildState([notifiedTx]),
+    );
+    await flush();
+
+    await rerenderWithNotification('missing-tx');
+    await flush();
+
+    await act(async () => {
+      resolveFirstDecode([{ notificationKey: 'first-title' }, {}]);
+    });
+
+    const { calls } = mockBaseNotification.mock;
+    expect(mockDecodeTransaction).toHaveBeenCalledTimes(1);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[calls.length - 1][0].data.title).not.toBe('first-title');
+  });
+
   it('re-decodes when smart transactions for the chain change', async () => {
     const { replaceState } = renderNotification(buildState([notifiedTx]));
     await flush();
