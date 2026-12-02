@@ -581,7 +581,7 @@ export function getSendFlowTitle(
   route: NavbarRoute,
   themeColors: Colors,
   resetTransaction: () => void,
-  transaction: Parameters<typeof getBlockaidTransactionMetricsParams>[0],
+  transaction?: Parameters<typeof getBlockaidTransactionMetricsParams>[0],
 ) {
   const innerStyles = StyleSheet.create({
     headerButtonText: {
@@ -598,7 +598,12 @@ export function getSendFlowTitle(
   const rightAction = () => {
     const providerType = route?.params?.providerType ?? '';
     const additionalTransactionMetricsParams =
-      getBlockaidTransactionMetricsParams(transaction);
+      getBlockaidTransactionMetricsParams(
+        // handles a missing transaction at runtime
+        transaction as Parameters<
+          typeof getBlockaidTransactionMetricsParams
+        >[0],
+      );
     trackEvent(
       MetricsEventBuilder.createEventBuilder(MetaMetricsEvents.SEND_FLOW_CANCEL)
         .addProperties({
