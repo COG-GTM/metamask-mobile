@@ -808,6 +808,7 @@ class Send extends PureComponent<SendProps, SendState> {
     } else if (this.state.mode === REVIEW) {
       return (
         <ConfirmSend
+          // @ts-expect-error -- transaction is also provided by ConfirmSend's mapStateToProps, which takes precedence
           transaction={this.props.transaction}
           navigation={this.props.navigation}
         />
