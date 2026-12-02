@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - fix(bridge): show "Auto" slippage for Solana swaps
+- perf: skip `RemoteImage` `Image.getSize` measurement unless full-ratio dimensions are rendered ([#2437](https://github.com/COG-GTM/metamask-mobile/pull/2437))
 
 ### Added
 
