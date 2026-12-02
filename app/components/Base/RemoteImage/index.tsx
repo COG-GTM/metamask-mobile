@@ -154,7 +154,19 @@ const RemoteImage = (props: RemoteImageProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(props.source as ImageURISource).uri, ipfsGateway]);
 
+  const isSVG =
+    source &&
+    source.uri &&
+    source.uri.match('.svg') &&
+    (isImageUrl || resolvedIpfsUrl);
+
+  const isFullRatio = Boolean(props.isFullRatio);
+  const shouldMeasure = isFullRatio && !isSVG && Boolean(uri);
+
   useEffect(() => {
+    // dimensions are only rendered for full-ratio raster images; skip the native measurement otherwise
+    if (!shouldMeasure) return;
+
     const calculateImageDimensions = (
       imageWidth: number,
       imageHeight: number,
@@ -189,7 +201,7 @@ const RemoteImage = (props: RemoteImageProps) => {
         Logger.log('Failed to get image dimensions');
       },
     );
-  }, [uri]);
+  }, [uri, shouldMeasure]);
 
   const NetworkBadgeSource = useCallback(() => {
     if (isTestNet(chainId)) return getTestNetImageByChainId(chainId);
@@ -217,12 +229,6 @@ const RemoteImage = (props: RemoteImageProps) => {
     }
     return undefined;
   }, [chainId]);
-
-  const isSVG =
-    source &&
-    source.uri &&
-    source.uri.match('.svg') &&
-    (isImageUrl || resolvedIpfsUrl);
 
   const viewbox = useSvgUriViewBox(uri, isSVG as boolean);
 
