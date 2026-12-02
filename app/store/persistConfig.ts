@@ -15,21 +15,36 @@ const TIMEOUT = 40000;
 const STORAGE_DEBOUNCE_DELAY = 200;
 const STORAGE_MAX_WRITE_DELAY = 1000;
 
-let lastWrite: Promise<void> = Promise.resolve();
+const pendingWrites = new Map<string, string>();
+let activeWrite: Promise<void> | undefined;
+
+const drainPendingWrites = async () => {
+  try {
+    for (const [key, value] of pendingWrites) {
+      pendingWrites.delete(key);
+      await FilesystemStorage.setItem(key, value, Device.isIos());
+    }
+  } finally {
+    activeWrite = undefined;
+  }
+};
 
 /**
- * Writes a persisted value after any write already in flight has settled,
- * so a flushed write never overlaps an earlier one for the same file.
+ * Queues a persisted value for writing. Writes never overlap, and while one is
+ * in flight only the newest value per key is kept, so stale snapshots are
+ * never written ahead of the latest one.
  *
  * @param key - Storage key to write.
  * @param value - Serialized state to write.
- * @returns Promise that settles when this write has completed.
+ * @returns Promise that settles once this value, or a newer one, is written.
  */
 const writeToStorage = (key: string, value: string) => {
-  lastWrite = lastWrite
-    .catch(() => undefined)
-    .then(() => FilesystemStorage.setItem(key, value, Device.isIos()));
-  return lastWrite;
+  pendingWrites.delete(key);
+  pendingWrites.set(key, value);
+  if (!activeWrite) {
+    activeWrite = drainPendingWrites();
+  }
+  return activeWrite;
 };
 
 const debouncedSetItem = debounce(writeToStorage, STORAGE_DEBOUNCE_DELAY, {

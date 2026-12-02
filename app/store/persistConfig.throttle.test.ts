@@ -160,6 +160,37 @@ describe('persistConfig throttle', () => {
     expect(lastWrittenEngine()).toEqual(engineState(2));
   });
 
+  it('writes only the newest snapshot queued behind an in-flight write', async () => {
+    let finishFirstWrite: () => void = () => undefined;
+    (FilesystemStorage.setItem as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishFirstWrite = resolve;
+        }),
+    );
+    const persistoid = createPersistoid(persistConfig);
+    const persistor = {
+      flush: async () => persistoid.flush(),
+    } as unknown as Persistor;
+
+    persistoid.update({ engine: engineState(1) });
+    jest.advanceTimersByTime(400);
+    await flushMicrotasks();
+
+    persistoid.update({ engine: engineState(2) });
+    const firstFlush = flushPersistedState(persistor);
+    await flushMicrotasks();
+    persistoid.update({ engine: engineState(3) });
+    const secondFlush = flushPersistedState(persistor);
+    await flushMicrotasks();
+
+    finishFirstWrite();
+    await Promise.all([firstFlush, secondFlush]);
+
+    expect(FilesystemStorage.setItem).toHaveBeenCalledTimes(2);
+    expect(lastWrittenEngine()).toEqual(engineState(3));
+  });
+
   it('writes at least once per second while state keeps changing', async () => {
     const persistoid = createPersistoid(persistConfig);
 
