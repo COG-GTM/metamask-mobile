@@ -1100,7 +1100,7 @@ describe('AccountSelectorList', () => {
       });
     });
 
-    it('ignores scroll failures for indexes outside the list', () => {
+    it('ignores scroll failures for indexes outside the list', async () => {
       const { getByTestId } = renderComponent(initialState, AutoScrollTest);
       const list = getByTestId(ACCOUNT_SELECTOR_LIST_TESTID);
       list.props.onContentSizeChange(400, 4000);
@@ -1112,6 +1112,10 @@ describe('AccountSelectorList', () => {
         highestMeasuredFrameIndex: 9,
         averageItemLength: 80,
       });
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, SCROLL_TO_INDEX_RETRY_DELAY_MS * 2),
+      );
 
       expect(scrollToOffsetSpy).not.toHaveBeenCalled();
       expect(scrollToIndexSpy).not.toHaveBeenCalled();
