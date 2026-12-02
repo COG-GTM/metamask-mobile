@@ -419,6 +419,12 @@ describe('getRpcMethodMiddleware', () => {
   });
 
   describe('handled method gate', () => {
+    /**
+     * Reads the top-level keys of the `rpcMethods` object literal from source.
+     * Handles plain, quoted, shorthand and method-declaration keys.
+     *
+     * @returns The handler keys in source order.
+     */
     const getRpcMethodsTableKeys = () => {
       const source = readFileSync(
         join(__dirname, 'RPCMethodMiddleware.ts'),
@@ -427,8 +433,8 @@ describe('getRpcMethodMiddleware', () => {
       const start = source.indexOf('const rpcMethods: any = {');
       const end = source.indexOf('\n      };\n', start);
       return Array.from(
-        source.slice(start, end).matchAll(/^ {8}([A-Za-z0-9_]+):/gmu),
-        ([, key]) => key,
+        source.slice(start, end).matchAll(/^ {8}(?:async\s+)?(['"]?)([A-Za-z0-9_$]+)\1\s*[:(,]/gmu),
+        ([, , key]) => key,
       );
     };
 

@@ -406,8 +406,14 @@ export const RPC_METHOD_MIDDLEWARE_HANDLED_METHODS: ReadonlySet<string> =
     'wallet_switchEthereumChain',
   ]);
 
-// `rpcMethods[method]` is also truthy for keys inherited from
-// Object.prototype, so those keep reaching the legacy lookup.
+/**
+ * Whether `method` may resolve to a handler in the `rpcMethods` table.
+ * `rpcMethods[method]` is also truthy for keys inherited from
+ * Object.prototype, so those keep reaching the legacy lookup.
+ *
+ * @param method - The JSON-RPC request method.
+ * @returns False only when the table cannot handle the method.
+ */
 const mayHaveRpcMethodHandler = (method: unknown) =>
   RPC_METHOD_MIDDLEWARE_HANDLED_METHODS.has(method as string) ||
   (typeof method === 'string' && method in Object.prototype);
