@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - fix(bridge): show "Auto" slippage for Solana swaps
+- perf(notifications): memoize notification list rows and stabilize FlatList `renderItem`/`keyExtractor` ([#2431](https://github.com/COG-GTM/metamask-mobile/pull/2431))
 
 ### Added
 

@@ -17,6 +17,8 @@ import {
 // eslint-disable-next-line import/no-namespace
 import * as Actions from '../../../../actions/notification/helpers';
 import { NavigationProp, ParamListBase } from '@react-navigation/native';
+import { FlatList } from 'react-native';
+import { NotificationMenuItem } from '../NotificationMenuItem';
 
 const mockNavigation = createNavigationProps({});
 
@@ -120,6 +122,81 @@ describe('NotificationsList', () => {
     );
 
     expect(mockCreateMenuItem).toHaveBeenCalledWith(MOCK_NOTIFICATIONS[2]);
+  });
+});
+
+describe('NotificationsList row memoization', () => {
+  const renderList = () =>
+    renderWithProvider(
+      <NotificationsList
+        navigation={mockNavigation.navigation}
+        allNotifications={MOCK_NOTIFICATIONS}
+        walletNotifications={[]}
+        web3Notifications={[]}
+        loading={false}
+      />,
+    );
+
+  const rerenderList = (
+    rerender: (el: React.ReactElement) => void,
+    allNotifications: typeof MOCK_NOTIFICATIONS,
+  ) =>
+    rerender(
+      <NotificationsList
+        navigation={mockNavigation.navigation}
+        allNotifications={allNotifications}
+        walletNotifications={[]}
+        web3Notifications={[]}
+        loading={false}
+      />,
+    );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('keeps renderItem and keyExtractor stable across container re-renders', () => {
+    const { UNSAFE_getByType, rerender } = renderList();
+    const before = UNSAFE_getByType(FlatList).props;
+
+    rerenderList(rerender, [...MOCK_NOTIFICATIONS]);
+    const after = UNSAFE_getByType(FlatList).props;
+
+    expect(after.renderItem).toBe(before.renderItem);
+    expect(after.keyExtractor).toBe(before.keyExtractor);
+    expect(after.onRefresh).toBe(before.onRefresh);
+    expect(after.ListEmptyComponent).toBe(before.ListEmptyComponent);
+    expect(after.keyExtractor(MOCK_NOTIFICATIONS[0], 0)).toBe(
+      MOCK_NOTIFICATIONS[0].id,
+    );
+  });
+
+  it('does not re-render unchanged rows when the container re-renders', () => {
+    const mockContent = jest.mocked(NotificationMenuItem.Content);
+    const { rerender } = renderList();
+    const initialRowRenders = mockContent.mock.calls.length;
+    expect(initialRowRenders).toBeGreaterThan(0);
+
+    rerenderList(rerender, [...MOCK_NOTIFICATIONS]);
+
+    expect(mockContent.mock.calls.length).toBe(initialRowRenders);
+  });
+
+  it('re-renders only the row whose notification changed', () => {
+    const mockIcon = jest.mocked(NotificationMenuItem.Icon);
+    const { rerender } = renderList();
+    const initialRowRenders = mockIcon.mock.calls.length;
+    const changed = MOCK_NOTIFICATIONS[0];
+
+    const updated = MOCK_NOTIFICATIONS.map((n) =>
+      n === changed ? { ...n, isRead: !n.isRead } : n,
+    ) as typeof MOCK_NOTIFICATIONS;
+    rerenderList(rerender, updated);
+
+    expect(mockIcon.mock.calls.length).toBe(initialRowRenders + 1);
+    expect(mockIcon.mock.calls[mockIcon.mock.calls.length - 1][0]).toEqual(
+      expect.objectContaining({ isRead: !changed.isRead }),
+    );
   });
 });
 
