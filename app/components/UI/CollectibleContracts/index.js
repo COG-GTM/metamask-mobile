@@ -24,8 +24,11 @@ import {
 } from '../../../reducers/collectibles';
 import { removeFavoriteCollectible } from '../../../actions/collectibles';
 import AppConstants from '../../../core/AppConstants';
-import { toLowerCaseEquals } from '../../../util/general';
-import { compareTokenIds } from '../../../util/tokens';
+import {
+  buildOwnedCollectibleIndex,
+  findOwnedCollectible,
+  getContractCollectibles,
+} from './collectibleIndex';
 import CollectibleDetectionModal from '../CollectibleDetectionModal';
 import { useTheme } from '../../../util/theme';
 import { MAINNET } from '../../../constants/network';
@@ -155,6 +158,8 @@ const debouncedNavigation = debounce((navigation, collectible) => {
  * View that renders a list of CollectibleContract
  * ERC-721 and ERC-1155
  */
+const keyExtractor = (_, index) => index.toString();
+
 const CollectibleContracts = ({
   selectedAddress,
   chainId,
@@ -189,6 +194,11 @@ const CollectibleContracts = ({
 
   const collectibles = filteredCollectibles.filter(
     (singleCollectible) => singleCollectible.isCurrentlyOwned === true,
+  );
+
+  const ownedCollectibleIndex = useMemo(
+    () => buildOwnedCollectibleIndex(filteredCollectibles),
+    [filteredCollectibles],
   );
 
   const { colors } = useTheme();
@@ -337,9 +347,10 @@ const CollectibleContracts = ({
   );
 
   const renderCollectibleContract = useCallback(
-    (item, index) => {
-      const contractCollectibles = collectibles?.filter((collectible) =>
-        toLowerCaseEquals(collectible.address, item.address),
+    ({ item, index }) => {
+      const contractCollectibles = getContractCollectibles(
+        ownedCollectibleIndex,
+        item.address,
       );
       return (
         <CollectibleContractElement
@@ -351,17 +362,19 @@ const CollectibleContracts = ({
         />
       );
     },
-    [collectibles, onItemPress],
+    [ownedCollectibleIndex, onItemPress],
+  );
+
+  const ownedFavoriteCollectibles = useMemo(
+    () =>
+      favoriteCollectibles.map((collectible) =>
+        findOwnedCollectible(ownedCollectibleIndex, collectible),
+      ),
+    [favoriteCollectibles, ownedCollectibleIndex],
   );
 
   const renderFavoriteCollectibles = useCallback(() => {
-    const filteredCollectibles = favoriteCollectibles.map((collectible) =>
-      collectibles.find(
-        ({ tokenId, address }) =>
-          compareTokenIds(collectible.tokenId, tokenId) &&
-          collectible.address === address,
-      ),
-    );
+    const filteredCollectibles = ownedFavoriteCollectibles;
     return (
       Boolean(filteredCollectibles.length) && (
         <CollectibleContractElement
@@ -373,7 +386,7 @@ const CollectibleContracts = ({
         />
       )
     );
-  }, [favoriteCollectibles, collectibles, onItemPress]);
+  }, [ownedFavoriteCollectibles, onItemPress]);
 
   const getNftDetectionAnalyticsParams = useCallback((nft) => {
     try {
@@ -475,8 +488,8 @@ const CollectibleContracts = ({
           </>
         }
         data={filteredCollectibleContracts}
-        renderItem={({ item, index }) => renderCollectibleContract(item, index)}
-        keyExtractor={(_, index) => index.toString()}
+        renderItem={renderCollectibleContract}
+        keyExtractor={keyExtractor}
         testID={RefreshTestId}
         refreshControl={
           <RefreshControl
