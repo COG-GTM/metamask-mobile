@@ -1,4 +1,5 @@
 import React from 'react';
+import { act } from '@testing-library/react-native';
 import CollectibleContracts from './';
 import CollectibleContractElement from '../CollectibleContractElement';
 import renderWithProvider, {
@@ -153,5 +154,36 @@ describe('CollectibleContracts rows', () => {
         before[name].contractCollectibles,
       );
     });
+  });
+  it('gives rows new arrays after pull-to-refresh so failed images retry', async () => {
+    jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0);
+        return 0;
+      });
+    const { getByTestId } = renderWithProvider(
+      <CollectibleContracts navigation={createNavigation()} />,
+      { state: mockState },
+    );
+    const before = propsByName();
+    mockElement.mockClear();
+
+    await act(async () => {
+      await getByTestId(
+        'refreshControl',
+      ).props.refreshControl.props.onRefresh();
+    });
+    const after = propsByName();
+
+    expect(after.Pudgy.contractCollectibles).not.toBe(
+      before.Pudgy.contractCollectibles,
+    );
+    expect(after.Pudgy.contractCollectibles).toEqual(
+      before.Pudgy.contractCollectibles,
+    );
+    expect(after.Favorites.contractCollectibles).not.toBe(
+      before.Favorites.contractCollectibles,
+    );
   });
 });

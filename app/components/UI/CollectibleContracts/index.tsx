@@ -226,9 +226,13 @@ const CollectibleContracts = ({
     (singleCollectible) => singleCollectible.isCurrentlyOwned === true,
   );
 
+  // refreshGeneration hands rows new arrays after pull-to-refresh so failed
+  // NFT images retry, as they did before rows were memoized.
+  const [refreshGeneration, setRefreshGeneration] = useState(0);
   const ownedCollectibleIndex = useMemo(
     () => buildOwnedCollectibleIndex(filteredCollectibles),
-    [filteredCollectibles],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filteredCollectibles, refreshGeneration],
   );
 
   const { colors } = useTheme();
@@ -456,6 +460,7 @@ const CollectibleContracts = ({
       ];
       await Promise.allSettled(actions);
       setRefreshing(false);
+      setRefreshGeneration((generation) => generation + 1);
 
       // Get updated state after refresh
       const newNfts = cloneDeep(
