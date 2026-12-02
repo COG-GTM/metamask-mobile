@@ -58,7 +58,7 @@ app/core/RPCMethods/RPCMethodMiddleware.ts   @MetaMask/sdk-devs
 app/core/SDKConnect   @MetaMask/sdk-devs
 app/core/WalletConnect   @MetaMask/sdk-devs
 app/reducers/sdk   @MetaMask/sdk-devs
-app/util/walletconnect.js   @MetaMask/sdk-devs
+app/util/walletconnect.ts   @MetaMask/sdk-devs
 
 # Accounts Team
 app/core/Encryptor/                                         @MetaMask/accounts-engineers
