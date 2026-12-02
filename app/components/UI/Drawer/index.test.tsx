@@ -146,6 +146,21 @@ describe('Drawer', () => {
     expect(lastIsVisible()).toBe(true);
   });
 
+  it('keeps DrawerView visible when the pan activates before a queued dismissal reaches JS', () => {
+    const ref = renderDrawer();
+    act(() => ref.current?.showDrawer());
+    mockDeferTimings = true;
+
+    act(() => ref.current?.dismissDrawer());
+    const dismissCallback = mockPendingTimingCallbacks.pop();
+    const ctx = { startX: 0 };
+    act(() => mockGestureHandlers.onStart({}, ctx));
+    act(() => mockGestureHandlers.onActive({ translationX: 100 }, ctx));
+    act(() => dismissCallback?.(true));
+
+    expect(lastIsVisible()).toBe(true);
+  });
+
   it('hides DrawerView after a pan swipes the drawer away', () => {
     const ref = renderDrawer();
     act(() => ref.current?.showDrawer());
