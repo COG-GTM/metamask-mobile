@@ -55,7 +55,9 @@ import LoadingAnimation from './components/LoadingAnimation';
 import TokenIcon from './components/TokenIcon';
 import QuotesSummary from './components/QuotesSummary';
 import QuotesModal from './components/QuotesModal';
-import QuotesCountdown from './components/QuotesCountdown';
+import QuotesCountdown, {
+  useQuotesCountdownTimer,
+} from './components/QuotesCountdown';
 import Ratio from './components/Ratio';
 import ActionAlert from './components/ActionAlert';
 import ApprovalTransactionEditionModal from './components/ApprovalTransactionEditionModal';
@@ -1579,7 +1581,7 @@ function SwapsQuotesView({
   /* selectedQuoteId effect: when topAggId changes make it selected by default */
   useEffect(() => setSelectedQuoteId(topAggId), [topAggId]);
 
-  /* Called by QuotesCountdown when a new set of quotes was fetched: hide every modal */
+  /* Called by the countdown timer when a new set of quotes was fetched: hide every modal */
   const onQuotesRefreshed = useCallback(() => {
     hideFeeModal();
     hideQuotesModal();
@@ -1595,6 +1597,16 @@ function SwapsQuotesView({
     hidePriceDifferenceModal,
     hidePriceImpactModal,
   ]);
+
+  /* Countdown: handle isInFetch and new quotes without re-rendering every tick */
+  const countdownTimer = useQuotesCountdownTimer({
+    initialRemainingTime: POLLING_INTERVAL,
+    quotesLastFetched,
+    quoteRefreshSeconds,
+    isInFetch,
+    onQuotesRefreshed,
+    onInFetchChange: setIsInFetch,
+  });
 
   /* errorKey effect: hide every modal */
   useEffect(() => {
@@ -1996,17 +2008,13 @@ function SwapsQuotesView({
             </View>
           )}
         <QuotesCountdown
-          initialRemainingTime={POLLING_INTERVAL}
-          quotesLastFetched={quotesLastFetched}
-          quoteRefreshSeconds={quoteRefreshSeconds}
+          timer={countdownTimer}
           pollingCyclesLeft={pollingCyclesLeft}
           isInPolling={isInPolling}
           isInFetch={isInFetch}
           disabled={disabledView}
           styles={styles}
           onPress={toggleUpdateModal}
-          onQuotesRefreshed={onQuotesRefreshed}
-          onInFetchChange={setIsInFetch}
         />
       </View>
 
