@@ -3,6 +3,7 @@ import { DappClient } from '../AndroidSDK/dapp-sdk-types';
 import { Connection } from '../Connection';
 import RPCQueueManager from '../RPCQueueManager';
 import { SDKConnect } from '../SDKConnect';
+import { store } from '../../../../app/store/index';
 import {
   waitForAndroidServiceBinding,
   waitForAsyncCondition,
@@ -119,6 +120,50 @@ describe('wait.util', () => {
     const result = await waitForUserLoggedIn({ waitTime: 10 });
     expect(result).toBe(true);
     expect(waitForUserLoggedIn).toHaveBeenCalledWith({ waitTime: 10 });
+  });
+
+  describe('waitForUserLoggedIn (actual implementation)', () => {
+    const { waitForUserLoggedIn: actualWaitForUserLoggedIn } =
+      jest.requireActual('./wait.util');
+    const mockGetState = store.getState as jest.Mock;
+
+    test('returns immediately when the user is already logged in', async () => {
+      mockGetState.mockReturnValue({ user: { userLoggedIn: true } });
+
+      await expect(actualWaitForUserLoggedIn({ waitTime: 1000 })).resolves.toBe(
+        true,
+      );
+      expect(mockGetState).toHaveBeenCalledTimes(1);
+    });
+
+    test('observes a login dispatched after polling starts', async () => {
+      const loggedOutState = Object.freeze({
+        user: Object.freeze({ userLoggedIn: false }),
+      });
+      const loggedInState = Object.freeze({
+        user: Object.freeze({ userLoggedIn: true }),
+      });
+      mockGetState.mockReturnValue(loggedOutState);
+
+      let resolved: boolean | undefined;
+      const waitPromise = actualWaitForUserLoggedIn({ waitTime: 1000 }).then(
+        (result: boolean) => {
+          resolved = result;
+          return result;
+        },
+      );
+
+      await jest.advanceTimersByTimeAsync(3000);
+      expect(resolved).toBeUndefined();
+
+      // Redux replaces the state object on dispatch; the old snapshot stays logged out.
+      mockGetState.mockReturnValue(loggedInState);
+      await jest.advanceTimersByTimeAsync(1000);
+
+      await expect(waitPromise).resolves.toBe(true);
+      expect(resolved).toBe(true);
+      expect(jest.getTimerCount()).toBe(0);
+    });
   });
 
   test('waitForAndroidServiceBinding resolves when Android service is bound', async () => {
