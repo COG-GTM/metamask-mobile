@@ -7,6 +7,14 @@ import { AGREED, DENIED, METRICS_OPT_IN } from '../../constants/storage';
 import StorageWrapper from '../../store/storage-wrapper';
 import migrate049 from '../../store/migrations/049';
 
+// Real MMKV instances with the default id share data; the stock mock does not.
+jest.mock('react-native-mmkv/lib/commonjs/createMMKV.mock', () => {
+  const actual = jest.requireActual(
+    'react-native-mmkv/lib/commonjs/createMMKV.mock',
+  );
+  const shared = actual.createMockMMKV();
+  return { createMockMMKV: () => shared };
+});
 jest.mock('@sentry/react-native', () => ({
   addBreadcrumb: jest.fn(),
   captureException: jest.fn(),
@@ -47,19 +55,20 @@ describe('Logger METRICS_OPT_IN cache with real storage writes', () => {
     getItemSpy.mockRestore();
   });
 
-  it('drops the warm cache when migration 049 writes the key', async () => {
-    // Mocked MMKV instances keep separate data, so this asserts the re-read
-    // triggered by the cross-instance change notification.
+  it('applies opt-out written by migration 049 to a warm cache', async () => {
     const getItemSpy = jest.spyOn(StorageWrapper, 'getItem');
     await AsyncLogger.error(new Error('warm'));
     await AsyncLogger.error(new Error('cached'));
     expect(getItemSpy).toHaveBeenCalledTimes(1);
+    expect(mockedCaptureException).toHaveBeenCalledTimes(2);
 
     await AsyncStorage.setItem(METRICS_OPT_IN, DENIED);
     await migrate049({});
     await AsyncLogger.error(new Error('after migration'));
 
     expect(getItemSpy).toHaveBeenCalledTimes(2);
+    expect(await StorageWrapper.getItem(METRICS_OPT_IN)).toBe(DENIED);
+    expect(mockedCaptureException).toHaveBeenCalledTimes(2);
     getItemSpy.mockRestore();
   });
 });
