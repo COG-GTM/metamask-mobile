@@ -7,7 +7,6 @@ import {
   selectEvmTicker,
 } from './networkController';
 import { isTestNet } from '../../app/util/networks';
-import { createDeepEqualSelector } from './util';
 
 const selectCurrencyRateControllerState = (state: RootState) =>
   state?.engine?.backgroundState?.CurrencyRateController;
@@ -38,7 +37,7 @@ export const selectCurrencyRates = createSelector(
     currencyRateControllerState?.currencyRates,
 );
 
-export const selectCurrentCurrency = createDeepEqualSelector(
+export const selectCurrentCurrency = createSelector(
   selectCurrencyRateControllerState,
   (currencyRateControllerState: CurrencyRateState) =>
     currencyRateControllerState?.currentCurrency,
@@ -82,5 +81,6 @@ export const selectConversionRateByChainId = createSelector(
 export const selectUsdConversionRate = createSelector(
   selectCurrencyRates,
   selectCurrentCurrency,
-  (currencyRates, currentCurrency) => currencyRates?.[currentCurrency]?.usdConversionRate,
+  (currencyRates, currentCurrency) =>
+    currencyRates?.[currentCurrency]?.usdConversionRate,
 );

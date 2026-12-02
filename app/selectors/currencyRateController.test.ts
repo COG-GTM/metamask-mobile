@@ -6,6 +6,7 @@ import {
 } from './currencyRateController';
 import { isTestNet } from '../../app/util/networks';
 import { CurrencyRateState } from '@metamask/assets-controllers';
+import { RootState } from '../reducers';
 
 jest.mock('../../app/util/networks', () => ({
   isTestNet: jest.fn(),
@@ -113,6 +114,73 @@ describe('CurrencyRateController Selectors', () => {
         {} as unknown as CurrencyRateState,
       );
       expect(result).toBeUndefined();
+    });
+
+    describe('memoization', () => {
+      const buildState = (currencyRateState: unknown) =>
+        ({
+          engine: {
+            backgroundState: {
+              CurrencyRateController: currencyRateState,
+            },
+          },
+        } as unknown as RootState);
+
+      beforeEach(() => {
+        selectCurrentCurrency.clearCache();
+        selectCurrentCurrency.memoizedResultFunc.clearCache();
+        selectCurrentCurrency.resetRecomputations();
+      });
+
+      it('does not recompute when the controller state reference is unchanged', () => {
+        const controllerState = { ...mockCurrencyRateState };
+
+        expect(selectCurrentCurrency(buildState(controllerState))).toBe('USD');
+        expect(selectCurrentCurrency(buildState(controllerState))).toBe('USD');
+        expect(selectCurrentCurrency.recomputations()).toBe(1);
+      });
+
+      it('returns the same primitive when only currencyRates change', () => {
+        const first = selectCurrentCurrency(buildState(mockCurrencyRateState));
+        const second = selectCurrentCurrency(
+          buildState({
+            ...mockCurrencyRateState,
+            currencyRates: {
+              ...mockCurrencyRateState.currencyRates,
+              ETH: { conversionRate: 3100 },
+            },
+          } as unknown as CurrencyRateState),
+        );
+
+        expect(second).toBe('USD');
+        expect(Object.is(first, second)).toBe(true);
+      });
+
+      it('returns the new currency when currentCurrency changes', () => {
+        expect(selectCurrentCurrency(buildState(mockCurrencyRateState))).toBe(
+          'USD',
+        );
+        expect(
+          selectCurrentCurrency(
+            buildState({
+              ...mockCurrencyRateState,
+              currentCurrency: 'EUR',
+            } as unknown as CurrencyRateState),
+          ),
+        ).toBe('EUR');
+      });
+
+      it('checks the controller state by reference instead of deep equality', () => {
+        selectCurrentCurrency(buildState(mockCurrencyRateState));
+        selectCurrentCurrency(
+          buildState({
+            ...mockCurrencyRateState,
+            currencyRates: { ...mockCurrencyRateState.currencyRates },
+          } as unknown as CurrencyRateState),
+        );
+
+        expect(selectCurrentCurrency.recomputations()).toBe(2);
+      });
     });
   });
 
