@@ -1205,6 +1205,10 @@ describe('Transactions utils :: getTransactionActionKey smart contract lookup ca
       ENGINE_MOCK.context.NetworkController,
       'findNetworkClientIdByChainId',
     );
+    const getClientSpy = jest.spyOn(
+      ENGINE_MOCK.context.NetworkController,
+      'getNetworkClientById',
+    );
 
     await getTransactionActionKey(plainSend(EOA_ADDRESS), MOCK_CHAIN_ID);
     findSpy.mockReturnValue('switched-rpc-client');
@@ -1213,6 +1217,11 @@ describe('Transactions utils :: getTransactionActionKey smart contract lookup ca
     findSpy.mockRestore();
 
     expect(querySpy).toHaveBeenCalledTimes(2);
+    expect(getClientSpy.mock.calls.map(([id]) => id)).toEqual([
+      MOCK_NETWORK_CLIENT_ID,
+      'switched-rpc-client',
+    ]);
+    getClientSpy.mockRestore();
   });
 
   it('does not query when toSmartContract is already set', async () => {
