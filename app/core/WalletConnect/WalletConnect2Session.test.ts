@@ -236,6 +236,55 @@ describe('WalletConnect2Session', () => {
     expect(mockOnDisconnect).toHaveBeenCalled();
   });
 
+  it('unsubscribes from the store when listeners are removed', async () => {
+    const unsubscribe = jest.fn();
+    (store.subscribe as jest.Mock).mockReturnValue(unsubscribe);
+
+    session = new WalletConnect2Session({
+      web3Wallet: mockClient,
+      session: mockSession,
+      channelId: 'test-channel',
+      deeplink: true,
+      navigation: mockNavigation,
+    });
+
+    expect(unsubscribe).not.toHaveBeenCalled();
+
+    await session.removeListeners();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+
+    await session.removeListeners();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+
+    (store.subscribe as jest.Mock).mockReset();
+  });
+
+  it('keeps one live store listener per active session across connect/disconnect churn', async () => {
+    const listeners = new Set<() => void>();
+    (store.subscribe as jest.Mock).mockImplementation(
+      (callback: () => void) => {
+        listeners.add(callback);
+        return () => listeners.delete(callback);
+      },
+    );
+    const baseline = listeners.size;
+
+    for (let i = 0; i < 25; i++) {
+      const churned = new WalletConnect2Session({
+        web3Wallet: mockClient,
+        session: { ...mockSession, topic: `topic-${i}` },
+        channelId: `channel-${i}`,
+        deeplink: false,
+        navigation: mockNavigation,
+      });
+      expect(listeners.size).toBe(baseline + 1);
+      await churned.removeListeners();
+    }
+
+    expect(listeners.size).toBe(baseline);
+    (store.subscribe as jest.Mock).mockReset();
+  });
+
   it('approves a request correctly', async () => {
     const mockRespondSessionRequest = jest
       .spyOn(mockClient, 'respondSessionRequest')

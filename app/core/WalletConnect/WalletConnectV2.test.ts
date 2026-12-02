@@ -533,6 +533,28 @@ describe('WC2Manager', () => {
     });
   });
 
+  describe('WC2Manager removeAll listener cleanup', () => {
+    it('removes listeners of every tracked session before clearing them', async () => {
+      const trackedSessions = [
+        { removeListeners: jest.fn() },
+        { removeListeners: jest.fn() },
+      ];
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (manager as any).sessions = {
+        'topic-a': trackedSessions[0],
+        'topic-b': trackedSessions[1],
+      };
+
+      await manager.removeAll();
+
+      trackedSessions.forEach((session) => {
+        expect(session.removeListeners).toHaveBeenCalledTimes(1);
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((manager as any).sessions).toEqual({});
+    });
+  });
+
   describe('WC2Manager isWalletConnect', () => {
     it('returns true for valid WalletConnect origins', () => {
       const result = manager.isWalletConnect('https://example.com');
