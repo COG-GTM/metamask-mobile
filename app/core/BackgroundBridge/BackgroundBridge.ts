@@ -480,6 +480,7 @@ export class BackgroundBridge extends EventEmitter {
   }
 
   onDisconnect = () => {
+    if (this.disconnected) return;
     this.disconnected = true;
     this.unsubscribeFromControllers();
 

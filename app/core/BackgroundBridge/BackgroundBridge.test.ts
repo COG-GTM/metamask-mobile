@@ -248,7 +248,7 @@ describe('BackgroundBridge', () => {
       });
     });
 
-    it('does not unsubscribe twice when disconnected again', () => {
+    it('ignores repeated disconnects', () => {
       const unsubscribe = jest.fn();
       controllerMessenger.subscribe = jest.fn();
       controllerMessenger.unsubscribe = unsubscribe;
@@ -259,6 +259,7 @@ describe('BackgroundBridge', () => {
       bridge.onDisconnect();
 
       expect(unsubscribe).toHaveBeenCalledTimes(6);
+      expect(bridge.port.emit).toHaveBeenCalledTimes(1);
     });
 
     it('stops reacting to controller events after disconnect', () => {
