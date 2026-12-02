@@ -284,7 +284,7 @@ const CollectibleContracts = ({
     [isCollectibleIgnored, removeFavoriteCollectible, chainId, selectedAddress],
   );
 
-  useEffect(() => {
+  const refreshAllCollectibleMetadata = useCallback(() => {
     if (!isIpfsGatewayEnabled && !displayNftMedia) {
       return;
     }
@@ -302,6 +302,10 @@ const CollectibleContracts = ({
     displayNftMedia,
     useNftDetection,
   ]);
+
+  useEffect(() => {
+    refreshAllCollectibleMetadata();
+  }, [refreshAllCollectibleMetadata]);
 
   const goToAddCollectible = useCallback(() => {
     setIsAddNFTEnabled(false);
@@ -403,6 +407,7 @@ const CollectibleContracts = ({
       );
 
       setRefreshing(true);
+      refreshAllCollectibleMetadata();
 
       const actions = [
         NftDetectionController.detectNfts(chainIdsToDetectNftsFor),
@@ -433,6 +438,7 @@ const CollectibleContracts = ({
     chainIdsToDetectNftsFor,
     createEventBuilder,
     getNftDetectionAnalyticsParams,
+    refreshAllCollectibleMetadata,
     selectedAddress,
     trackEvent,
   ]);

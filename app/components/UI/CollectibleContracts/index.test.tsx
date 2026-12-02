@@ -237,7 +237,7 @@ describe('CollectibleContracts', () => {
     spyOnUpdateNftMetadata.mockRestore();
   });
 
-  it('does not refetch NFT metadata on re-renders when the owned NFT set is unchanged', async () => {
+  it('refetches NFT metadata on pull-to-refresh but not on re-renders when the owned NFT set is unchanged', async () => {
     const collectibleData = [
       {
         address: '0x72b1FDb6443338A158DeC2FbF411B71aeB157A42',
@@ -309,7 +309,7 @@ describe('CollectibleContracts', () => {
       CollectibleContracts as unknown as React.ComponentType<{
         rerenderCount?: number;
       }>;
-    const { rerender } = renderWithProvider(
+    const { rerender, getByTestId } = renderWithProvider(
       <RerenderableCollectibleContracts />,
       {
         state: mockState,
@@ -334,9 +334,32 @@ describe('CollectibleContracts', () => {
     });
     expect(spyOnUpdateNftMetadata).toHaveBeenCalledTimes(1);
 
+    const spyOnDetectNfts = jest
+      .spyOn(Engine.context.NftDetectionController, 'detectNfts')
+      .mockImplementation(async () => undefined);
+    const spyOnCheckOwnership = jest
+      .spyOn(
+        Engine.context.NftController,
+        'checkAndUpdateAllNftsOwnershipStatus',
+      )
+      .mockImplementation(async () => undefined);
+    const { refreshControl } = getByTestId('refreshControl').props;
+    await act(async () => {
+      await refreshControl.props.onRefresh();
+    });
+    await waitFor(() => {
+      expect(spyOnUpdateNftMetadata).toHaveBeenCalledTimes(2);
+    });
+    expect(spyOnUpdateNftMetadata).toHaveBeenLastCalledWith({
+      nfts: [nftItemData[0]],
+      userAddress: expect.any(String),
+    });
+
     spyOnCollectibles.mockRestore();
     spyOnContracts.mockRestore();
     spyOnUpdateNftMetadata.mockRestore();
+    spyOnDetectNfts.mockRestore();
+    spyOnCheckOwnership.mockRestore();
   });
 
   it('UI refresh changes NFT image when metadata image changes - detection enabled', async () => {
