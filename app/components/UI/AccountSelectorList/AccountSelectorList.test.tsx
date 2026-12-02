@@ -1043,7 +1043,7 @@ describe('AccountSelectorList', () => {
       expect(scrollToOffsetSpy).not.toHaveBeenCalled();
     });
 
-    it('jumps to an estimated offset and retries when the target row is not measured yet', async () => {
+    it('jumps to the precomputed offset and retries when the target row is not measured yet', async () => {
       const { getByTestId } = renderComponent(initialState, AutoScrollTest);
       const list = getByTestId(ACCOUNT_SELECTOR_LIST_TESTID);
 
@@ -1058,7 +1058,7 @@ describe('AccountSelectorList', () => {
       list.props.onScrollToIndexFailed(failure);
 
       expect(scrollToOffsetSpy).toHaveBeenCalledWith({
-        offset: 80 * SELECTED_INDEX,
+        offset: manyAccounts[SELECTED_INDEX].yOffset,
         animated: false,
       });
       expect(scrollToIndexSpy).not.toHaveBeenCalled();
@@ -1069,6 +1069,52 @@ describe('AccountSelectorList', () => {
           animated: false,
         }),
       );
+    });
+
+    it('drops a pending retry when the list shrinks below the target index', async () => {
+      const { getByTestId, rerender } = renderComponent(
+        initialState,
+        AutoScrollTest,
+      );
+      const list = getByTestId(ACCOUNT_SELECTOR_LIST_TESTID);
+
+      list.props.onContentSizeChange(400, 4000);
+      scrollToIndexSpy.mockClear();
+
+      list.props.onScrollToIndexFailed({
+        index: SELECTED_INDEX,
+        highestMeasuredFrameIndex: 9,
+        averageItemLength: 80,
+      });
+
+      setAccountsMock(manyAccounts.slice(0, 10));
+      rerender(<AutoScrollTest />);
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, SCROLL_TO_INDEX_RETRY_DELAY_MS * 2),
+      );
+
+      expect(scrollToIndexSpy).not.toHaveBeenCalledWith({
+        index: SELECTED_INDEX,
+        animated: false,
+      });
+    });
+
+    it('ignores scroll failures for indexes outside the list', () => {
+      const { getByTestId } = renderComponent(initialState, AutoScrollTest);
+      const list = getByTestId(ACCOUNT_SELECTOR_LIST_TESTID);
+      list.props.onContentSizeChange(400, 4000);
+      scrollToIndexSpy.mockClear();
+      scrollToOffsetSpy.mockClear();
+
+      list.props.onScrollToIndexFailed({
+        index: MANY_ACCOUNTS_COUNT + 5,
+        highestMeasuredFrameIndex: 9,
+        averageItemLength: 80,
+      });
+
+      expect(scrollToOffsetSpy).not.toHaveBeenCalled();
+      expect(scrollToIndexSpy).not.toHaveBeenCalled();
     });
 
     it('stops retrying after the maximum number of failed scrolls', async () => {

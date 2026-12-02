@@ -322,20 +322,23 @@ const AccountSelectorList = ({
 
   const scrollRetryTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const scrollRetryCountRef = useRef(0);
+  const latestAccountsRef = useRef(accounts);
+  latestAccountsRef.current = accounts;
 
-  useEffect(
-    () => () => {
-      if (scrollRetryTimeoutRef.current) {
-        clearTimeout(scrollRetryTimeoutRef.current);
-      }
-    },
-    [],
-  );
+  const clearScrollRetry = useCallback(() => {
+    if (scrollRetryTimeoutRef.current) {
+      clearTimeout(scrollRetryTimeoutRef.current);
+      scrollRetryTimeoutRef.current = undefined;
+    }
+  }, []);
+
+  useEffect(() => clearScrollRetry, [clearScrollRetry]);
 
   const onContentSizeChanged = useCallback(() => {
     // Handle auto scroll to account
     if (!accounts?.length || !isAutoScrollEnabled) return;
     if (accountsLengthRef.current !== accounts.length) {
+      clearScrollRetry();
       if (selectedAccountIndex === -1) {
         accountListRef?.current?.scrollToOffset({ offset: 0, animated: false });
       } else {
@@ -348,10 +351,11 @@ const AccountSelectorList = ({
 
       accountsLengthRef.current = accounts.length;
     }
-  }, [accounts, selectedAccountIndex, isAutoScrollEnabled]);
+  }, [accounts, selectedAccountIndex, isAutoScrollEnabled, clearScrollRetry]);
 
-  // Rows outside the render window have not been measured yet, so jump to an
-  // estimated offset to render that window, then retry the exact scroll.
+  // Rows outside the render window have not been measured yet, so jump to the
+  // precomputed (or estimated) offset to render that window, then retry the
+  // exact scroll.
   const onScrollToIndexFailed = useCallback(
     ({
       index,
@@ -360,20 +364,23 @@ const AccountSelectorList = ({
       index: number;
       averageItemLength: number;
     }) => {
+      const target = latestAccountsRef.current?.[index];
+      if (!target) return;
       accountListRef?.current?.scrollToOffset({
-        offset: averageItemLength * index,
+        offset: target.yOffset ?? averageItemLength * index,
         animated: false,
       });
       if (scrollRetryCountRef.current >= MAX_SCROLL_TO_INDEX_RETRIES) return;
       scrollRetryCountRef.current += 1;
-      if (scrollRetryTimeoutRef.current) {
-        clearTimeout(scrollRetryTimeoutRef.current);
-      }
+      clearScrollRetry();
       scrollRetryTimeoutRef.current = setTimeout(() => {
+        scrollRetryTimeoutRef.current = undefined;
+        // The list may have shrunk while the retry was pending.
+        if (index >= (latestAccountsRef.current?.length ?? 0)) return;
         accountListRef?.current?.scrollToIndex({ index, animated: false });
       }, SCROLL_TO_INDEX_RETRY_DELAY_MS);
     },
-    [],
+    [clearScrollRetry],
   );
 
   return (
