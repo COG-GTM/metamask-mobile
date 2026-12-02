@@ -128,18 +128,30 @@ describe('RemoteImage', () => {
     });
 
     it('does not measure full-ratio SVG images', async () => {
-      render(
-        <RemoteImage
-          fadeIn
-          isTokenImage
-          isFullRatio
-          source={{ uri: 'https://example.com/nft.svg' }}
-        />,
-      );
-      // eslint-disable-next-line no-empty-function
-      await act(async () => {});
+      const originalFetch = global.fetch;
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve('<svg viewBox="0 0 10 10"></svg>'),
+      });
+      global.fetch = fetchMock as unknown as typeof fetch;
+      try {
+        render(
+          <RemoteImage
+            fadeIn
+            isTokenImage
+            isFullRatio
+            source={{ uri: 'https://example.com/nft.svg' }}
+          />,
+        );
+        // eslint-disable-next-line no-empty-function
+        await act(async () => {});
 
-      expect(getSizeSpy).not.toHaveBeenCalled();
+        expect(fetchMock).toHaveBeenCalled();
+        expect(getSizeSpy).not.toHaveBeenCalled();
+      } finally {
+        global.fetch = originalFetch;
+      }
     });
 
     it('does not measure when the resolved uri is empty', async () => {
