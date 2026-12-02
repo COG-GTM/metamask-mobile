@@ -1,5 +1,4 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import PropTypes from 'prop-types';
 import {
   StyleSheet,
   TextInput,
@@ -8,6 +7,7 @@ import {
   View,
   TouchableWithoutFeedback,
   ActivityIndicator,
+  type FlatList as RNFlatList,
 } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { useNavigation } from '@react-navigation/native';
@@ -15,7 +15,8 @@ import Modal from 'react-native-modal';
 import Icon from 'react-native-vector-icons/Ionicons';
 import FAIcon from 'react-native-vector-icons/FontAwesome5';
 import Fuse from 'fuse.js';
-import { connect } from 'react-redux';
+import { connect, ConnectedProps } from 'react-redux';
+import type { RootState } from '../../../../reducers';
 import { isValidAddress } from 'ethereumjs-util';
 
 import Device from '../../../../util/device';
@@ -29,7 +30,9 @@ import ModalDragger from '../../../Base/ModalDragger';
 import TokenIcon from './TokenIcon';
 import Alert from '../../../Base/Alert';
 import useBlockExplorer from '../utils/useBlockExplorer';
-import useFetchTokenMetadata from '../utils/useFetchTokenMetadata';
+import useFetchTokenMetadata, {
+  type SwapsTokenMetadata,
+} from '../utils/useFetchTokenMetadata';
 import useModalHandler from '../../../Base/hooks/useModalHandler';
 import TokenImportModal from './TokenImportModal';
 
@@ -49,11 +52,12 @@ import { useMetrics } from '../../../../components/hooks/useMetrics';
 
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { useTheme } from '../../../../util/theme';
+import type { Colors } from '../../../../util/theme/models';
 import { QuoteViewSelectorIDs } from '../../../../../e2e/selectors/swaps/QuoteView.selectors';
 import { getDecimalChainId } from '../../../../util/networks';
 import { getSortedTokensByFiatValue } from '../utils/token-list-utils';
 
-const createStyles = (colors) =>
+const createStyles = (colors: Colors) =>
   StyleSheet.create({
     modal: {
       margin: 0,
@@ -130,6 +134,71 @@ const createStyles = (colors) =>
 
 const MAX_TOKENS_RESULTS = 20;
 
+type SortParams = Parameters<typeof getSortedTokensByFiatValue>[0];
+
+// Swaps tokens are typed loosely, as in the JS implementation
+type SwapsToken = Record<string, unknown> & {
+  address: string;
+  symbol: string;
+  decimals: number;
+  name?: string;
+  iconUrl?: string;
+};
+
+type SwapsTokenWithBalance = SwapsToken & {
+  balance?: string;
+  balanceFiat?: string;
+};
+
+interface OwnProps {
+  isVisible?: boolean;
+  dismiss: () => void;
+  title?: string;
+  tokens: SwapsToken[];
+  initialTokens?: SwapsToken[];
+  onItemPress: (token: SwapsToken) => void;
+  excludeAddresses?: string[];
+}
+
+const mapStateToProps = (state: RootState) => ({
+  /**
+   * Map of accounts to information objects including balances
+   */
+  accounts: selectAccounts(state),
+  /**
+   * ETH to current currency conversion rate
+   */
+  conversionRate: selectConversionRate(state),
+  /**
+   * Currency code of the currently-active currency
+   */
+  currentCurrency: selectCurrentCurrency(state),
+  /**
+   * A string that represents the selected address
+   */
+  selectedAddress: selectSelectedInternalAccountFormattedAddress(state),
+  /**
+   * An object containing token exchange rates in the format address => exchangeRate
+   */
+  tokenExchangeRates: selectContractExchangeRates(state),
+  /**
+   * An object containing token balances for current account and network in the format address => balance
+   */
+  balances: selectContractBalances(state),
+  /**
+   * Chain Id
+   */
+  chainId: selectEvmChainId(state),
+  /**
+   * Network configurations
+   */
+  networkConfigurations: selectEvmNetworkConfigurationsByChainId(state),
+});
+
+const connector = connect(mapStateToProps);
+
+type TokenSelectModalProps = OwnProps & ConnectedProps<typeof connector>;
+
 function TokenSelectModal({
   isVisible,
   dismiss,
@@ -146,12 +215,12 @@ function TokenSelectModal({
   chainId,
   networkConfigurations,
   balances,
-}) {
+}: TokenSelectModalProps) {
   const navigation = useNavigation();
   const { trackEvent, createEventBuilder } = useMetrics();
 
-  const searchInput = useRef(null);
-  const list = useRef();
+  const searchInput = useRef<TextInput>(null);
+  const list = useRef<RNFlatList<SwapsTokenWithBalance>>();
   const [searchString, setSearchString] = useState('');
   const explorer = useBlockExplorer(networkConfigurations);
   const [isTokenImportVisible, , showTokenImportModal, hideTokenImportModal] =
@@ -176,11 +245,14 @@ function TokenSelectModal({
   const sortedInitialTokensWithFiatValue = useMemo(
     () =>
       getSortedTokensByFiatValue({
-        tokens: initialTokens,
-        account: accounts[selectedAddress],
-        tokenExchangeRates,
+        tokens: initialTokens as unknown as SortParams['tokens'],
+        account: accounts[
+          selectedAddress as string
+        ] as unknown as SortParams['account'],
+        tokenExchangeRates:
+          tokenExchangeRates as SortParams['tokenExchangeRates'],
         balances,
-        conversionRate,
+        conversionRate: conversionRate as number,
         currencyCode: currentCurrency,
       }),
     [
@@ -241,7 +313,7 @@ function TokenSelectModal({
   );
 
   const renderItem = useCallback(
-    ({ item }) => {
+    ({ item }: { item: SwapsTokenWithBalance }) => {
       const { balance, balanceFiat } = item;
       const balanceFiatWithCurrencySymbol = balanceFiat
         ? addCurrencySymbol(balanceFiat, currentCurrency)
@@ -285,7 +357,7 @@ function TokenSelectModal({
   }, [showTokenImportModal]);
 
   const handlePressImportToken = useCallback(
-    (item) => {
+    (item: SwapsToken) => {
       const { address, symbol } = item;
       trackEvent(
         createEventBuilder(MetaMetricsEvents.CUSTOM_TOKEN_IMPORTED)
@@ -326,6 +398,7 @@ function TokenSelectModal({
   const renderFooter = useMemo(
     () => (
       <TouchableWithoutFeedback>
+        {/* @ts-expect-error `type` is omitted (Alert defaults to Info), as in the JS implementation */}
         <Alert
           renderIcon={() => (
             <FAIcon
@@ -368,9 +441,12 @@ function TokenSelectModal({
     [searchString, styles],
   );
 
-  const handleSearchTextChange = useCallback((text) => {
+  const handleSearchTextChange = useCallback((text: string) => {
     setSearchString(text);
-    if (list.current) list.current.scrollToOffset({ animated: false, y: 0 });
+    if (list.current)
+      list.current.scrollToOffset({ animated: false, y: 0 } as unknown as {
+        offset: number;
+      });
   }, []);
 
   const handleClearSearch = useCallback(() => {
@@ -412,11 +488,7 @@ function TokenSelectModal({
             />
             {searchString.length > 0 && (
               <TouchableOpacity onPress={handleClearSearch}>
-                <Icon
-                  name="close-circle"
-                  size={20}
-                  style={styles.searchIcon}
-                />
+                <Icon name="close-circle" size={20} style={styles.searchIcon} />
               </TouchableOpacity>
             )}
           </View>
@@ -439,16 +511,22 @@ function TokenSelectModal({
                     <ListItem.Icon>
                       <TokenIcon
                         medium
-                        icon={tokenMetadata.metadata.iconUrl}
-                        symbol={tokenMetadata.metadata.symbol}
+                        icon={
+                          (tokenMetadata.metadata as SwapsTokenMetadata).iconUrl
+                        }
+                        symbol={
+                          (tokenMetadata.metadata as SwapsTokenMetadata).symbol
+                        }
                       />
                     </ListItem.Icon>
                     <ListItem.Body>
                       <ListItem.Title>
-                        {tokenMetadata.metadata.symbol}
+                        {(tokenMetadata.metadata as SwapsTokenMetadata).symbol}
                       </ListItem.Title>
-                      {tokenMetadata.metadata.name && (
-                        <Text>{tokenMetadata.metadata.name}</Text>
+                      {(tokenMetadata.metadata as SwapsTokenMetadata).name && (
+                        <Text>
+                          {(tokenMetadata.metadata as SwapsTokenMetadata).name}
+                        </Text>
                       )}
                     </ListItem.Body>
                     <ListItem.Amounts>
@@ -466,9 +544,11 @@ function TokenSelectModal({
                 <TokenImportModal
                   isVisible={isTokenImportVisible}
                   dismiss={hideTokenImportModal}
-                  token={tokenMetadata.metadata}
+                  token={tokenMetadata.metadata as SwapsTokenMetadata}
                   onPressImport={() =>
-                    handlePressImportToken(tokenMetadata.metadata)
+                    handlePressImportToken(
+                      tokenMetadata.metadata as SwapsTokenMetadata,
+                    )
                   }
                 />
               </View>
@@ -496,7 +576,9 @@ function TokenSelectModal({
           </View>
         ) : (
           <FlatList
-            ref={list}
+            ref={
+              list as unknown as React.ComponentProps<typeof FlatList>['ref']
+            }
             style={styles.resultsView}
             keyboardDismissMode="none"
             keyboardShouldPersistTaps="always"
@@ -513,57 +595,4 @@ function TokenSelectModal({
   );
 }
 
-TokenSelectModal.propTypes = {
-  isVisible: PropTypes.bool,
-  dismiss: PropTypes.func,
-  title: PropTypes.string,
-  tokens: PropTypes.arrayOf(PropTypes.object),
-  initialTokens: PropTypes.arrayOf(PropTypes.object),
-  onItemPress: PropTypes.func,
-  excludeAddresses: PropTypes.arrayOf(PropTypes.string),
-  /**
-   * ETH to current currency conversion rate
-   */
-  conversionRate: PropTypes.number,
-  /**
-   * Map of accounts to information objects including balances
-   */
-  accounts: PropTypes.object,
-  /**
-   * Currency code of the currently-active currency
-   */
-  currentCurrency: PropTypes.string,
-  /**
-   * A string that represents the selected address
-   */
-  selectedAddress: PropTypes.string,
-  /**
-   * An object containing token balances for current account and network in the format address => balance
-   */
-  balances: PropTypes.object,
-  /**
-   * An object containing token exchange rates in the format address => exchangeRate
-   */
-  tokenExchangeRates: PropTypes.object,
-  /**
-   * Chain Id
-   */
-  chainId: PropTypes.string,
-  /**
-   * Network configurations
-   */
-  networkConfigurations: PropTypes.object,
-};
-
-const mapStateToProps = (state) => ({
-  accounts: selectAccounts(state),
-  conversionRate: selectConversionRate(state),
-  currentCurrency: selectCurrentCurrency(state),
-  selectedAddress: selectSelectedInternalAccountFormattedAddress(state),
-  tokenExchangeRates: selectContractExchangeRates(state),
-  balances: selectContractBalances(state),
-  chainId: selectEvmChainId(state),
-  networkConfigurations: selectEvmNetworkConfigurationsByChainId(state),
-});
-
-export default connect(mapStateToProps)(TokenSelectModal);
+export default connector(TokenSelectModal);

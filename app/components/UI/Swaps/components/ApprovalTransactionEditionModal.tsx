@@ -1,10 +1,11 @@
+/* eslint-disable @typescript-eslint/no-shadow -- kept unchanged from the JS implementation */
 import React, { useCallback, useEffect, useState } from 'react';
-import PropTypes from 'prop-types';
 import { StyleSheet } from 'react-native';
-import { connect } from 'react-redux';
+import { connect, ConnectedProps } from 'react-redux';
 import Modal from 'react-native-modal';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { swapsUtils } from '@metamask/swaps-controller';
+import type { Hex } from '@metamask/utils';
 
 import EditPermission from '../../../Views/confirmations/legacy/components/ApproveTransactionReview/EditPermission';
 import { fromTokenMinimalUnitString, hexToBN } from '../../../../util/number';
@@ -15,6 +16,7 @@ import {
 import { useTheme } from '../../../../util/theme';
 import Logger from '../../../../util/Logger';
 import { selectSwapsApprovalTransaction } from '../../../../reducers/swaps';
+import type { RootState } from '../../../../reducers';
 
 const styles = StyleSheet.create({
   keyboardAwareWrapper: {
@@ -27,6 +29,35 @@ const styles = StyleSheet.create({
   },
 });
 
+interface ApprovalTransaction {
+  data: string;
+  [key: string]: unknown;
+}
+
+interface OwnProps {
+  approvalTransaction?: ApprovalTransaction | null;
+  editQuoteTransactionsVisible?: boolean;
+  minimumSpendLimit: string;
+  onCancelEditQuoteTransactions: () => void;
+  setApprovalTransaction: (
+    approvalTransaction: ApprovalTransaction | null | undefined,
+  ) => void;
+  sourceToken: { decimals: number; symbol: string };
+  chainId: Hex;
+}
+
+const mapStateToProps = (state: RootState) => ({
+  originalApprovalTransaction: selectSwapsApprovalTransaction(state) as
+    | ApprovalTransaction
+    | null
+    | undefined,
+});
+
+const connector = connect(mapStateToProps);
+
+type ApprovalTransactionEditionModalProps = OwnProps &
+  ConnectedProps<typeof connector>;
+
 function ApprovalTransactionEditionModal({
   originalApprovalTransaction,
   approvalTransaction,
@@ -36,7 +67,7 @@ function ApprovalTransactionEditionModal({
   sourceToken,
   minimumSpendLimit,
   chainId,
-}) {
+}: ApprovalTransactionEditionModalProps) {
   /* Approval transaction if any */
   const [customApprovalTransaction, setCustomApprovalTransaction] =
     useState(approvalTransaction);
@@ -49,7 +80,8 @@ function ApprovalTransactionEditionModal({
   const { colors } = useTheme();
 
   const onSpendLimitCustomValueChange = useCallback(
-    (approvalCustomValue) => setApprovalCustomValue(approvalCustomValue),
+    (approvalCustomValue: string) =>
+      setApprovalCustomValue(approvalCustomValue),
     [],
   );
 
@@ -71,7 +103,7 @@ function ApprovalTransactionEditionModal({
           : approvalCustomValue,
         sourceToken.decimals,
         swapsUtils.getSwapsContractAddress(chainId),
-        customApprovalTransaction,
+        customApprovalTransaction as ApprovalTransaction,
       );
       setCustomApprovalTransaction(newApprovalTransaction);
       setApprovalTransaction(newApprovalTransaction);
@@ -114,7 +146,7 @@ function ApprovalTransactionEditionModal({
 
   return (
     <Modal
-      isVisible={editQuoteTransactionsVisible}
+      isVisible={editQuoteTransactionsVisible as boolean}
       animationIn="slideInUp"
       animationOut="slideOutDown"
       style={styles.bottomModal}
@@ -153,19 +185,4 @@ function ApprovalTransactionEditionModal({
   );
 }
 
-ApprovalTransactionEditionModal.propTypes = {
-  approvalTransaction: PropTypes.object,
-  originalApprovalTransaction: PropTypes.object,
-  editQuoteTransactionsVisible: PropTypes.bool,
-  minimumSpendLimit: PropTypes.string.isRequired,
-  onCancelEditQuoteTransactions: PropTypes.func,
-  setApprovalTransaction: PropTypes.func,
-  sourceToken: PropTypes.object,
-  chainId: PropTypes.string,
-};
-
-const mapStateToProps = (state) => ({
-  originalApprovalTransaction: selectSwapsApprovalTransaction(state),
-});
-
-export default connect(mapStateToProps)(ApprovalTransactionEditionModal);
+export default connector(ApprovalTransactionEditionModal);

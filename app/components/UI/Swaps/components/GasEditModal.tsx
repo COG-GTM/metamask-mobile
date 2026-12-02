@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import PropTypes from 'prop-types';
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Modal from 'react-native-modal';
 import { GAS_ESTIMATE_TYPES } from '@metamask/gas-fee-controller';
 import MaterialCommunityIcon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { connect } from 'react-redux';
+import { connect, ConnectedProps } from 'react-redux';
+import type { RootState } from '../../../../reducers';
 
 import Text from '../../../Base/Text';
 import InfoModal from './InfoModal';
-import EditGasFeeLegacy from '../../EditGasFeeLegacy';
-import EditGasFee1559 from '../../EditGasFee1559';
+import EditGasFeeLegacy, {
+  type EditGasFeeLegacyProps,
+} from '../../EditGasFeeLegacy';
+import EditGasFee1559, { type EditGasFee1559Props } from '../../EditGasFee1559';
 import {
   parseTransactionEIP1559,
   parseTransactionLegacy,
@@ -46,6 +48,108 @@ const styles = StyleSheet.create({
 
 const RECOMMENDED = GAS_OPTIONS.HIGH;
 
+// The shape depends on `gasEstimateType` (fee-market, legacy, eth_gasPrice)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type GasFeeEstimates = Record<string, any>;
+
+interface CustomGasFee {
+  selected?: string | null;
+  [key: string]: unknown;
+}
+
+interface OwnProps {
+  /**
+   * Function to dismiss modal
+   */
+  dismiss: () => void;
+  /**
+   * Estimate type returned by the gas fee controller, can be fee-market, legacy, eth_gasPrice or none
+   */
+  gasEstimateType: string;
+  /**
+   * Gas fee estimates returned by the gas fee controller
+   */
+  gasFeeEstimates: GasFeeEstimates;
+  /**
+   * Default gas option ('low', 'medium' or 'high') to for fee-market estimate type
+   * This is used to show a warning below this option
+   */
+  defaultGasFeeOptionFeeMarket?: string;
+  /**
+   * Default gas option ('low', 'medium' or 'high') to for legacy estimate types
+   * This is used to show a warning below this option
+   */
+  defaultGasFeeOptionLegacy?: string;
+  /**
+   * Wether this modal is visible
+   */
+  isVisible?: boolean;
+  /**
+   * Function that handles user saving the gas editors
+   * It is called with arguments (customGas, )
+   */
+  onGasUpdate: (customGas: unknown, customGasLimit?: unknown) => void;
+  /**
+   * usedCustomGas from Swaps Controller
+   */
+  customGasFee?: CustomGasFee | null;
+  /**
+   * Initial gas limit of the selected quote trade
+   */
+  initialGasLimit: string;
+  /**
+   * Gas limit of trade estimation
+   */
+  tradeGasLimit: string;
+  /**
+   * Function to check if user has enough balance
+   */
+  checkEnoughEthBalance: (gasFee: string | undefined) => boolean;
+  /**
+   * Wether the swap is from native asset
+   */
+  isNativeAsset?: boolean;
+  /**
+   * Value of the trade
+   */
+  tradeValue: string;
+  /**
+   * Amount of the swap
+   */
+  sourceAmount: string;
+  /**
+   * If the values should animate upon update or not
+   */
+  animateOnChange?: boolean;
+}
+
+const mapStateToProps = (state: RootState) => ({
+  /**
+   * ETH to current currency conversion rate
+   */
+  conversionRate: selectConversionRate(state) as number,
+  /**
+   * Currency code of the currently-active currency
+   */
+  currentCurrency: selectCurrentCurrency(state),
+  /**
+   * Current network ticker
+   */
+  ticker: selectEvmTicker(state),
+  /**
+   * Chain Id
+   */
+  chainId: selectEvmChainId(state),
+  /**
+   * Primary currency, either ETH or Fiat
+   */
+  primaryCurrency: state.settings.primaryCurrency as string,
+});
+
+const connector = connect(mapStateToProps);
+
+type GasEditModalProps = OwnProps & ConnectedProps<typeof connector>;
+
 function GasEditModal({
   dismiss,
   gasEstimateType,
@@ -67,8 +171,8 @@ function GasEditModal({
   chainId,
   ticker,
   animateOnChange,
-}) {
-  const [gasSelected, setGasSelected] = useState(
+}: GasEditModalProps) {
+  const [gasSelected, setGasSelected] = useState<string | null | undefined>(
     customGasFee
       ? customGasFee.selected ?? null
       : gasEstimateType === GAS_ESTIMATE_TYPES.FEE_MARKET
@@ -77,12 +181,12 @@ function GasEditModal({
   );
   const [stopUpdateGas, setStopUpdateGas] = useState(false);
   const [hasEnoughEthBalance, setHasEnoughEthBalance] = useState(true);
-  const [EIP1559TransactionDataTemp, setEIP1559TransactionDataTemp] = useState(
-    {},
-  );
-  const [LegacyTransactionDataTemp, setLegacyTransactionDataTemp] = useState(
-    {},
-  );
+  const [EIP1559TransactionDataTemp, setEIP1559TransactionDataTemp] = useState<
+    Partial<ReturnType<typeof parseTransactionEIP1559>> & { error?: string }
+  >({});
+  const [LegacyTransactionDataTemp, setLegacyTransactionDataTemp] = useState<
+    Partial<ReturnType<typeof parseTransactionLegacy>> & { error?: string }
+  >({});
   const [
     isGasFeeRecommendationVisible,
     ,
@@ -103,7 +207,11 @@ function GasEditModal({
     ) {
       setHasEnoughEthBalance(
         checkEnoughEthBalance(
-          EIP1559TransactionDataTemp?.totalMaxHex?.toString(16),
+          (
+            EIP1559TransactionDataTemp?.totalMaxHex as
+              | { toString: (radix: number) => string }
+              | undefined
+          )?.toString(16),
         ),
       );
     } else if (
@@ -112,7 +220,11 @@ function GasEditModal({
     ) {
       setHasEnoughEthBalance(
         checkEnoughEthBalance(
-          LegacyTransactionDataTemp?.totalHex?.toString(16),
+          (
+            LegacyTransactionDataTemp?.totalHex as
+              | { toString: (radix: number) => string }
+              | undefined
+          )?.toString(16),
         ),
       );
     }
@@ -129,6 +241,7 @@ function GasEditModal({
     if (gasEstimateType === GAS_ESTIMATE_TYPES.FEE_MARKET) {
       setEIP1559TransactionDataTemp(
         parseTransactionEIP1559(
+          // @ts-expect-error `contractExchangeRates` is not passed, as in the JS implementation
           {
             currentCurrency,
             conversionRate,
@@ -196,8 +309,8 @@ function GasEditModal({
         suggestedGasLimit,
         estimatedBaseFee,
         suggestedEstimatedGasLimit,
-      },
-      selected,
+      }: Parameters<EditGasFee1559Props['onChange']>[0],
+      selected: string | null,
     ) => {
       if (!selected) {
         setStopUpdateGas(true);
@@ -205,6 +318,7 @@ function GasEditModal({
       setGasSelected(selected);
       setEIP1559TransactionDataTemp(
         parseTransactionEIP1559(
+          // @ts-expect-error `contractExchangeRates` is not passed, as in the JS implementation
           {
             currentCurrency,
             conversionRate,
@@ -213,8 +327,11 @@ function GasEditModal({
               suggestedMaxFeePerGas,
               suggestedMaxPriorityFeePerGas,
               suggestedGasLimit: selected ? initialGasLimit : suggestedGasLimit,
-              suggestedEstimatedGasLimit,
-              estimatedBaseFee,
+              suggestedEstimatedGasLimit: suggestedEstimatedGasLimit as
+                | string
+                | number
+                | undefined,
+              estimatedBaseFee: estimatedBaseFee as string | undefined,
               selectedOption: selected,
               recommended: RECOMMENDED,
             },
@@ -245,7 +362,13 @@ function GasEditModal({
   );
 
   const calculateTempGasFeeLegacy = useCallback(
-    ({ suggestedGasLimit, suggestedGasPrice }, selected) => {
+    (
+      {
+        suggestedGasLimit,
+        suggestedGasPrice,
+      }: Parameters<EditGasFeeLegacyProps['onChange']>[0],
+      selected: string | null,
+    ) => {
       setStopUpdateGas(!selected);
       setGasSelected(selected);
       setLegacyTransactionDataTemp(
@@ -267,7 +390,7 @@ function GasEditModal({
   );
 
   const saveGasEdition = useCallback(
-    (selected) => {
+    (selected: string | null | undefined) => {
       if (gasEstimateType === GAS_ESTIMATE_TYPES.FEE_MARKET) {
         const {
           suggestedMaxFeePerGas: maxFeePerGas,
@@ -342,7 +465,7 @@ function GasEditModal({
         {gasEstimateType === GAS_ESTIMATE_TYPES.FEE_MARKET ? (
           <>
             <EditGasFee1559
-              selected={gasSelected}
+              selected={gasSelected as string | undefined}
               ignoreOptions={[GAS_OPTIONS.LOW]}
               extendOptions={{ [GAS_OPTIONS.MEDIUM]: { error: true } }}
               warningMinimumEstimateOption={GAS_OPTIONS.MEDIUM}
@@ -357,7 +480,9 @@ function GasEditModal({
                   : EIP1559TransactionDataTemp.error
               }
               suggestedEstimateOption={defaultGasFeeOptionFeeMarket}
-              gasFee={EIP1559TransactionDataTemp}
+              gasFee={
+                EIP1559TransactionDataTemp as EditGasFee1559Props['gasFee']
+              }
               gasOptions={gasFeeEstimates}
               onChange={calculateTempGasFee}
               gasFeeNative={
@@ -401,6 +526,7 @@ function GasEditModal({
                       <MaterialCommunityIcon
                         name="information"
                         size={14}
+                        // @ts-expect-error `labelInfo` is not defined in styles, as in the JS implementation
                         style={styles.labelInfo}
                       />
                     </Text>
@@ -426,15 +552,18 @@ function GasEditModal({
           </>
         ) : (
           <EditGasFeeLegacy
-            selected={gasSelected}
+            selected={gasSelected as string | undefined}
             ignoreOptions={[GAS_OPTIONS.LOW]}
             warningMinimumEstimateOption={GAS_OPTIONS.MEDIUM}
-            gasFee={LegacyTransactionDataTemp}
+            gasFee={
+              LegacyTransactionDataTemp as EditGasFeeLegacyProps['gasFee']
+            }
             gasEstimateType={gasEstimateType}
             gasOptions={gasFeeEstimates}
             onChange={calculateTempGasFeeLegacy}
             gasFeeNative={LegacyTransactionDataTemp.transactionFee}
             gasFeeConversion={LegacyTransactionDataTemp.transactionFeeFiat}
+            // @ts-expect-error `gasPriceConversion` is not an EditGasFeeLegacy prop, passed as in the JS implementation
             gasPriceConversion={LegacyTransactionDataTemp.transactionFeeFiat}
             error={
               !hasEnoughEthBalance
@@ -457,97 +586,4 @@ function GasEditModal({
   );
 }
 
-GasEditModal.propTypes = {
-  /**
-   * Function to dismiss modal
-   */
-  dismiss: PropTypes.func,
-  /**
-   * Estimate type returned by the gas fee controller, can be fee-market, legacy, eth_gasPrice or none
-   */
-  gasEstimateType: PropTypes.string,
-  /**
-   * Gas fee estimates returned by the gas fee controller
-   */
-  gasFeeEstimates: PropTypes.object,
-  /**
-   * Default gas option ('low', 'medium' or 'high') to for fee-market estimate type
-   * This is used to show a warning below this option
-   */
-  defaultGasFeeOptionFeeMarket: PropTypes.string,
-  /**
-   * Default gas option ('low', 'medium' or 'high') to for legacy estimate types
-   * This is used to show a warning below this option
-   */
-  defaultGasFeeOptionLegacy: PropTypes.string,
-  /**
-   * Wether this modal is visible
-   */
-  isVisible: PropTypes.bool,
-  /**
-   * Function that handles user saving the gas editors
-   * It is called with arguments (customGas, )
-   */
-  onGasUpdate: PropTypes.func,
-  /**
-   * usedCustomGas from Swaps Controller
-   */
-  customGasFee: PropTypes.object,
-  /**
-   * Initial gas limit of the selected quote trade
-   */
-  initialGasLimit: PropTypes.string,
-  /**
-   * Currency code of the currently-active currency
-   */
-  currentCurrency: PropTypes.string,
-  /**
-   * ETH to current currency conversion rate
-   */
-  conversionRate: PropTypes.number,
-  /**
-   * Gas limit of trade estimation
-   */
-  tradeGasLimit: PropTypes.string,
-  /**
-   * Primary currency, either ETH or Fiat
-   */
-  primaryCurrency: PropTypes.string,
-  /**
-   * Chain Id
-   */
-  chainId: PropTypes.string,
-  /**
-   * Current network ticker
-   */
-  ticker: PropTypes.string,
-  /**
-   * Function to check if user has enough balance
-   */
-  checkEnoughEthBalance: PropTypes.func,
-  /**
-   * Wether the swap is from native asset
-   */
-  isNativeAsset: PropTypes.bool,
-  /**
-   * Value of the trade
-   */
-  tradeValue: PropTypes.string,
-  /**
-   * Amount of the swap
-   */
-  sourceAmount: PropTypes.string,
-  /**
-   * If the values should animate upon update or not
-   */
-  animateOnChange: PropTypes.bool,
-};
-const mapStateToProps = (state) => ({
-  conversionRate: selectConversionRate(state),
-  currentCurrency: selectCurrentCurrency(state),
-  ticker: selectEvmTicker(state),
-  chainId: selectEvmChainId(state),
-  primaryCurrency: state.settings.primaryCurrency,
-});
-
-export default connect(mapStateToProps)(GasEditModal);
+export default connector(GasEditModal);
