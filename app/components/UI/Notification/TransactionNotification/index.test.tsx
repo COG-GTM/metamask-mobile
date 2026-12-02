@@ -91,7 +91,25 @@ const renderNotification = (initialState: State) => {
       store.dispatch({ type: 'REPLACE_STATE', state });
     });
   };
-  return { ...utils, replaceState };
+  const rerenderWithNotification = async (txId: string) => {
+    await act(async () => {
+      utils.rerender(
+        <Provider store={store}>
+          <TransactionNotification
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            {...({
+              ...props,
+              currentNotification: {
+                ...props.currentNotification,
+                transaction: { id: txId },
+              },
+            } as any)}
+          />
+        </Provider>,
+      );
+    });
+  };
+  return { ...utils, replaceState, rerenderWithNotification };
 };
 
 const flush = () => act(async () => undefined);
@@ -214,6 +232,36 @@ describe('TransactionNotification', () => {
     const { calls } = mockBaseNotification.mock;
     expect(mockDecodeTransaction).toHaveBeenCalledTimes(2);
     expect(calls[calls.length - 1][0].data.title).toBe('first-title');
+  });
+
+  it('drops a decode for a previous notification once the notification changes', async () => {
+    let resolveFirstDecode: (value: unknown) => void = () => undefined;
+    mockDecodeTransaction
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirstDecode = resolve;
+          }),
+      )
+      .mockImplementationOnce(() => new Promise(() => undefined));
+
+    const secondTx = { ...notifiedTx, id: 'second-tx', hash: '0xdef' };
+    const { rerenderWithNotification } = renderNotification(
+      buildState([notifiedTx, secondTx]),
+    );
+    await flush();
+
+    await rerenderWithNotification('second-tx');
+    await flush();
+
+    await act(async () => {
+      resolveFirstDecode([{ notificationKey: 'first-title' }, {}]);
+    });
+
+    const { calls } = mockBaseNotification.mock;
+    expect(mockDecodeTransaction).toHaveBeenCalledTimes(2);
+    expect(mockDecodeTransaction.mock.calls[1][0].tx).toBe(secondTx);
+    expect(calls[calls.length - 1][0].data.title).not.toBe('first-title');
   });
 
   it('re-decodes when smart transactions for the chain change', async () => {

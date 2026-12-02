@@ -241,10 +241,12 @@ function TransactionNotification(props) {
 
   const decodeSeqRef = useRef(0);
   const appliedDecodeSeqRef = useRef(0);
+  const decodingTxIdRef = useRef(undefined);
 
   useEffect(() => {
     if (!notifiedTx) return;
     const seq = ++decodeSeqRef.current;
+    decodingTxIdRef.current = notifiedTx.id;
     async function getTransactionInfo() {
       const [transactionElement, transactionDetails] = await decodeTransaction({
         tx: notifiedTx,
@@ -261,8 +263,12 @@ function TransactionNotification(props) {
         swapsTransactions,
         swapsTokens,
       });
-      // Drop a result only if a newer decode has already been applied.
-      if (seq < appliedDecodeSeqRef.current) return;
+      // Drop results for a previous notification, or older than one already applied.
+      if (
+        decodingTxIdRef.current !== notifiedTx.id ||
+        seq < appliedDecodeSeqRef.current
+      )
+        return;
       appliedDecodeSeqRef.current = seq;
       setTx(notifiedTx);
       setTransactionElement(transactionElement);
