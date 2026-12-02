@@ -5,6 +5,9 @@ import { isEvmAccountType } from '@metamask/keyring-api';
 import Logger from '../../../../util/Logger';
 import type { BaseControllerMessenger } from '../../types';
 
+// Matches the RatesController default polling interval.
+export const START_RETRY_DELAY_MS = 180_000;
+
 /**
  * Returns whether the list contains at least one non-EVM (e.g. Bitcoin or Solana) account.
  *
@@ -34,8 +37,10 @@ export const setupNonEvmRatesPolling = (
   // Serialize start/stop so a stop issued while start() is awaiting its first fetch is not lost.
   // Each queued step applies the latest desired state, so superseded transitions are skipped.
   let pending: Promise<void> = Promise.resolve();
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   const syncPolling = () => {
+    clearTimeout(retryTimer);
     pending = pending
       .then(() =>
         shouldPoll ? ratesController.start() : ratesController.stop(),
@@ -45,6 +50,10 @@ export const setupNonEvmRatesPolling = (
           error as Error,
           'RatesController: Failed to update polling state',
         );
+        // start() does not install its interval when the first fetch fails, so retry later.
+        if (shouldPoll) {
+          retryTimer = setTimeout(syncPolling, START_RETRY_DELAY_MS);
+        }
       });
   };
 

@@ -210,4 +210,35 @@ describe('setupNonEvmRatesPolling', () => {
     await flushPromises();
     expect(fetchMultiExchangeRate).toHaveBeenCalledTimes(1);
   });
+
+  it('retries starting polling when the first fetch fails', async () => {
+    const { fetchMultiExchangeRate, setAccounts } = setup([evmAccount]);
+    fetchMultiExchangeRate.mockRejectedValueOnce(new Error('offline'));
+
+    setAccounts([evmAccount, MOCK_SOLANA_ACCOUNT]);
+    await flushPromises();
+    expect(fetchMultiExchangeRate).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(POLL_INTERVAL);
+    await flushPromises();
+    expect(fetchMultiExchangeRate).toHaveBeenCalledTimes(2);
+
+    jest.advanceTimersByTime(POLL_INTERVAL);
+    await flushPromises();
+    expect(fetchMultiExchangeRate).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not retry a failed start after the last non-EVM account is removed', async () => {
+    const { fetchMultiExchangeRate, setAccounts } = setup([evmAccount]);
+    fetchMultiExchangeRate.mockRejectedValueOnce(new Error('offline'));
+
+    setAccounts([evmAccount, MOCK_SOLANA_ACCOUNT]);
+    await flushPromises();
+    setAccounts([evmAccount]);
+    await flushPromises();
+
+    jest.advanceTimersByTime(POLL_INTERVAL * 10);
+    await flushPromises();
+    expect(fetchMultiExchangeRate).toHaveBeenCalledTimes(1);
+  });
 });
