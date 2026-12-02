@@ -199,6 +199,37 @@ describe('QuotesCountdown with useQuotesCountdownTimer', () => {
     expect(getByText('0:56')).toBeTruthy();
   });
 
+  it('enters fetch mode before the first quote arrives and leaves it when quotes land', () => {
+    const onInFetchChange = jest.fn();
+    const onQuotesRefreshed = jest.fn();
+    const props = buildProps({
+      quotesLastFetched: null,
+      quoteRefreshSeconds: null,
+      onInFetchChange,
+      onQuotesRefreshed,
+      showCountdown: false,
+    });
+    const { rerender } = render(<Harness {...props} />);
+
+    advance(1000);
+    expect(onInFetchChange).toHaveBeenCalledTimes(1);
+    expect(onInFetchChange).toHaveBeenLastCalledWith(true);
+    expect(onQuotesRefreshed).not.toHaveBeenCalled();
+
+    rerender(
+      <Harness
+        {...props}
+        isInFetch
+        quotesLastFetched={Date.now()}
+        quoteRefreshSeconds={60}
+      />,
+    );
+    advance(1000);
+    expect(onInFetchChange).toHaveBeenCalledTimes(2);
+    expect(onInFetchChange).toHaveBeenLastCalledWith(false);
+    expect(onQuotesRefreshed).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a single interval across ticks and only recreates it when quotes change', () => {
     const setIntervalSpy = jest.spyOn(global, 'setInterval');
     const clearIntervalSpy = jest.spyOn(global, 'clearInterval');
