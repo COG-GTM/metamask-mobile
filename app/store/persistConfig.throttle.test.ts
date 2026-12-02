@@ -41,10 +41,18 @@ const simulatePollingBurst = (
   }
 };
 
-const lastWrittenEngine = () => {
+const lastWrittenState = () => {
   const calls = (FilesystemStorage.setItem as jest.Mock).mock.calls;
   const [, value] = calls[calls.length - 1];
-  return JSON.parse(JSON.parse(value).engine);
+  return JSON.parse(value);
+};
+
+const lastWrittenEngine = () => JSON.parse(lastWrittenState().engine);
+
+const flushMicrotasks = async () => {
+  for (let i = 0; i < 10; i++) {
+    await Promise.resolve();
+  }
 };
 
 describe('persistConfig throttle', () => {
@@ -62,11 +70,12 @@ describe('persistConfig throttle', () => {
     expect(persistConfig.throttle).toBe(200);
   });
 
-  it('transforms engine state once per throttle window instead of once per state change', () => {
+  it('transforms engine state once per throttle window instead of once per state change', async () => {
     const persistoid = createPersistoid(persistConfig);
 
     simulatePollingBurst(persistoid);
     jest.advanceTimersByTime(1000);
+    await flushMicrotasks();
 
     // 2 controllers per transform; 500 ms burst / 200 ms window
     const transforms = (getPersistentState as jest.Mock).mock.calls.length / 2;
@@ -99,5 +108,55 @@ describe('persistConfig throttle', () => {
 
     expect(FilesystemStorage.setItem).toHaveBeenCalledTimes(1);
     expect(lastWrittenEngine()).toEqual(engineState(42));
+  });
+
+  it('processes every changed root key in a single throttle tick', async () => {
+    const persistoid = createPersistoid(persistConfig);
+
+    persistoid.update({
+      engine: engineState(1),
+      settings: { lockTime: 30000 },
+      security: { allowLoginWithRememberMe: true },
+    });
+    jest.advanceTimersByTime(400);
+    await flushMicrotasks();
+
+    expect(FilesystemStorage.setItem).toHaveBeenCalledTimes(1);
+    const written = lastWrittenState();
+    expect(JSON.parse(written.settings)).toEqual({ lockTime: 30000 });
+    expect(JSON.parse(written.security)).toEqual({
+      allowLoginWithRememberMe: true,
+    });
+    expect(JSON.parse(written.engine)).toEqual(engineState(1));
+  });
+
+  it('does not start a flushed write while a previous write is in flight', async () => {
+    let finishFirstWrite: () => void = () => undefined;
+    (FilesystemStorage.setItem as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishFirstWrite = resolve;
+        }),
+    );
+    const persistoid = createPersistoid(persistConfig);
+    const persistor = {
+      flush: async () => persistoid.flush(),
+    } as unknown as Persistor;
+
+    persistoid.update({ engine: engineState(1) });
+    jest.advanceTimersByTime(400);
+    await flushMicrotasks();
+    expect(FilesystemStorage.setItem).toHaveBeenCalledTimes(1);
+
+    persistoid.update({ engine: engineState(2) });
+    const flushed = flushPersistedState(persistor);
+    await flushMicrotasks();
+    expect(FilesystemStorage.setItem).toHaveBeenCalledTimes(1);
+
+    finishFirstWrite();
+    await flushed;
+
+    expect(FilesystemStorage.setItem).toHaveBeenCalledTimes(2);
+    expect(lastWrittenEngine()).toEqual(engineState(2));
   });
 });
