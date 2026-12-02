@@ -64,7 +64,7 @@ const navigationPropMock = {
   setOptions: jest.fn(),
   setParams: jest.fn(),
   navigate: jest.fn(),
-};
+} as unknown as React.ComponentProps<typeof Approval>['navigation'];
 const routeMock = {
   params: {},
 };
@@ -77,6 +77,7 @@ const renderComponent = ({ store }: { store: Store }) =>
           <Stack.Navigator>
             <Stack.Screen name="Approval">
               {() => (
+                // @ts-expect-error -- rendered without hideModal and with a route prop, as in the original test
                 <Approval
                   dappTransactionModalVisible
                   navigation={navigationPropMock}

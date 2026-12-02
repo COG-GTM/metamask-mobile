@@ -12,6 +12,9 @@ import type { Dispatch } from 'redux';
 import type { NativeEventSubscription } from 'react-native';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import type { RootState } from '../../../../../reducers';
+import type { TransactionMeta } from '@metamask/transaction-controller';
+import type { AppStateStatus } from 'react-native';
+import type { JsonMap } from '../../../../../core/Analytics/MetaMetrics.types';
 import type { IWithMetricsAwarenessProps } from '../../../../hooks/useMetrics/withMetricsAwareness.types';
 import type { Theme } from '../../../../../util/theme/models';
 import NotificationManager from '../../../../../core/NotificationManager';
@@ -109,9 +112,9 @@ interface ApprovalState {
 class Approval extends PureComponent<ApprovalProps, ApprovalState> {
   appStateListener: NativeEventSubscription | undefined;
 
-  #transactionFinishedListener: Parameters<
-    typeof Engine.controllerMessenger.tryUnsubscribe
-  >[1];
+  #transactionFinishedListener:
+    | ((transactionMeta: TransactionMeta) => void)
+    | undefined;
 
   state: ApprovalState = {
     mode: REVIEW,
@@ -127,7 +130,12 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
     const colors = (this.context as Theme).colors || mockTheme.colors;
     const { navigation } = this.props;
     navigation.setOptions(
-      getTransactionOptionsTitle('approval.title', navigation, {}, colors),
+      getTransactionOptionsTitle(
+        'approval.title',
+        navigation,
+        {} as Parameters<typeof getTransactionOptionsTitle>[2],
+        colors,
+      ),
     );
   };
 
@@ -142,7 +150,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
       const { KeyringController } = Engine.context;
 
       if (!transactionHandled) {
-        if (isQRHardwareAccount(selectedAddress)) {
+        if (isQRHardwareAccount(selectedAddress as string)) {
           KeyringController.cancelQRSignRequest();
         } else {
           Engine.rejectPendingApproval(
@@ -171,7 +179,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
     }
   };
 
-  isTxStatusCancellable = (transaction) => {
+  isTxStatusCancellable = (transaction: TransactionMeta | undefined) => {
     if (
       transaction?.status === TX_SUBMITTED ||
       transaction?.status === TX_REJECTED ||
@@ -184,7 +192,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
     return true;
   };
 
-  handleAppStateChange = (appState) => {
+  handleAppStateChange = (appState: AppStateStatus) => {
     try {
       if (appState !== 'active') {
         const { transaction, transactions } = this.props;
@@ -230,7 +238,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
     this.props.metrics.trackEvent(
       this.props.metrics
         .createEventBuilder(MetaMetricsEvents.DAPP_TRANSACTION_STARTED)
-        .addProperties(this.getAnalyticsParams())
+        .addProperties(this.getAnalyticsParams() as JsonMap)
         .build(),
     );
   };
@@ -284,6 +292,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
    */
   trackEditScreen = async () => {
     const { transaction, metrics } = this.props;
+    // @ts-expect-error -- chainId argument is not passed, as in the JS implementation
     const actionKey = await getTransactionReviewActionKey({ transaction });
     metrics.trackEvent(
       metrics
@@ -335,7 +344,10 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
       : {};
   };
 
-  getAnalyticsParams = ({ gasEstimateType, gasSelected } = {}) => {
+  getAnalyticsParams = ({
+    gasEstimateType,
+    gasSelected,
+  }: { gasEstimateType?: string; gasSelected?: string } = {}) => {
     const { chainId, transaction, selectedAddress, shouldUseSmartTransaction } =
       this.props;
 
@@ -355,11 +367,13 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
         Engine.context;
 
       const transactionMeta = TransactionController.getTransactions({
+        // @ts-expect-error -- chainId is not part of the typed options; kept as in the JS implementation
         chainId,
         searchCriteria: { id: transaction.id },
       })?.[0];
 
       const smartTransactionMetricsProperties =
+        // @ts-expect-error -- called with two arguments, as in the JS implementation
         getSmartTransactionMetricsProperties(
           SmartTransactionsController,
           transactionMeta,
@@ -367,7 +381,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
 
       return {
         ...baseParams,
-        account_type: getAddressAccountType(selectedAddress),
+        account_type: getAddressAccountType(selectedAddress as string),
         chain_id: getDecimalChainId(chainId),
         active_currency: { value: selectedAsset?.symbol, anonymous: true },
         gas_estimate_type: gasEstimateType,
@@ -378,7 +392,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
       };
     } catch (error) {
       Logger.error(
-        error,
+        error as Error,
         'Error while getting analytics params for approval screen',
       );
       return baseParams;
@@ -419,12 +433,16 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
           ...this.getAnalyticsParams(),
           ...this.getBlockaidMetricsParams(),
           ...this.getTransactionMetrics(),
-        })
+        } as JsonMap)
         .build(),
     );
   };
 
-  onLedgerConfirmation = (approve, transactionId, gaParams) => {
+  onLedgerConfirmation = (
+    approve: boolean,
+    transactionId: string,
+    gaParams: Record<string, unknown>,
+  ) => {
     try {
       //manual cancel from UI when transaction is awaiting from ledger confirmation
       if (!approve) {
@@ -440,7 +458,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
         this.props.metrics.trackEvent(
           this.props.metrics
             .createEventBuilder(MetaMetricsEvents.DAPP_TRANSACTION_CANCELLED)
-            .addProperties(gaParams)
+            .addProperties(gaParams as JsonMap)
             .build(),
         );
       } else {
@@ -450,7 +468,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
       this.props.metrics.trackEvent(
         this.props.metrics
           .createEventBuilder(MetaMetricsEvents.DAPP_TRANSACTION_COMPLETED)
-          .addProperties(gaParams)
+          .addProperties(gaParams as JsonMap)
           .build(),
       );
     }
@@ -459,7 +477,15 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
   /**
    * Callback on confirm transaction
    */
-  onConfirm = async ({ gasEstimateType, EIP1559GasData, gasSelected }) => {
+  onConfirm = async ({
+    gasEstimateType,
+    EIP1559GasData,
+    gasSelected,
+  }: {
+    gasEstimateType: string;
+    EIP1559GasData: Record<string, unknown>;
+    gasSelected?: string;
+  }) => {
     const { KeyringController, ApprovalController } = Engine.context;
     const {
       transactions,
@@ -523,7 +549,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
               });
             } else {
               Logger.error(
-                transactionMeta.error,
+                transactionMeta.error as Error,
                 'error while trying to finish a transaction (Approval)',
               );
             }
@@ -534,7 +560,10 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
 
       const fullTx = transactions.find(({ id }) => id === transaction.id);
 
-      if (fullTx.txParams.type !== TransactionEnvelopeType.legacy) {
+      if (
+        (fullTx as TransactionMeta).txParams.type !==
+        TransactionEnvelopeType.legacy
+      ) {
         // For EIP-1559 transactions, we need to remove gasPrice as it's not compatible
         delete transaction.gasPrice;
       }
@@ -546,6 +575,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
         },
       };
 
+      // @ts-expect-error -- called without the second argument, as in the JS implementation
       await updateTransaction(updatedTx);
 
       // For Ledger Accounts we handover the signing to the confirmation flow
@@ -563,6 +593,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
                 ...this.getAnalyticsParams({ gasEstimateType, gasSelected }),
                 ...this.getTransactionMetrics(),
               }),
+            // @ts-expect-error -- type is not part of LedgerTransactionModalParams; kept as in the JS implementation
             type: 'signTransaction',
           }),
         );
@@ -577,16 +608,16 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
       this.showWalletConnectNotification(true);
     } catch (error) {
       if (
-        !error?.message.startsWith(KEYSTONE_TX_CANCELED) &&
-        !error?.message.startsWith(STX_NO_HASH_ERROR)
+        !(error as Error)?.message.startsWith(KEYSTONE_TX_CANCELED) &&
+        !(error as Error)?.message.startsWith(STX_NO_HASH_ERROR)
       ) {
         Alert.alert(
           strings('transactions.transaction_error'),
-          error && error.message,
+          (error && (error as Error).message) as string | undefined,
           [{ text: strings('navigation.ok') }],
         );
         Logger.error(
-          error,
+          error as Error,
           'error while trying to send transaction (Approval)',
         );
         this.setState({ transactionHandled: true });
@@ -613,7 +644,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
           }),
           ...this.getBlockaidMetricsParams(),
           ...this.getTransactionMetrics(),
-        })
+        } as JsonMap)
         .build(),
     );
     this.setState({ transactionConfirmed: false });
@@ -625,7 +656,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
    *
    * @param mode - Transaction mode, review or edit
    */
-  onModeChange = (mode) => {
+  onModeChange = (mode: string) => {
     const { navigation } = this.props;
     navigation && navigation.setParams({ mode });
     this.setState({ mode });
@@ -642,7 +673,13 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
    * @param {object} transaction - Transaction object
    * @param {object} selectedAsset - Asset object
    */
-  prepareTransaction = ({ EIP1559GasData, gasEstimateType }) => {
+  prepareTransaction = ({
+    EIP1559GasData,
+    gasEstimateType,
+  }: {
+    EIP1559GasData: Record<string, unknown>;
+    gasEstimateType: string;
+  }) => {
     const { transaction: rawTransaction, showCustomNonce } = this.props;
     const { assetType, gas, gasPrice, selectedAsset } = rawTransaction;
 
@@ -663,8 +700,10 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
     return buildTransactionParams({
       gasDataEIP1559: EIP1559GasData,
       gasDataLegacy,
-      gasEstimateType,
-      showCustomNonce,
+      gasEstimateType: gasEstimateType as Parameters<
+        typeof buildTransactionParams
+      >[0]['gasEstimateType'],
+      showCustomNonce: showCustomNonce as boolean,
       transaction,
     });
   };
