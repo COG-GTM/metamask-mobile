@@ -347,7 +347,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
   getAnalyticsParams = ({
     gasEstimateType,
     gasSelected,
-  }: { gasEstimateType?: string; gasSelected?: string } = {}) => {
+  }: { gasEstimateType?: string; gasSelected?: string | null } = {}) => {
     const { chainId, transaction, selectedAddress, shouldUseSmartTransaction } =
       this.props;
 
@@ -484,7 +484,7 @@ class Approval extends PureComponent<ApprovalProps, ApprovalState> {
   }: {
     gasEstimateType: string;
     EIP1559GasData: Record<string, unknown>;
-    gasSelected?: string;
+    gasSelected?: string | null;
   }) => {
     const { KeyringController, ApprovalController } = Engine.context;
     const {
