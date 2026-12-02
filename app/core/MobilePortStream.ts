@@ -5,8 +5,19 @@ import { Duplex } from 'readable-stream';
 // eslint-disable-next-line no-empty-function
 const noop = () => {};
 
+interface MobilePort {
+  addListener(event: string, listener: (...args: never[]) => void): unknown;
+  postMessage(message: unknown, url?: string): void;
+}
+
+type BufferMessage = Buffer & { _isBuffer?: boolean };
+type BufferJSON = ReturnType<Buffer['toJSON']> & { _isBuffer?: boolean };
+
 export default class PortDuplexStream extends Duplex {
-  constructor(port, url) {
+  _port: MobilePort;
+  _url: string;
+
+  constructor(port: MobilePort, url: string) {
     super({
       objectMode: true,
     });
@@ -23,9 +34,9 @@ export default class PortDuplexStream extends Duplex {
    * @private
    * @param {Object} msg - Payload from the onMessage listener of Port
    */
-  _onMessage = function (msg) {
+  _onMessage = function (this: PortDuplexStream, msg: unknown) {
     if (Buffer.isBuffer(msg)) {
-      delete msg._isBuffer;
+      delete (msg as BufferMessage)._isBuffer;
       const data = new Buffer(msg);
       this.push(data);
     } else {
@@ -39,7 +50,8 @@ export default class PortDuplexStream extends Duplex {
    *
    * @private
    */
-  _onDisconnect = function () {
+  _onDisconnect = function (this: PortDuplexStream) {
+    // eslint-disable-next-line @typescript-eslint/prefer-optional-chain -- kept from the JS source to preserve behavior
     this.destroy && this.destroy();
   };
 
@@ -57,10 +69,15 @@ export default class PortDuplexStream extends Duplex {
    * @param {string} encoding Encoding to use when writing payload
    * @param {Function} cb Called when writing is complete or an error occurs
    */
-  _write = function (msg, encoding, cb) {
+  _write = function (
+    this: PortDuplexStream,
+    msg: unknown,
+    _encoding: BufferEncoding,
+    cb: (error?: Error | null) => void,
+  ) {
     try {
       if (Buffer.isBuffer(msg)) {
-        const data = msg.toJSON();
+        const data: BufferJSON = msg.toJSON();
         data._isBuffer = true;
         this._port.postMessage(data, this._url);
       } else {
