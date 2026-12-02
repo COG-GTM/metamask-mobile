@@ -190,4 +190,24 @@ describe('setupNonEvmRatesPolling', () => {
     await flushPromises();
     expect(fetchMultiExchangeRate).toHaveBeenCalledTimes(1);
   });
+
+  it('skips superseded restarts when non-EVM presence toggles during the first fetch', async () => {
+    const { fetchMultiExchangeRate, setAccounts } = setup([evmAccount]);
+    let resolveFetch: (value: unknown) => void = () => undefined;
+    fetchMultiExchangeRate.mockImplementationOnce(
+      () => new Promise((resolve) => (resolveFetch = resolve)),
+    );
+
+    setAccounts([evmAccount, MOCK_SOLANA_ACCOUNT]);
+    await flushPromises();
+    setAccounts([evmAccount]);
+    setAccounts([evmAccount, MOCK_SOLANA_ACCOUNT]);
+    setAccounts([evmAccount]);
+    resolveFetch({ sol: { usd: 1 } });
+    await flushPromises();
+
+    jest.advanceTimersByTime(POLL_INTERVAL * 10);
+    await flushPromises();
+    expect(fetchMultiExchangeRate).toHaveBeenCalledTimes(1);
+  });
 });

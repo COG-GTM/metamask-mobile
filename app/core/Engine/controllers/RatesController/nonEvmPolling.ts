@@ -30,10 +30,12 @@ export const setupNonEvmRatesPolling = (
   ratesController: RatesController,
   accountsControllerState: AccountsControllerState,
 ): void => {
+  let shouldPoll = selectHasNonEvmAccount(accountsControllerState);
   // Serialize start/stop so a stop issued while start() is awaiting its first fetch is not lost.
+  // Each queued step applies the latest desired state, so superseded transitions are skipped.
   let pending: Promise<void> = Promise.resolve();
 
-  const syncPolling = (shouldPoll: boolean) => {
+  const syncPolling = () => {
     pending = pending
       .then(() =>
         shouldPoll ? ratesController.start() : ratesController.stop(),
@@ -46,13 +48,16 @@ export const setupNonEvmRatesPolling = (
       });
   };
 
-  if (selectHasNonEvmAccount(accountsControllerState)) {
-    syncPolling(true);
+  if (shouldPoll) {
+    syncPolling();
   }
 
   controllerMessenger.subscribe(
     'AccountsController:stateChange',
-    syncPolling,
+    (hasNonEvm: boolean) => {
+      shouldPoll = hasNonEvm;
+      syncPolling();
+    },
     selectHasNonEvmAccount,
   );
 };
