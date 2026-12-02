@@ -28,7 +28,7 @@ import type { Colors, Theme } from '../../../util/theme/models';
 import StyledButton from '../StyledButton';
 import Modal from 'react-native-modal';
 import decodeTransaction, {
-  DecodeTransactionArgs,
+  DecodeTransactionInput,
   TransactionDetailsData,
   TransactionElementData,
 } from './utils';
@@ -248,7 +248,7 @@ class TransactionElement extends PureComponent<
       assetSymbol: this.props.assetSymbol,
       txChainId: this.props.txChainId,
       networkConfigurationsByChainId: this.props.networkConfigurationsByChainId,
-    } as unknown as DecodeTransactionArgs);
+    } as unknown as DecodeTransactionInput);
     this.mounted = true;
 
     this.mounted && this.setState({ transactionElement, transactionDetails });

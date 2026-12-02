@@ -24,7 +24,7 @@ import {
   colors as importedColors,
 } from '../../../../styles/common';
 import decodeTransaction, {
-  DecodeTransactionArgs,
+  DecodeTransactionInput,
   TransactionDetailsData,
   TransactionElementData,
 } from '../../TransactionElement/utils';
@@ -304,7 +304,7 @@ function TransactionNotification(props: TransactionNotificationProps) {
         primaryCurrency,
         swapsTransactions,
         swapsTokens,
-      } as unknown as DecodeTransactionArgs);
+      } as unknown as DecodeTransactionInput);
       const existingGasPrice = new BigNumber(tx?.txParams?.gasPrice || '0x0');
       const gasFeeValue = fastSplit(
         existingGasPrice

@@ -93,7 +93,8 @@ export interface DecodableTransaction {
   [key: string]: unknown;
 }
 
-export interface DecodeTransactionArgs {
+/** Caller-facing input; `actionKey` is derived inside `decodeTransaction`. */
+export interface DecodeTransactionInput {
   tx: DecodableTransaction;
   selectedAddress: string;
   ticker?: string;
@@ -112,10 +113,13 @@ export interface DecodeTransactionArgs {
     string,
     { nativeCurrency?: string } | undefined
   >;
-  actionKey: string;
   totalGas: BN;
   assetSymbol?: string;
   [key: string]: unknown;
+}
+
+export interface DecodeTransactionArgs extends DecodeTransactionInput {
+  actionKey: string;
 }
 
 export interface TransactionElementData {
@@ -1040,7 +1044,7 @@ function decodeSwapsTx(args: DecodeTransactionArgs): DecodedTransaction {
  * currentCurrency, exchangeRate, contractExchangeRates, collectibleContracts, tokens
  */
 export default async function decodeTransaction(
-  args: DecodeTransactionArgs,
+  args: DecodeTransactionInput,
 ): Promise<DecodedTransaction> {
   const {
     tx,

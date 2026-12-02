@@ -36,7 +36,7 @@ import {
   CHAIN_IDS,
 } from '@metamask/transaction-controller';
 import decodeTransaction, {
-  DecodeTransactionArgs,
+  DecodeTransactionInput,
   TransactionDetailsData,
 } from '../../TransactionElement/utils';
 import {
@@ -282,7 +282,7 @@ class TransactionDetails extends PureComponent<
         primaryCurrency,
         swapsTransactions,
         swapsTokens,
-      } as unknown as DecodeTransactionArgs);
+      } as unknown as DecodeTransactionInput);
       this.setState({ updatedTransactionDetails: decodedTx[1] });
     } catch (e) {
       Logger.error(e as Error);
