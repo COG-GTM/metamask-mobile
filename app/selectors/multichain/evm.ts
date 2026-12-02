@@ -234,55 +234,95 @@ export const selectNativeTokensAcrossChains = createSelector(
     selectNativeTokensAcrossChainsForAddress(state, selectedAddress),
 );
 
+type AllTokens = ReturnType<typeof selectAllTokens>;
+type AddressTokensByChain = Partial<Record<Hex, AllTokens[Hex][Hex]>>;
+
+interface AccountTokensByChain {
+  [chainId: string]: (
+    | TokenI
+    | (Token & {
+        isStaked?: boolean;
+        isNative?: boolean;
+        isETH?: boolean;
+      })
+  )[];
+}
+
+/**
+ * Projects `allTokens` (every account on every chain) down to one address's
+ * token lists keyed by chainId, so downstream deep-equal checks only compare
+ * that account's tokens.
+ */
+const selectAllTokensForAddress = createSelector(
+  selectAllTokens,
+  (_: RootState, address: string | undefined) => address,
+  (allTokens, address): AddressTokensByChain => {
+    const tokensForAddress: AddressTokensByChain = {};
+    if (!address || !allTokens) {
+      return tokensForAddress;
+    }
+    for (const chainId of Object.keys(allTokens) as Hex[]) {
+      const tokens = allTokens[chainId]?.[address as Hex];
+      if (tokens) {
+        tokensForAddress[chainId] = tokens;
+      }
+    }
+    return tokensForAddress;
+  },
+);
+
+const buildAccountTokensAcrossChains = (
+  tokensForAddress: AddressTokensByChain,
+  networkConfigurations: ReturnType<
+    typeof selectEvmNetworkConfigurationsByChainId
+  >,
+  nativeTokens: ReturnType<typeof selectNativeTokensAcrossChainsForAddress>,
+  address: string | undefined,
+): AccountTokensByChain => {
+  const tokensByChain: AccountTokensByChain = {};
+
+  if (!address) {
+    return tokensByChain;
+  }
+
+  // Create a list of available chainIds
+  const chainIds = Object.keys(networkConfigurations);
+
+  for (const chainId of chainIds) {
+    const currentChainId = chainId as Hex;
+    const nonNativeTokens =
+      tokensForAddress[currentChainId]?.map((token) => ({
+        ...token,
+        token: token.name,
+        chainId,
+        isETH: false,
+        isNative: false,
+        balanceFiat: '',
+        isStaked: false,
+      })) || [];
+
+    // Add both native and non-native tokens
+    tokensByChain[currentChainId] = [
+      ...(nativeTokens[currentChainId] || []),
+      ...nonNativeTokens,
+    ];
+  }
+
+  return tokensByChain;
+};
+
 export const selectAccountTokensAcrossChainsForAddress =
   createDeepEqualSelector(
-    selectAllTokens,
+    selectAllTokensForAddress,
     selectEvmNetworkConfigurationsByChainId,
     (state: RootState, address: string | undefined) =>
       selectNativeTokensAcrossChainsForAddress(state, address),
     (_: RootState, address: string | undefined) => address,
-    (allTokens, networkConfigurations, nativeTokens, address) => {
-      const tokensByChain: {
-        [chainId: string]: (
-          | TokenI
-          | (Token & {
-              isStaked?: boolean;
-              isNative?: boolean;
-              isETH?: boolean;
-            })
-        )[];
-      } = {};
-
-      if (!address) {
-        return tokensByChain;
-      }
-
-      // Create a list of available chainIds
-      const chainIds = Object.keys(networkConfigurations);
-
-      for (const chainId of chainIds) {
-        const currentChainId = chainId as Hex;
-        const nonNativeTokens =
-          allTokens[currentChainId]?.[address]?.map((token) => ({
-            ...token,
-            token: token.name,
-            chainId,
-            isETH: false,
-            isNative: false,
-            balanceFiat: '',
-            isStaked: false,
-          })) || [];
-
-        // Add both native and non-native tokens
-        tokensByChain[currentChainId] = [
-          ...(nativeTokens[currentChainId] || []),
-          ...nonNativeTokens,
-        ];
-      }
-
-      return tokensByChain;
-    },
+    buildAccountTokensAcrossChains,
   );
+
+const selectSelectedAccountAddress = (state: RootState) =>
+  selectSelectedInternalAccount(state)?.address;
 
 /**
  * Get the tokens for the selected account across all chains.
@@ -290,13 +330,17 @@ export const selectAccountTokensAcrossChainsForAddress =
  * @param {RootState} state - The root state.
  * @returns {TokensByChain} The tokens for the selected account across all chains.
  */
-export const selectAccountTokensAcrossChains = createSelector(
-  (state: RootState) => state,
-  selectSelectedInternalAccount,
-  (state, selectedAccount) => {
-    const selectedAddress = selectedAccount?.address;
-    return selectAccountTokensAcrossChainsForAddress(state, selectedAddress);
-  },
+export const selectAccountTokensAcrossChains = createDeepEqualSelector(
+  (state: RootState) =>
+    selectAllTokensForAddress(state, selectSelectedAccountAddress(state)),
+  selectEvmNetworkConfigurationsByChainId,
+  (state: RootState) =>
+    selectNativeTokensAcrossChainsForAddress(
+      state,
+      selectSelectedAccountAddress(state),
+    ),
+  selectSelectedAccountAddress,
+  buildAccountTokensAcrossChains,
 );
 
 export const selectNativeEvmAsset = createDeepEqualSelector(
