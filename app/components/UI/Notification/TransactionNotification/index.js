@@ -1,4 +1,10 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import { StyleSheet, View, Text, Dimensions } from 'react-native';
 import { connect } from 'react-redux';
 import PropTypes from 'prop-types';
@@ -233,9 +239,12 @@ function TransactionNotification(props) {
     [transactions, notificationTxId],
   );
 
+  const decodeSeqRef = useRef(0);
+  const appliedDecodeSeqRef = useRef(0);
+
   useEffect(() => {
     if (!notifiedTx) return;
-    let cancelled = false;
+    const seq = ++decodeSeqRef.current;
     async function getTransactionInfo() {
       const [transactionElement, transactionDetails] = await decodeTransaction({
         tx: notifiedTx,
@@ -252,15 +261,14 @@ function TransactionNotification(props) {
         swapsTransactions,
         swapsTokens,
       });
-      if (cancelled) return;
+      // Drop a result only if a newer decode has already been applied.
+      if (seq < appliedDecodeSeqRef.current) return;
+      appliedDecodeSeqRef.current = seq;
       setTx(notifiedTx);
       setTransactionElement(transactionElement);
       setTransactionDetails(transactionDetails);
     }
     getTransactionInfo();
-    return () => {
-      cancelled = true;
-    };
   }, [
     notifiedTx,
     smartTransactions,

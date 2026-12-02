@@ -189,6 +189,33 @@ describe('TransactionNotification', () => {
     expect(calls[calls.length - 1][0].data.title).toBe('confirmed-title');
   });
 
+  it('applies an older decode that resolves while a newer one is pending', async () => {
+    let resolveFirstDecode: (value: unknown) => void = () => undefined;
+    mockDecodeTransaction
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirstDecode = resolve;
+          }),
+      )
+      .mockImplementationOnce(() => new Promise(() => undefined));
+
+    const { replaceState } = renderNotification(buildState([notifiedTx]));
+    await flush();
+
+    const confirmedTx = { ...notifiedTx, status: 'confirmed' };
+    await replaceState(buildState([confirmedTx]));
+    await flush();
+
+    await act(async () => {
+      resolveFirstDecode([{ notificationKey: 'first-title' }, {}]);
+    });
+
+    const { calls } = mockBaseNotification.mock;
+    expect(mockDecodeTransaction).toHaveBeenCalledTimes(2);
+    expect(calls[calls.length - 1][0].data.title).toBe('first-title');
+  });
+
   it('re-decodes when smart transactions for the chain change', async () => {
     const { replaceState } = renderNotification(buildState([notifiedTx]));
     await flush();
