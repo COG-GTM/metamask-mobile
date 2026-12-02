@@ -3,8 +3,12 @@ import { act } from '@testing-library/react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import Drawer from './';
+// eslint-disable-next-line import/no-namespace
+import * as Reanimated from 'react-native-reanimated';
 
 const mockDrawerView = jest.fn();
+let mockDeferTimings = false;
+const mockPendingTimingCallbacks: ((finished?: boolean) => void)[] = [];
 
 jest.mock('../DrawerView', () => {
   const { View } = jest.requireActual('react-native');
@@ -30,6 +34,23 @@ const lastIsVisible = () =>
 describe('Drawer', () => {
   beforeEach(() => {
     mockDrawerView.mockClear();
+    mockDeferTimings = false;
+    mockPendingTimingCallbacks.length = 0;
+    // testSetup loads the reanimated mock before this file, so spy instead of jest.mock
+    jest
+      .spyOn(Reanimated, 'withTiming')
+      .mockImplementation((toValue, _config, callback) => {
+        if (mockDeferTimings) {
+          if (callback) mockPendingTimingCallbacks.push(callback);
+        } else {
+          callback?.(true);
+        }
+        return toValue;
+      });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   const renderDrawer = () => {
@@ -54,5 +75,29 @@ describe('Drawer', () => {
 
     act(() => ref.current?.dismissDrawer());
     expect(lastIsVisible()).toBe(false);
+  });
+
+  it('keeps DrawerView visible when the dismiss animation is interrupted', () => {
+    const ref = renderDrawer();
+    act(() => ref.current?.showDrawer());
+    mockDeferTimings = true;
+
+    act(() => ref.current?.dismissDrawer());
+    act(() => mockPendingTimingCallbacks.pop()?.(false));
+
+    expect(lastIsVisible()).toBe(true);
+  });
+
+  it('ignores a dismissal that completes after the drawer was reopened', () => {
+    const ref = renderDrawer();
+    act(() => ref.current?.showDrawer());
+    mockDeferTimings = true;
+
+    act(() => ref.current?.dismissDrawer());
+    const staleDismissCallback = mockPendingTimingCallbacks.pop();
+    act(() => ref.current?.showDrawer());
+    act(() => staleDismissCallback?.(true));
+
+    expect(lastIsVisible()).toBe(true);
   });
 });

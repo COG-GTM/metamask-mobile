@@ -78,7 +78,13 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
   const { width: screenWidth } = useWindowDimensions();
   const dispatch = useDispatch();
   const [isDrawerVisible, setIsDrawerVisible] = useState(false);
-  const onDrawerHidden = useCallback(() => setIsDrawerVisible(false), []);
+  // Bumped on every showDrawer so a dismissal that completes after a reopen is ignored
+  const visibilityGenerationRef = useRef(0);
+  const onDrawerHidden = useCallback((generation: number) => {
+    if (generation === visibilityGenerationRef.current) {
+      setIsDrawerVisible(false);
+    }
+  }, []);
 
   const prevNetwork = useRef<string>();
   const networkOnboardingState = useSelector(
@@ -111,6 +117,7 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
   const currentXOffset = useSharedValue(-screenWidth);
   const hiddenOffset = useSharedValue(-screenWidth);
   const visibleXOffset = useSharedValue(0);
+  const visibilityGeneration = useSharedValue(0);
   const gestureHandler = useAnimatedGestureHandler<
     PanGestureHandlerGestureEvent,
     { startX: number }
@@ -153,13 +160,14 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
       }
 
       const isDismissed = finalOffset === hiddenOffset.value;
+      const generation = visibilityGeneration.value;
 
       currentXOffset.value = withTiming(
         finalOffset,
         { duration: SWIPE_TRIGGERED_ANIMATION_DURATION },
         (finished) => {
           if (finished && isDismissed) {
-            runOnJS(onDrawerHidden)();
+            runOnJS(onDrawerHidden)(generation);
           }
         },
       );
@@ -168,12 +176,13 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
 
   // Dismiss overlay
   const dismissDrawer = useCallback(() => {
+    const generation = visibilityGenerationRef.current;
     currentXOffset.value = withTiming(
       hiddenOffset.value,
       { duration: TAP_TRIGGERED_ANIMATION_DURATION },
       (finished) => {
         if (finished) {
-          runOnJS(onDrawerHidden)();
+          runOnJS(onDrawerHidden)(generation);
         }
       },
     );
@@ -181,6 +190,8 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
 
   // Show overlay
   const showDrawer = useCallback(() => {
+    visibilityGenerationRef.current += 1;
+    visibilityGeneration.value = visibilityGenerationRef.current;
     setIsDrawerVisible(true);
     currentXOffset.value = withTiming(visibleXOffset.value, {
       duration: INITIAL_RENDER_ANIMATION_DURATION,
