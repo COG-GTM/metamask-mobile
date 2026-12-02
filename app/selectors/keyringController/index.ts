@@ -6,6 +6,7 @@ import {
   KeyringMetadata,
   KeyringObject,
 } from '@metamask/keyring-controller';
+import { createSelector } from 'reselect';
 import { RootState } from '../../reducers';
 import { createDeepEqualSelector } from '../util';
 
@@ -48,7 +49,7 @@ export const selectHDKeyrings = createDeepEqualSelector(
  * @param state - The Redux state
  * @returns True if there is more than one HD keyring
  */
-export const hasMultipleHDKeyrings = createDeepEqualSelector(
+export const hasMultipleHDKeyrings = createSelector(
   selectKeyrings,
   (keyrings) =>
     keyrings.filter((kr) => kr.type === ExtendedKeyringTypes.hd).length > 1,
@@ -70,7 +71,7 @@ export const selectFlattenedKeyringAccounts = createDeepEqualSelector(
 /**
  * A memoized selector that returns if the KeyringController is unlocked.
  */
-export const selectIsUnlocked = createDeepEqualSelector(
+export const selectIsUnlocked = createSelector(
   selectKeyringControllerState,
   (keyringControllerState: KeyringControllerState) =>
     keyringControllerState.isUnlocked,
