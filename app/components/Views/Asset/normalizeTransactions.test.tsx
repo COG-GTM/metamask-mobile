@@ -48,6 +48,8 @@ jest.mock('@metamask/swaps-controller/', () => ({
   },
 }));
 
+const mockSwapsTransactions = {};
+
 const buildTx = (id: string, time: number, hash: string) => ({
   id,
   time,
@@ -74,7 +76,10 @@ const buildState = (transactions: unknown[]) => ({
         ...backgroundState.CurrencyRateController,
         currentCurrency: 'usd',
       },
-      TransactionController: { transactions },
+      TransactionController: {
+        transactions,
+        swapsTransactions: mockSwapsTransactions,
+      },
     },
   },
 });
@@ -179,6 +184,7 @@ describe('Asset transaction normalization', () => {
 
     updateControllerState(store, 'TransactionController', {
       transactions: [buildTx('a', 2, '0xa'), buildTx('b', 3, '0xb')],
+      swapsTransactions: mockSwapsTransactions,
     });
 
     expect(jest.mocked(sortTransactions).mock.calls.length).toBeGreaterThan(
