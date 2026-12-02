@@ -2,7 +2,6 @@
 import { type Action } from 'redux';
 import { createSelector } from 'reselect';
 import { NotificationTypes } from '../../util/notifications';
-import type { RootState } from '..';
 const { TRANSACTION, SIMPLE } = NotificationTypes;
 
 export type NotificationId = string | number;
@@ -136,7 +135,7 @@ const dequeue = (notifications: InAppNotification[]): InAppNotification[] =>
   notifications.slice(1);
 
 export const currentNotificationSelector = createSelector(
-  (state: RootState) => state?.notifications,
+  (state: NotificationState) => state?.notifications,
   (notifications) => notifications[0] || {},
 );
 
