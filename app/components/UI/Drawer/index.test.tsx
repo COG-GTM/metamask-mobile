@@ -136,9 +136,23 @@ describe('Drawer', () => {
 
     const ctx = { startX: 0 };
     act(() => mockGestureHandlers.onStart({}, ctx));
+    act(() => mockGestureHandlers.onActive({ translationX: -300 }, ctx));
     act(() =>
       mockGestureHandlers.onEnd({ translationX: -300, velocityX: -5000 }, ctx),
     );
+
+    expect(lastIsVisible()).toBe(false);
+  });
+
+  it('hides DrawerView when a touch during dismissal never becomes an active pan', () => {
+    const ref = renderDrawer();
+    act(() => ref.current?.showDrawer());
+    mockDeferTimings = true;
+
+    act(() => ref.current?.dismissDrawer());
+    const dismissCallback = mockPendingTimingCallbacks.pop();
+    act(() => mockGestureHandlers.onStart({}, { startX: 0 }));
+    act(() => dismissCallback?.(true));
 
     expect(lastIsVisible()).toBe(false);
   });
