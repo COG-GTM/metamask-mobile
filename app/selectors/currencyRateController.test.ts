@@ -128,14 +128,15 @@ describe('CurrencyRateController Selectors', () => {
 
       beforeEach(() => {
         selectCurrentCurrency.clearCache();
+        selectCurrentCurrency.memoizedResultFunc.clearCache();
         selectCurrentCurrency.resetRecomputations();
       });
 
       it('does not recompute when the controller state reference is unchanged', () => {
-        const state = buildState(mockCurrencyRateState);
+        const controllerState = { ...mockCurrencyRateState };
 
-        expect(selectCurrentCurrency(state)).toBe('USD');
-        expect(selectCurrentCurrency(state)).toBe('USD');
+        expect(selectCurrentCurrency(buildState(controllerState))).toBe('USD');
+        expect(selectCurrentCurrency(buildState(controllerState))).toBe('USD');
         expect(selectCurrentCurrency.recomputations()).toBe(1);
       });
 
