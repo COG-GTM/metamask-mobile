@@ -1,5 +1,12 @@
+import type { TransactionMeta } from '@metamask/transaction-controller';
 import React from 'react';
 import TransactionElement from './';
+
+// Tests render the component with only the props they exercise
+const TransactionElementUnderTest =
+  TransactionElement as unknown as React.ComponentType<
+    Partial<React.ComponentProps<typeof TransactionElement>>
+  >;
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import { backgroundState } from '../../../util/test/initial-root-state';
@@ -55,20 +62,22 @@ describe('TransactionElement', () => {
   it('should render correctly 1', () => {
     const component = renderWithProvider(
       <Provider store={store}>
-        <TransactionElement
-          tx={{
-            transaction: {
-              to: '0x0',
-              from: '0x1',
-              nonce: 1,
-            },
-            chainId: '0x1',
-            txParams: {
-              to: '0x0',
-              from: '0x1',
-              status: 'CONFIRMED',
-            },
-          }}
+        <TransactionElementUnderTest
+          tx={
+            {
+              transaction: {
+                to: '0x0',
+                from: '0x1',
+                nonce: 1,
+              },
+              chainId: '0x1',
+              txParams: {
+                to: '0x0',
+                from: '0x1',
+                status: 'CONFIRMED',
+              },
+            } as unknown as TransactionMeta
+          }
         />
       </Provider>,
     );

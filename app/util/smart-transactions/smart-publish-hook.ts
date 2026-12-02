@@ -212,7 +212,7 @@ class SmartTransactionHook {
         throw new Error('No smart transaction UUID');
       }
 
-      // We do this so we can show the Swap data (e.g. ETH to USDC, fiat values) in the app/components/Views/TransactionsView/index.js
+      // We do this so we can show the Swap data (e.g. ETH to USDC, fiat values) in the app/components/Views/TransactionsView/index.tsx
       if (this.#isSwapTransaction || this.#isSwapApproveTx) {
         this.#updateSwapsTransactions(uuid);
       }
@@ -287,7 +287,7 @@ class SmartTransactionHook {
         throw new Error('No smart transaction UUID');
       }
 
-      // We do this so we can show the Swap data (e.g. ETH to USDC, fiat values) in the app/components/Views/TransactionsView/index.js
+      // We do this so we can show the Swap data (e.g. ETH to USDC, fiat values) in the app/components/Views/TransactionsView/index.tsx
       if (this.#isSwapTransaction || this.#isSwapApproveTx) {
         this.#updateSwapsTransactions(uuid);
       }
@@ -568,9 +568,9 @@ class SmartTransactionHook {
   };
 
   #updateSwapsTransactions = (uuid: string) => {
-    // We do this so we can show the Swap data (e.g. ETH to USDC, fiat values) in the app/components/Views/TransactionsView/index.js
+    // We do this so we can show the Swap data (e.g. ETH to USDC, fiat values) in the app/components/Views/TransactionsView/index.tsx
     const swapsTransactions =
-      // @ts-expect-error This is not defined on the type, but is a field added in app/components/UI/Swaps/QuotesView.js
+      // @ts-expect-error This is not defined on the type, but is a field added in app/components/UI/Swaps/QuotesView.tsx
       this.#transactionController.state.swapsTransactions || {};
 
     const originalSwapsTransaction =

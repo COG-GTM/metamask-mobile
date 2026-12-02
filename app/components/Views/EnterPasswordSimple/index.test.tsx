@@ -1,8 +1,14 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
-import EnterPasswordSimple from './';
+import EnterPasswordSimpleComponent from './';
 import { NavigationContainer } from '@react-navigation/native';
 import { ThemeContext } from '../../../util/theme';
+
+// fixtures only provide the navigation/route members exercised by these tests
+const EnterPasswordSimple =
+  EnterPasswordSimpleComponent as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 
 const mockTheme = {
   colors: {

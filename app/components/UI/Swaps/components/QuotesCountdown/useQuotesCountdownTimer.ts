@@ -11,8 +11,8 @@ export interface QuotesCountdownTimer {
 
 export interface UseQuotesCountdownTimerParams {
   initialRemainingTime: number;
-  quotesLastFetched: number;
-  quoteRefreshSeconds: number;
+  quotesLastFetched: number | null;
+  quoteRefreshSeconds: number | null;
   isInFetch: boolean;
   /** Called on the tick that detects a new set of quotes was fetched */
   onQuotesRefreshed: () => void;
@@ -47,7 +47,10 @@ const useQuotesCountdownTimer = ({
   useEffect(() => {
     const tick = setInterval(() => {
       const newRemainingTime =
-        quotesLastFetched + quoteRefreshSeconds * 1000 - Date.now() + 1000;
+        (quotesLastFetched ?? 0) +
+        (quoteRefreshSeconds ?? 0) * 1000 -
+        Date.now() +
+        1000;
       // If newRemainingTime > remainingTime means that a new set of quotes were fetched
       if (newRemainingTime > remainingTimeRef.current) {
         onQuotesRefreshedRef.current();

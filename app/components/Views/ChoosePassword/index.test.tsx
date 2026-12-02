@@ -1,11 +1,17 @@
 import React from 'react';
 import { shallow } from 'enzyme';
-import ChoosePassword from './';
+import ChoosePasswordConnected from './';
 import configureMockStore from 'redux-mock-store';
 import { ONBOARDING, PROTECT } from '../../../constants/navigation';
 import { Provider } from 'react-redux';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import { MOCK_ACCOUNTS_CONTROLLER_STATE } from '../../../util/test/accountsControllerTestUtils';
+
+// Fixtures render the screen without navigation, as in the JS tests
+const ChoosePassword =
+  ChoosePasswordConnected as unknown as React.ComponentType<{
+    route: unknown;
+  }>;
 
 const mockStore = configureMockStore();
 const initialState = {
