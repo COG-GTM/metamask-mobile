@@ -21,7 +21,8 @@ import {
   AllowedEvents,
   SubmitSmartTransactionRequest,
   submitSmartTransactionHook,
-  submitBatchSmartTransactionHook
+  submitBatchSmartTransactionHook,
+  STX_NO_HASH_ERROR,
 } from './smart-publish-hook';
 import { ChainId } from '@metamask/controller-utils';
 import { ApprovalController } from '@metamask/approval-controller';
@@ -1024,6 +1025,175 @@ describe('submitBatchSmartTransactionHook', () => {
         expect(result).toEqual({
           results: [],
         });
+      },
+    );
+  });
+});
+
+describe('smartTransaction event subscriptions', () => {
+  const SMART_TRANSACTION_EVENT =
+    'SmartTransactionsController:smartTransaction' as const;
+
+  const trackSubscriptions = (
+    messenger: SubmitSmartTransactionRequestMocked['controllerMessenger'],
+  ) => {
+    const subscribeSpy = jest.spyOn(
+      messenger,
+      'subscribe',
+    ) as unknown as jest.SpyInstance;
+    const unsubscribeSpy = jest.spyOn(
+      messenger,
+      'unsubscribe',
+    ) as unknown as jest.SpyInstance;
+    const handlersFor = (spy: jest.SpyInstance) =>
+      spy.mock.calls
+        .filter(([eventType]) => eventType === SMART_TRANSACTION_EVENT)
+        .map(([, handler]) => handler);
+    return {
+      subscribed: () => handlersFor(subscribeSpy),
+      unsubscribed: () => handlersFor(unsubscribeSpy),
+      active: () => {
+        const removed = handlersFor(unsubscribeSpy);
+        return handlersFor(subscribeSpy).filter(
+          (handler) => !removed.includes(handler),
+        );
+      },
+    };
+  };
+
+  const publishStatus = (
+    messenger: SubmitSmartTransactionRequestMocked['controllerMessenger'],
+    status: string,
+    minedHash: string,
+    uuid = stxUuid,
+  ) =>
+    messenger.publish(SMART_TRANSACTION_EVENT, {
+      status,
+      statusMetadata: { minedHash },
+      uuid,
+    } as SmartTransaction);
+
+  const flushPromises = () => new Promise((resolve) => setImmediate(resolve));
+
+  it('removes the tx-hash and status-page listeners once the smart transaction completes', async () => {
+    await withRequest(async ({ request, controllerMessenger }) => {
+      const subscriptions = trackSubscriptions(controllerMessenger);
+      setImmediate(() => {
+        publishStatus(controllerMessenger, 'pending', '');
+        publishStatus(controllerMessenger, 'success', '', 'other-uuid');
+        publishStatus(controllerMessenger, 'success', transactionHash);
+      });
+
+      const result = await submitSmartTransactionHook(request);
+      await flushPromises();
+
+      expect(result).toEqual({ transactionHash });
+      expect(subscriptions.subscribed()).toHaveLength(2);
+      expect(subscriptions.active()).toHaveLength(0);
+      expect(
+        request.approvalController.updateRequestState,
+      ).toHaveBeenCalledTimes(1);
+
+      publishStatus(controllerMessenger, 'success', transactionHash);
+      await flushPromises();
+      expect(
+        request.approvalController.updateRequestState,
+      ).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('keeps listeners subscribed while the smart transaction is still pending', async () => {
+    await withRequest(async ({ request, controllerMessenger }) => {
+      const subscriptions = trackSubscriptions(controllerMessenger);
+      const resultPromise = submitSmartTransactionHook(request);
+
+      await flushPromises();
+      publishStatus(controllerMessenger, 'pending', '');
+      publishStatus(controllerMessenger, 'success', '', 'other-uuid');
+      await flushPromises();
+      expect(subscriptions.active()).toHaveLength(2);
+
+      publishStatus(controllerMessenger, 'success', transactionHash);
+      expect(await resultPromise).toEqual({ transactionHash });
+      await flushPromises();
+      expect(subscriptions.active()).toHaveLength(0);
+    });
+  });
+
+  it('does not accumulate listeners across many smart transactions', async () => {
+    await withRequest(async ({ request, controllerMessenger }) => {
+      const subscriptions = trackSubscriptions(controllerMessenger);
+      const submissions = 10;
+      for (let i = 0; i < submissions; i++) {
+        setImmediate(() =>
+          publishStatus(controllerMessenger, 'success', transactionHash),
+        );
+        await submitSmartTransactionHook(request);
+      }
+      await flushPromises();
+
+      expect(subscriptions.subscribed()).toHaveLength(submissions * 2);
+      expect(subscriptions.active()).toHaveLength(0);
+    });
+  });
+
+  it('removes listeners when the smart transaction is cancelled', async () => {
+    await withRequest(async ({ request, controllerMessenger }) => {
+      const subscriptions = trackSubscriptions(controllerMessenger);
+      setImmediate(() => publishStatus(controllerMessenger, 'cancelled', ''));
+
+      await expect(submitSmartTransactionHook(request)).rejects.toThrow(
+        STX_NO_HASH_ERROR,
+      );
+      await flushPromises();
+      expect(subscriptions.active()).toHaveLength(0);
+    });
+  });
+
+  it('removes the status-page listener on terminal status when returning the tx hash asap', async () => {
+    await withRequest(
+      async ({ request, controllerMessenger, submitSignedTransactionsSpy }) => {
+        request.featureFlags.smartTransactions.mobileReturnTxHashAsap = true;
+        submitSignedTransactionsSpy.mockResolvedValue({ uuid: stxUuid });
+        const subscriptions = trackSubscriptions(controllerMessenger);
+        setImmediate(() =>
+          publishStatus(controllerMessenger, 'success', transactionHash),
+        );
+
+        const result = await submitSmartTransactionHook(request);
+        await flushPromises();
+
+        expect(result).toEqual({ transactionHash });
+        expect(subscriptions.subscribed()).toHaveLength(1);
+        expect(subscriptions.unsubscribed()).toHaveLength(1);
+        expect(subscriptions.active()).toHaveLength(0);
+      },
+    );
+  });
+
+  it('removes listeners after a batch of smart transactions completes', async () => {
+    await withRequest(
+      {
+        transactions: [
+          { signedTx: createSignedTransaction(), id: '1', params: {} },
+        ],
+      },
+      async ({ request, controllerMessenger, submitSignedTransactionsSpy }) => {
+        submitSignedTransactionsSpy.mockResolvedValue({
+          uuid: stxUuid,
+          txHashes: [transactionHash],
+        });
+        const subscriptions = trackSubscriptions(controllerMessenger);
+        setImmediate(() =>
+          publishStatus(controllerMessenger, 'success', transactionHash),
+        );
+
+        const result = await submitBatchSmartTransactionHook(request);
+        await flushPromises();
+
+        expect(result).toEqual({ results: [{ transactionHash }] });
+        expect(subscriptions.subscribed()).toHaveLength(2);
+        expect(subscriptions.active()).toHaveLength(0);
       },
     );
   });
