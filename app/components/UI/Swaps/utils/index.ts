@@ -114,7 +114,7 @@ export function setQuotesNavigationsParams<T = unknown>(
  * @return {object} Object containing sourceTokenAddress, destinationTokenAddress, sourceAmount and slippage
  */
 export interface QuotesNavigationParams {
-  slippage?: number;
+  slippage?: string | number;
   sourceTokenAddress?: string;
   destinationTokenAddress?: string;
   sourceAmount?: string;
