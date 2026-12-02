@@ -157,6 +157,30 @@ describe('TransactionNotification', () => {
     expect(mockDecodeTransaction.mock.calls[1][0].tx).toBe(confirmedTx);
   });
 
+  it('re-decodes when smart transactions for the chain change', async () => {
+    const { replaceState } = renderNotification(buildState([notifiedTx]));
+    await flush();
+    expect(mockDecodeTransaction).toHaveBeenCalledTimes(1);
+
+    // decodeSwapsTx looks up the stx by tx hash to find swap metadata keyed by stx uuid.
+    await replaceState(
+      buildState([notifiedTx], {
+        SmartTransactionsController: {
+          ...backgroundState.SmartTransactionsController,
+          smartTransactionsState: {
+            ...backgroundState.SmartTransactionsController
+              .smartTransactionsState,
+            smartTransactions: {
+              '0x1': [{ uuid: 'stx-uuid', txHash: notifiedTx.hash }],
+            },
+          },
+        },
+      }),
+    );
+
+    expect(mockDecodeTransaction).toHaveBeenCalledTimes(2);
+  });
+
   it('does not decode when the notified transaction is not in the store', async () => {
     renderNotification(buildState([]));
     await flush();

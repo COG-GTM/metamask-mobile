@@ -263,6 +263,7 @@ function TransactionNotification(props) {
     };
   }, [
     notifiedTx,
+    smartTransactions,
     selectedAddress,
     ticker,
     chainId,
