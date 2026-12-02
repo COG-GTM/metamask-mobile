@@ -1,4 +1,6 @@
 import React from 'react';
+import type { ParamListBase } from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
 import { InteractionManager } from 'react-native';
 import { act } from '@testing-library/react-native';
 import { TransactionType } from '@metamask/transaction-controller';
@@ -86,11 +88,17 @@ const buildState = (transactions: unknown[]) => ({
 
 let pendingInteractions: (() => void)[] = [];
 
+const mockNavigation = {
+  setOptions: jest.fn(),
+} as Partial<
+  StackNavigationProp<ParamListBase>
+> as StackNavigationProp<ParamListBase>;
+
 const renderAsset = (transactions: unknown[]) => {
   pendingInteractions = [];
   const result = renderWithProvider(
     <Asset
-      navigation={{ setOptions: jest.fn() } as never}
+      navigation={mockNavigation}
       route={{
         params: {
           symbol: 'ETH',
