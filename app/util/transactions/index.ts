@@ -548,7 +548,12 @@ async function isSmartContractAddressForActionKey(
   chainId: string,
   networkClientId: string | undefined,
 ): Promise<boolean> {
-  const key = `${chainId}:${networkClientId ?? ''}:${toChecksumAddress(
+  const finalNetworkClientId =
+    networkClientId ??
+    Engine.context.NetworkController.findNetworkClientIdByChainId(
+      chainId as Hex,
+    );
+  const key = `${chainId}:${finalNetworkClientId}:${toChecksumAddress(
     address,
   )}`;
   const now = Date.now();
@@ -558,7 +563,11 @@ async function isSmartContractAddressForActionKey(
   }
   smartContractAddressCache.delete(key);
 
-  const result = isSmartContractAddress(address, chainId, networkClientId);
+  const result = isSmartContractAddress(
+    address,
+    chainId,
+    finalNetworkClientId,
+  );
   const entry = {
     result,
     expiresAt: now + SMART_CONTRACT_ADDRESS_CACHE_TTL_MS,
