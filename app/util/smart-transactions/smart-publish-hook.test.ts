@@ -1171,6 +1171,25 @@ describe('smartTransaction event subscriptions', () => {
     );
   });
 
+  it('does not subscribe when the tx hash is returned immediately', async () => {
+    await withRequest(
+      async ({ request, controllerMessenger, submitSignedTransactionsSpy }) => {
+        request.featureFlags.smartTransactions.mobileReturnTxHashAsap = true;
+        submitSignedTransactionsSpy.mockResolvedValue({
+          uuid: stxUuid,
+          txHash: transactionHash,
+        });
+        const subscriptions = trackSubscriptions(controllerMessenger);
+
+        const result = await submitSmartTransactionHook(request);
+        await flushPromises();
+
+        expect(result).toEqual({ transactionHash });
+        expect(subscriptions.subscribed()).toHaveLength(0);
+      },
+    );
+  });
+
   it('removes listeners after a batch of smart transactions completes', async () => {
     await withRequest(
       {
