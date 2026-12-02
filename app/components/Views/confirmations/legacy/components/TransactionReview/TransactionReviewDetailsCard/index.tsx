@@ -90,7 +90,7 @@ const createStyles = (colors: Colors) =>
 
 interface TransactionReviewDetailsCardProps {
   toggleViewDetails?: () => void;
-  copyContractAddress?: (address?: string) => void;
+  copyContractAddress?: (address: string) => void;
   toggleViewData?: () => void;
   address?: string;
   host?: string;
@@ -163,7 +163,9 @@ export default class TransactionReviewDetailsCard extends Component<TransactionR
                 color={colors.primary.default}
                 style={styles.copyIcon}
                 onPress={() =>
-                  (copyContractAddress as (address?: string) => void)(address)
+                  (copyContractAddress as (address: string) => void)(
+                    address as string,
+                  )
                 }
               />
             </View>
