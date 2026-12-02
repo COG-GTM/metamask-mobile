@@ -66,15 +66,19 @@ const createStyles = (colors: Colors) =>
 
 type TypedSignVersion = keyof typeof typedSign;
 
-type TypedSignMessageParams = {
+interface TypedSignMessageParams {
   metamaskId: string;
   from?: string;
   origin?: string;
   version?: string;
   data?: unknown;
-};
+}
 
-type CurrentPageInformation = { url: string; icon?: string; title?: string };
+interface CurrentPageInformation {
+  url: string;
+  icon?: string;
+  title?: string;
+}
 
 interface TypedSignOwnProps {
   /**

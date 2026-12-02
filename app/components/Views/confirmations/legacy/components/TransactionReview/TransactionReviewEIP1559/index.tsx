@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-shadow -- kept unchanged from the JS implementation */
 import React, { useState, useCallback } from 'react';
 import { TouchableOpacity, View, StyleSheet, Linking } from 'react-native';
 import Summary from '../../../../../../Base/Summary';

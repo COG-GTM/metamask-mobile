@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-shadow -- kept unchanged from the JS implementation */
 import React, { PureComponent, type ComponentClass } from 'react';
 import {
   View,
@@ -18,7 +19,7 @@ import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import type { RootState } from '../../../../../../reducers';
 import type { IWithMetricsAwarenessProps } from '../../../../../hooks/useMetrics/withMetricsAwareness.types';
 import type { IQRState } from '../../../../../UI/QRHardware/types';
-import type { Colors, Theme } from '../../../../../../util/theme/models';
+import type { Theme } from '../../../../../../util/theme/models';
 import { getHost } from '../../../../../../util/browser';
 import {
   getAddressAccountType,

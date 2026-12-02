@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-shadow -- kept unchanged from the JS implementation */
 import React, { PureComponent } from 'react';
 import { baseStyles } from '../../../../../../styles/common';
 import {
@@ -7,17 +8,16 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  type ScrollView as RNScrollView,
 } from 'react-native';
 import { connect, type ConnectedProps } from 'react-redux';
 import type { Dispatch } from 'redux';
-import type { ScrollView as RNScrollView } from 'react-native';
 import type { ParamListBase } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RootState } from '../../../../../../reducers';
 import type { JsonMap } from '../../../../../../core/Analytics/MetaMetrics.types';
 import type { IWithMetricsAwarenessProps } from '../../../../../../components/hooks/useMetrics/withMetricsAwareness.types';
 import type { Theme } from '../../../../../../util/theme/models';
-import type { ShowAlertParams } from '../../../../../../actions/alert';
 import { getSendFlowTitle } from '../../../../../UI/Navbar';
 import Eth from '@metamask/ethjs-query';
 import { isEmpty } from 'lodash';
@@ -88,7 +88,10 @@ import { KEYSTONE_TX_CANCELED } from '../../../../../../constants/error';
 import { ThemeContext, mockTheme } from '../../../../../../util/theme';
 import Routes from '../../../../../../constants/navigation/Routes';
 import WarningMessage from '../WarningMessage';
-import { showAlert } from '../../../../../../actions/alert';
+import {
+  showAlert,
+  type ShowAlertParams,
+} from '../../../../../../actions/alert';
 import ClipboardManager from '../../../../../../core/ClipboardManager';
 import GlobalAlert from '../../../../../UI/GlobalAlert';
 import createStyles from './styles';

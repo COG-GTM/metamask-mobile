@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-shadow, @typescript-eslint/prefer-optional-chain -- kept unchanged from the JS implementation */
 import React, { PureComponent } from 'react';
 import {
   InteractionManager,
@@ -24,18 +25,16 @@ import type { Dispatch } from 'redux';
 import type { ParamListBase } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RootState } from '../../../../../reducers';
-import type { JsonMap } from '../../../../../core/Analytics/MetaMetrics.types';
 import type { IWithMetricsAwarenessProps } from '../../../../../components/hooks/useMetrics/withMetricsAwareness.types';
 import type { Theme } from '../../../../../util/theme/models';
-import type { TransactionObject } from '../../../../../actions/transaction';
-import type { ShowAlertParams } from '../../../../../actions/alert';
 import {
   resetTransaction,
   setTransactionObject,
+  type TransactionObject,
 } from '../../../../../actions/transaction';
 import { toggleDappTransactionModal } from '../../../../../actions/modals';
 import NotificationManager from '../../../../../core/NotificationManager';
-import { showAlert } from '../../../../../actions/alert';
+import { showAlert, type ShowAlertParams } from '../../../../../actions/alert';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
   getTransactionReviewActionKey,

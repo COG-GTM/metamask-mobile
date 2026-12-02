@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-shadow, @typescript-eslint/no-unused-vars, @typescript-eslint/prefer-optional-chain -- kept unchanged from the JS implementation */
 import React, { Fragment, PureComponent } from 'react';
 import { View, ScrollView, Alert, Platform, BackHandler } from 'react-native';
 import { connect, type ConnectedProps } from 'react-redux';
@@ -10,7 +11,6 @@ import type {
 import type { RootState } from '../../../../../../reducers';
 import type { IWithMetricsAwarenessProps } from '../../../../../hooks/useMetrics/withMetricsAwareness.types';
 import type { Theme } from '../../../../../../util/theme/models';
-import type { ShowAlertParams } from '../../../../../../actions/alert';
 import { toChecksumAddress } from 'ethereumjs-util';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/FontAwesome';
@@ -33,7 +33,10 @@ import {
   hasZeroWidthPoints,
 } from '../../../../../../util/confusables';
 import { mockTheme, ThemeContext } from '../../../../../../util/theme';
-import { showAlert } from '../../../../../../actions/alert';
+import {
+  showAlert,
+  type ShowAlertParams,
+} from '../../../../../../actions/alert';
 import {
   newAssetTransaction,
   resetTransaction,
@@ -99,7 +102,9 @@ type SendFlowProps = SendFlowOwnProps &
   ConnectedProps<typeof connector>;
 
 // hardwareBackPress is assigned on the instance in componentDidMount
-type WithHardwareBackPress = { hardwareBackPress: () => boolean };
+interface WithHardwareBackPress {
+  hardwareBackPress: () => boolean;
+}
 
 interface SendFlowState {
   addressError?: string;

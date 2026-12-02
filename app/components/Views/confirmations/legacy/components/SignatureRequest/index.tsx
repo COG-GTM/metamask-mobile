@@ -128,11 +128,11 @@ const createStyles = (colors: Colors) =>
     },
   });
 
-type CurrentPageInformation = {
+interface CurrentPageInformation {
   url: string;
   icon?: string;
   title?: string;
-};
+}
 
 interface SignatureRequestProps extends IWithMetricsAwarenessProps {
   /**

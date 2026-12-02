@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-shadow, @typescript-eslint/no-unused-vars, @typescript-eslint/prefer-optional-chain -- kept unchanged from the JS implementation */
 import React, { PureComponent } from 'react';
 import { StyleSheet, View } from 'react-native';
 import AnimatedTransactionModal from '../../../../../../UI/AnimatedTransactionModal';
@@ -14,7 +15,6 @@ import { strings } from '../../../../../../../../locales/i18n';
 import { connect, type ConnectedProps } from 'react-redux';
 import type { Dispatch } from 'redux';
 import type { RootState } from '../../../../../../../reducers';
-import type { TransactionObject } from '../../../../../../../actions/transaction';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import {
   generateTransferData,
@@ -24,7 +24,10 @@ import {
   parseTransactionEIP1559,
   parseTransactionLegacy,
 } from '../../../../../../../util/transactions';
-import { setTransactionObject } from '../../../../../../../actions/transaction';
+import {
+  setTransactionObject,
+  type TransactionObject,
+} from '../../../../../../../actions/transaction';
 import Engine from '../../../../../../../core/Engine';
 import collectiblesTransferInformation from '../../../../../../../util/collectibles-transfer';
 import { safeToChecksumAddress } from '../../../../../../../util/address';

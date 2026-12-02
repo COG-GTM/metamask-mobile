@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-shadow, @typescript-eslint/no-unused-vars, @typescript-eslint/prefer-optional-chain -- kept unchanged from the JS implementation */
 import React, { PureComponent } from 'react';
 import { fontStyles } from '../../../../../../styles/common';
 import {
@@ -17,11 +18,6 @@ import type { ParamListBase } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RootState } from '../../../../../../reducers';
 import type { IWithMetricsAwarenessProps } from '../../../../../../components/hooks/useMetrics/withMetricsAwareness.types';
-import type {
-  GasFeeEstimates,
-  LegacyGasPriceEstimate,
-  EthGasPriceEstimate,
-} from '@metamask/gas-fee-controller';
 import type { Theme } from '../../../../../../util/theme/models';
 import {
   setSelectedAsset,
@@ -63,7 +59,12 @@ import {
   getEther,
   calculateEIP1559GasFeeHexes,
 } from '../../../../../../util/transactions';
-import { GAS_ESTIMATE_TYPES } from '@metamask/gas-fee-controller';
+import {
+  GAS_ESTIMATE_TYPES,
+  type GasFeeEstimates,
+  type LegacyGasPriceEstimate,
+  type EthGasPriceEstimate,
+} from '@metamask/gas-fee-controller';
 import { BNToHex } from '@metamask/controller-utils';
 import ErrorMessage from '../ErrorMessage';
 import { getGasLimit } from '../../../../../../util/custom-gas';

@@ -1,6 +1,17 @@
+/* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/prefer-optional-chain -- kept unchanged from the JS implementation */
 import React, { PureComponent } from 'react';
-import { TransactionEnvelopeType } from '@metamask/transaction-controller';
-import { StyleSheet, AppState, Alert, InteractionManager } from 'react-native';
+import {
+  TransactionEnvelopeType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
+import {
+  StyleSheet,
+  AppState,
+  Alert,
+  InteractionManager,
+  type NativeEventSubscription,
+  type AppStateStatus,
+} from 'react-native';
 import Engine from '../../../../../core/Engine';
 import TransactionEditor from './components/TransactionEditor';
 import Modal from 'react-native-modal';
@@ -9,11 +20,8 @@ import { getTransactionOptionsTitle } from '../../../../UI/Navbar';
 import { resetTransaction } from '../../../../../actions/transaction';
 import { connect, type ConnectedProps } from 'react-redux';
 import type { Dispatch } from 'redux';
-import type { NativeEventSubscription } from 'react-native';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import type { RootState } from '../../../../../reducers';
-import type { TransactionMeta } from '@metamask/transaction-controller';
-import type { AppStateStatus } from 'react-native';
 import type { JsonMap } from '../../../../../core/Analytics/MetaMetrics.types';
 import type { IWithMetricsAwarenessProps } from '../../../../hooks/useMetrics/withMetricsAwareness.types';
 import type { Theme } from '../../../../../util/theme/models';

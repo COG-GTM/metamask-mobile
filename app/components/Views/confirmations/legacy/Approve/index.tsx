@@ -1,16 +1,21 @@
+/* eslint-disable @typescript-eslint/no-shadow, @typescript-eslint/no-unused-vars -- kept unchanged from the JS implementation */
 import React, { PureComponent } from 'react';
-import { Alert, AppState, View } from 'react-native';
+import {
+  Alert,
+  AppState,
+  View,
+  type AppStateStatus,
+  type NativeEventSubscription,
+} from 'react-native';
 import { getApproveNavbar } from '../../../../UI/Navbar';
 import { connect, type ConnectedProps } from 'react-redux';
 import type { Dispatch } from 'redux';
-import type { AppStateStatus, NativeEventSubscription } from 'react-native';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import type { TransactionMeta } from '@metamask/transaction-controller';
 import type { RootState } from '../../../../../reducers';
 import type { JsonMap } from '../../../../../core/Analytics/MetaMetrics.types';
 import type { IWithMetricsAwarenessProps } from '../../../../../components/hooks/useMetrics/withMetricsAwareness.types';
 import type { Theme } from '../../../../../util/theme/models';
-import type { TransactionObject } from '../../../../../actions/transaction';
 import {
   safeToChecksumAddress,
   isHardwareAccount,
@@ -26,6 +31,7 @@ import {
   setTransactionObject,
   setNonce,
   setProposedNonce,
+  type TransactionObject,
 } from '../../../../../actions/transaction';
 import { GAS_ESTIMATE_TYPES } from '@metamask/gas-fee-controller';
 import { fromWei, renderFromWei, hexToBN } from '../../../../../util/number';

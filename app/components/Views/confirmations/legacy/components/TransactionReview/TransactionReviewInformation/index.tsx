@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-shadow, @typescript-eslint/no-unused-vars -- kept unchanged from the JS implementation */
 import React, { PureComponent, type ComponentType } from 'react';
 import MaterialIcon from 'react-native-vector-icons/MaterialIcons';
 import {
