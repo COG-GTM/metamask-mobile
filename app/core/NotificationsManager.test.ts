@@ -84,7 +84,7 @@ describe('NotificationManager', () => {
         title: 'Simple Notification',
         description: 'Simple Notification Description',
         action: 'tx',
-      }),
+      } as Parameters<typeof NotificationManager.showSimpleNotification>[0]),
     ).toBeTruthy();
   });
 
@@ -93,7 +93,7 @@ describe('NotificationManager', () => {
   });
 
   it('calling NotificationManager.getTransactionToView should be truthy if setTransactionToView was called before', () => {
-    NotificationManager.setTransactionToView(1);
+    NotificationManager.setTransactionToView(1 as unknown as string);
     expect(NotificationManager.getTransactionToView()).toBeTruthy();
   });
 
