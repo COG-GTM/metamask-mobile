@@ -1,6 +1,12 @@
 import React from 'react';
 import { shallow } from 'enzyme';
-import ExpandedMessage from '.';
+import ExpandedMessageComponent from '.';
+
+// The fixture passes an extra prop (toggleExpandedMessageMock), as in the JS test
+const ExpandedMessage =
+  ExpandedMessageComponent as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 
 const renderMessageMock = jest.fn();
 const toggleExpandedMessageMock = jest.fn();

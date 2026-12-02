@@ -1,8 +1,24 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import type { Colors } from '../../../../../../../util/theme/models';
 
-const createStyles = (colors) =>
+interface TransactionReviewEIP1559UpdateStyles {
+  overview: (noMargin?: boolean) => ViewStyle;
+  valuesContainer: ViewStyle;
+  gasInfoContainer: ViewStyle;
+  gasInfoIcon: (hasOrigin?: boolean) => TextStyle;
+  amountContainer: ViewStyle;
+  gasRowContainer: ViewStyle;
+  gasBottomRowContainer: ViewStyle;
+  hitSlop: { top: number; left: number; bottom: number; right: number };
+  redInfo: TextStyle;
+  timeEstimateContainer: ViewStyle;
+  flex: ViewStyle;
+}
+
+const createStyles = (colors: Colors) =>
+  // Style factories (overview, gasInfoIcon) are not valid NamedStyles, so the object is cast
   StyleSheet.create({
-    overview: (noMargin) => ({
+    overview: (noMargin?: boolean) => ({
       marginHorizontal: noMargin ? 0 : 24,
       paddingTop: 10,
       paddingBottom: 10,
@@ -15,7 +31,7 @@ const createStyles = (colors) =>
     gasInfoContainer: {
       paddingLeft: 2,
     },
-    gasInfoIcon: (hasOrigin) => ({
+    gasInfoIcon: (hasOrigin?: boolean) => ({
       color: hasOrigin ? colors.warning.default : colors.icon.muted,
     }),
     amountContainer: {
@@ -47,6 +63,6 @@ const createStyles = (colors) =>
     flex: {
       flex: 1,
     },
-  });
+  } as unknown as StyleSheet.NamedStyles<TransactionReviewEIP1559UpdateStyles>) as unknown as TransactionReviewEIP1559UpdateStyles;
 
 export default createStyles;

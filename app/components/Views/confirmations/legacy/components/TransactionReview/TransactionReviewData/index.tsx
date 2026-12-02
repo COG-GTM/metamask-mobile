@@ -1,22 +1,27 @@
 import React, { PureComponent } from 'react';
-import PropTypes from 'prop-types';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import IonicIcon from 'react-native-vector-icons/Ionicons';
 import { fontStyles } from '../../../../../../../styles/common';
 import { strings } from '../../../../../../../../locales/i18n';
-import { connect } from 'react-redux';
+import { connect, type ConnectedProps } from 'react-redux';
+import type { Dispatch } from 'redux';
+import type { RootState } from '../../../../../../../reducers';
 import Device from '../../../../../../../util/device';
 import { ThemeContext, mockTheme } from '../../../../../../../util/theme';
+import type { Colors, Theme } from '../../../../../../../util/theme/models';
 import ClipboardManager from '../../../../../../../core/ClipboardManager';
-import { showAlert } from '../../../../../../../actions/alert';
+import {
+  showAlert,
+  type ShowAlertParams,
+} from '../../../../../../../actions/alert';
 import GlobalAlert from '../../../../../../UI/GlobalAlert';
 import {
   selectConversionRateByChainId,
   selectCurrentCurrency,
 } from '../../../../../../../selectors/currencyRateController';
 
-const createStyles = (colors) =>
+const createStyles = (colors: Colors) =>
   StyleSheet.create({
     root: {
       paddingHorizontal: 24,
@@ -78,30 +83,29 @@ const createStyles = (colors) =>
 /**
  * PureComponent that supports reviewing transaction data
  */
-class TransactionReviewData extends PureComponent {
-  static propTypes = {
-    /**
-     * Transaction object associated with this transaction
-     */
-    transaction: PropTypes.object,
-    /**
-     * Transaction corresponding action key
-     */
-    actionKey: PropTypes.string,
-    /**
-     * Hides or shows transaction data
-     */
-    toggleDataView: PropTypes.func,
-    /**
-     * Height of custom gas and data modal
-     */
-    customGasHeight: PropTypes.number,
-    /**
-     * Triggers global alert
-     */
-    showAlert: PropTypes.func,
-  };
+interface TransactionReviewDataOwnProps {
+  /**
+   * Transaction corresponding action key
+   */
+  actionKey?: string;
+  /**
+   * Hides or shows transaction data
+   */
+  toggleDataView?: () => void;
+  /**
+   * Height of custom gas and data modal
+   */
+  customGasHeight?: number;
+  /**
+   * Passed by TransactionReview; not used by this component
+   */
+  saveTransactionReviewDataHeight?: unknown;
+}
 
+type TransactionReviewDataProps = TransactionReviewDataOwnProps &
+  ConnectedProps<typeof connector>;
+
+class TransactionReviewData extends PureComponent<TransactionReviewDataProps> {
   applyRootHeight = () => ({ height: this.props.customGasHeight });
 
   handleCopyHex = () => {
@@ -110,7 +114,7 @@ class TransactionReviewData extends PureComponent {
         transaction: { data },
       },
     } = this.props;
-    ClipboardManager.setString(data);
+    ClipboardManager.setString(data as string);
     this.props.showAlert({
       isVisible: true,
       autodismiss: 1500,
@@ -127,7 +131,7 @@ class TransactionReviewData extends PureComponent {
       actionKey,
       toggleDataView,
     } = this.props;
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const styles = createStyles(colors);
 
     return (
@@ -182,19 +186,21 @@ class TransactionReviewData extends PureComponent {
   };
 }
 
-const mapStateToProps = (state) => ({
-  conversionRate: selectConversionRateByChainId(state, state.transaction.chainId),
+const mapStateToProps = (state: RootState) => ({
+  conversionRate: selectConversionRateByChainId(
+    state,
+    state.transaction.chainId,
+  ),
   currentCurrency: selectCurrentCurrency(state),
   transaction: state.transaction,
 });
 
-const mapDispatchToProps = (dispatch) => ({
-  showAlert: (config) => dispatch(showAlert(config)),
+const mapDispatchToProps = (dispatch: Dispatch) => ({
+  showAlert: (config: ShowAlertParams) => dispatch(showAlert(config)),
 });
 
 TransactionReviewData.contextType = ThemeContext;
 
-export default connect(
-  mapStateToProps,
-  mapDispatchToProps,
-)(TransactionReviewData);
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export default connector(TransactionReviewData);
