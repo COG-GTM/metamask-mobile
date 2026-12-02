@@ -100,12 +100,16 @@ describe('StorageWrapper', () => {
     await StorageWrapper.setItem('listener-key', 'value');
     await StorageWrapper.removeItem('listener-key');
     await StorageWrapper.setItem('listener-key-2', 'value');
-    await StorageWrapper.clearAll();
 
     expect(subscription).toBeDefined();
-    expect(listener).toHaveBeenNthCalledWith(1, 'listener-key');
-    expect(listener).toHaveBeenNthCalledWith(2, 'listener-key');
-    expect(listener).toHaveBeenNthCalledWith(3, 'listener-key-2');
+    expect(listener.mock.calls).toEqual([
+      ['listener-key'],
+      ['listener-key'],
+      ['listener-key-2'],
+    ]);
+
+    listener.mockClear();
+    await StorageWrapper.clearAll();
     expect(listener).toHaveBeenCalledWith('listener-key-2');
 
     subscription?.remove();
