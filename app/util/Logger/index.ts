@@ -11,6 +11,51 @@ interface ExtraInfo {
   [key: string]: unknown;
 }
 
+let cachedMetricsOptIn: Promise<string | null> | undefined;
+let metricsOptInSubscription: { remove: () => void } | undefined;
+
+/**
+ * Returns the stored METRICS_OPT_IN value, reading storage only once and
+ * re-reading after the key changes. Falls back to a direct read when storage
+ * change notifications are unavailable.
+ */
+const getMetricsOptIn = (): Promise<string | null> => {
+  if (cachedMetricsOptIn) {
+    return cachedMetricsOptIn;
+  }
+  if (!metricsOptInSubscription) {
+    metricsOptInSubscription = StorageWrapper.addOnValueChangedListener?.(
+      (key) => {
+        if (key === METRICS_OPT_IN) {
+          cachedMetricsOptIn = undefined;
+        }
+      },
+    );
+  }
+  const read = StorageWrapper.getItem(METRICS_OPT_IN);
+  if (!metricsOptInSubscription) {
+    return read;
+  }
+  const cached = read.catch((error) => {
+    if (cachedMetricsOptIn === cached) {
+      cachedMetricsOptIn = undefined;
+    }
+    throw error;
+  });
+  cachedMetricsOptIn = cached;
+  return cached;
+};
+
+/**
+ * Clears the cached METRICS_OPT_IN value and storage subscription.
+ * Intended for tests.
+ */
+export const resetMetricsOptInCache = (): void => {
+  metricsOptInSubscription?.remove();
+  metricsOptInSubscription = undefined;
+  cachedMetricsOptIn = undefined;
+};
+
 /**
  * Wrapper class that allows us to override
  * console.log and console.error and in the future
@@ -39,7 +84,7 @@ export class AsyncLogger {
     }
 
     // Check if user passed accepted opt-in to metrics
-    const metricsOptIn = await StorageWrapper.getItem(METRICS_OPT_IN);
+    const metricsOptIn = await getMetricsOptIn();
     if (metricsOptIn === AGREED) {
       addBreadcrumb({
         message: JSON.stringify(args),
@@ -70,7 +115,7 @@ export class AsyncLogger {
     }
 
     // Check if user passed accepted opt-in to metrics
-    const metricsOptIn = await StorageWrapper.getItem(METRICS_OPT_IN);
+    const metricsOptIn = await getMetricsOptIn();
     if (metricsOptIn === AGREED) {
       let exception = error;
 

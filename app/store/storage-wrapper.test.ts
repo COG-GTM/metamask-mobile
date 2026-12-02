@@ -92,4 +92,29 @@ describe('StorageWrapper', () => {
     expect(getItemSpy).toHaveBeenCalledWith('test-key');
     expect(result).toBe('test-value');
   });
+
+  it('notifies value change listeners on set, remove and clearAll', async () => {
+    const listener = jest.fn();
+    const subscription = StorageWrapper.addOnValueChangedListener(listener);
+
+    await StorageWrapper.setItem('listener-key', 'value');
+    await StorageWrapper.removeItem('listener-key');
+    await StorageWrapper.setItem('listener-key-2', 'value');
+
+    expect(subscription).toBeDefined();
+    expect(listener.mock.calls).toEqual([
+      ['listener-key'],
+      ['listener-key'],
+      ['listener-key-2'],
+    ]);
+
+    listener.mockClear();
+    await StorageWrapper.clearAll();
+    expect(listener).toHaveBeenCalledWith('listener-key-2');
+
+    subscription?.remove();
+    listener.mockClear();
+    await StorageWrapper.setItem('listener-key', 'value');
+    expect(listener).not.toHaveBeenCalled();
+  });
 });
