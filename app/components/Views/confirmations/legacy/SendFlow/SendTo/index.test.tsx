@@ -29,10 +29,10 @@ const navigationPropMock = {
   setOptions: jest.fn(),
   setParams: jest.fn(),
   navigate: jest.fn(),
-};
+} as unknown as React.ComponentProps<typeof SendTo>['navigation'];
 const routeMock = {
   params: {},
-};
+} as unknown as React.ComponentProps<typeof SendTo>['route'];
 
 describe('SendTo Component', () => {
   let store: Store;
@@ -74,7 +74,7 @@ describe('SendTo Component', () => {
           target_address: MOCK_TARGET_ADDRESS,
         },
       },
-    };
+    } as unknown as React.ComponentProps<typeof SendTo>['route'];
 
     render(
       <Provider store={store}>

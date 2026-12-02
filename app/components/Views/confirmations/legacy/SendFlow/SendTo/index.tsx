@@ -1,7 +1,16 @@
 import React, { Fragment, PureComponent } from 'react';
 import { View, ScrollView, Alert, Platform, BackHandler } from 'react-native';
-import PropTypes from 'prop-types';
-import { connect } from 'react-redux';
+import { connect, type ConnectedProps } from 'react-redux';
+import type { Dispatch } from 'redux';
+import type {
+  NavigationProp,
+  ParamListBase,
+  RouteProp,
+} from '@react-navigation/native';
+import type { RootState } from '../../../../../../reducers';
+import type { IWithMetricsAwarenessProps } from '../../../../../hooks/useMetrics/withMetricsAwareness.types';
+import type { Theme } from '../../../../../../util/theme/models';
+import type { ShowAlertParams } from '../../../../../../actions/alert';
 import { toChecksumAddress } from 'ethereumjs-util';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/FontAwesome';
@@ -30,6 +39,7 @@ import {
   resetTransaction,
   setRecipient,
   setSelectedAsset,
+  type TransactionAsset,
 } from '../../../../../../actions/transaction';
 import ErrorMessage from '../ErrorMessage';
 import { strings } from '../../../../../../../locales/i18n';
@@ -66,89 +76,57 @@ import { selectAddressBook } from '../../../../../../selectors/addressBookContro
 
 const dummy = () => true;
 
+interface SendFlowOwnProps {
+  /**
+   * Object that represents the navigator
+   */
+  navigation: NavigationProp<ParamListBase>;
+  /**
+   * Object that represents the current route info like params passed to it
+   */
+  route: RouteProp<
+    { SendTo: { txMeta?: { target_address?: string } } | undefined },
+    'SendTo'
+  >;
+  /**
+   * Callback to update parent state
+   */
+  updateParentState?: (state: Record<string, unknown>) => void;
+}
+
+type SendFlowProps = SendFlowOwnProps &
+  IWithMetricsAwarenessProps &
+  ConnectedProps<typeof connector>;
+
+// hardwareBackPress is assigned on the instance in componentDidMount
+type WithHardwareBackPress = { hardwareBackPress: () => boolean };
+
+interface SendFlowState {
+  addressError?: string;
+  balanceIsZero: boolean;
+  fromSelectedAddress?: string;
+  toAccount?: string;
+  toSelectedAddressName?: string;
+  toSelectedAddressReady: boolean;
+  toEnsName?: string;
+  toEnsAddressResolved?: string;
+  confusableCollection?: string[];
+  inputWidth: { width: string };
+  showAmbiguousAcountWarning: boolean;
+  toInputHighlighted?: boolean;
+  errorContinue?: boolean;
+  isOnlyWarning?: boolean;
+  addToAddressToAddressBook?: boolean;
+  isFromAddressBook?: boolean;
+}
+
 /**
  * View that wraps the wraps the "Send" screen
  */
-class SendFlow extends PureComponent {
-  static propTypes = {
-    /**
-     * Map representing the address book
-     */
-    addressBook: PropTypes.object,
-    /**
-     * Network provider chain id
-     */
-    globalChainId: PropTypes.string,
-    /**
-     * Object that represents the navigator
-     */
-    navigation: PropTypes.object,
-    /**
-     * Start transaction with asset
-     */
-    newAssetTransaction: PropTypes.func.isRequired,
-    /**
-     * Selected address as string
-     */
-    selectedAddress: PropTypes.string,
-    /**
-     * List of accounts from the AccountsController
-     */
-    internalAccounts: PropTypes.array,
-    /**
-     * Current provider ticker
-     */
-    ticker: PropTypes.string,
-    /**
-     * Action that sets transaction to and ensRecipient in case is available
-     */
-    setRecipient: PropTypes.func,
-    /**
-     * Set selected in transaction state
-     */
-    setSelectedAsset: PropTypes.func,
-    /**
-     * Show alert
-     */
-    showAlert: PropTypes.func,
-    /**
-     * Network provider type as mainnet
-     */
-    providerType: PropTypes.string,
-    /**
-     * Object that represents the current route info like params passed to it
-     */
-    route: PropTypes.object,
-    /**
-     * Indicates whether the current transaction is a deep link transaction
-     */
-    isPaymentRequest: PropTypes.bool,
-    /**
-     * Boolean that indicates if the network supports buy
-     */
-    isNativeTokenBuySupported: PropTypes.bool,
-    updateParentState: PropTypes.func,
-    /**
-     * Resets transaction state
-     */
-    resetTransaction: PropTypes.func,
-    /**
-     * Boolean to show warning if send to address is on multiple networks
-     */
-    showAmbiguousAcountWarning: PropTypes.bool,
-    /**
-     * Object of addresses associated with multiple chains {'id': [address: string]}
-     */
-    ambiguousAddressEntries: PropTypes.object,
-    /**
-     * Metrics injected by withMetricsAwareness HOC
-     */
-    metrics: PropTypes.object,
-  };
+class SendFlow extends PureComponent<SendFlowProps, SendFlowState> {
+  addressToInputRef = React.createRef<{ focus: () => void }>();
 
-  addressToInputRef = React.createRef();
-
-  state = {
+  state: SendFlowState = {
     addressError: undefined,
     balanceIsZero: false,
     fromSelectedAddress: this.props.selectedAddress,
@@ -164,12 +142,12 @@ class SendFlow extends PureComponent {
 
   updateNavBar = () => {
     const { navigation, route, resetTransaction } = this.props;
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     navigation.setOptions(
       getSendFlowTitle(
         'send.send_to',
         navigation,
-        route,
+        route as Parameters<typeof getSendFlowTitle>[2],
         colors,
         resetTransaction,
       ),
@@ -205,8 +183,11 @@ class SendFlow extends PureComponent {
     }
 
     // Disabling back press for not be able to exit the send flow without reseting the transaction object
-    this.hardwareBackPress = () => true;
-    BackHandler.addEventListener('hardwareBackPress', this.hardwareBackPress);
+    (this as unknown as WithHardwareBackPress).hardwareBackPress = () => true;
+    BackHandler.addEventListener(
+      'hardwareBackPress',
+      (this as unknown as WithHardwareBackPress).hardwareBackPress,
+    );
   };
 
   componentDidUpdate = () => {
@@ -216,7 +197,7 @@ class SendFlow extends PureComponent {
   componentWillUnmount() {
     BackHandler.removeEventListener(
       'hardwareBackPress',
-      this.hardwareBackPress,
+      (this as unknown as WithHardwareBackPress).hardwareBackPress,
     );
   }
 
@@ -224,7 +205,7 @@ class SendFlow extends PureComponent {
     const { toAccount } = this.state;
     const { addressBook, globalChainId, internalAccounts } = this.props;
     const networkAddressBook = addressBook[globalChainId] || {};
-    const checksummedAddress = toChecksumAddress(toAccount);
+    const checksummedAddress = toChecksumAddress(toAccount as string);
     return !!(
       networkAddressBook[checksummedAddress] ||
       internalAccounts.find((account) =>
@@ -240,14 +221,16 @@ class SendFlow extends PureComponent {
       if (!toEnsAddressResolved) {
         addressError = strings('transaction.could_not_resolve_ens');
       }
-    } else if (!isValidHexAddress(toAccount, { mixedCaseUseChecksum: true })) {
+    } else if (
+      !isValidHexAddress(toAccount as string, { mixedCaseUseChecksum: true })
+    ) {
       addressError = strings('transaction.invalid_address');
     }
     this.setState({ addressError });
     return addressError;
   };
 
-  handleNetworkSwitch = (globalChainId) => {
+  handleNetworkSwitch = (globalChainId: string) => {
     try {
       const { showAlert } = this.props;
       const networkName = handleNetworkSwitch(globalChainId);
@@ -264,7 +247,7 @@ class SendFlow extends PureComponent {
       });
     } catch (e) {
       let alertMessage;
-      switch (e.message) {
+      switch ((e as Error).message) {
         case NetworkSwitchErrorType.missingNetworkId:
           alertMessage = strings('send.network_missing_id');
           break;
@@ -293,8 +276,8 @@ class SendFlow extends PureComponent {
 
     const toAddress = toEnsAddressResolved || toAccount;
     setRecipient(
-      fromSelectedAddress,
-      toAddress,
+      fromSelectedAddress as string,
+      toAddress as string,
       toEnsName,
       toSelectedAddressName,
     );
@@ -331,7 +314,7 @@ class SendFlow extends PureComponent {
   };
 
   renderBuyEth = () => {
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const styles = createStyles(colors);
 
     if (!this.props.isNativeTokenBuySupported) {
@@ -352,7 +335,7 @@ class SendFlow extends PureComponent {
     );
   };
 
-  renderAddressError = (addressError) =>
+  renderAddressError = (addressError: string | undefined) =>
     addressError === SYMBOL_ERROR ? (
       <Fragment>
         <Text>{strings('transaction.tokenContractAddressWarning_1')}</Text>
@@ -363,19 +346,19 @@ class SendFlow extends PureComponent {
       addressError
     );
 
-  updateParentState = (state) => {
-    this.setState({ ...state });
+  updateParentState = (state: Partial<SendFlowState>) => {
+    this.setState({ ...state } as SendFlowState);
   };
 
-  fromAccountBalanceState = (value) => {
+  fromAccountBalanceState = (value: boolean) => {
     this.setState({ balanceIsZero: value });
   };
 
-  setFromAddress = (address) => {
+  setFromAddress = (address: string) => {
     this.setState({ fromSelectedAddress: address });
   };
 
-  getAddressNameFromBookOrInternalAccounts = (toAccount) => {
+  getAddressNameFromBookOrInternalAccounts = (toAccount: string) => {
     const { addressBook, internalAccounts, globalChainId } = this.props;
     if (!toAccount) return;
 
@@ -393,7 +376,7 @@ class SendFlow extends PureComponent {
       : null;
   };
 
-  validateAddressOrENSFromInput = async (toAccount) => {
+  validateAddressOrENSFromInput = async (toAccount: string) => {
     const { addressBook, internalAccounts, globalChainId } = this.props;
     const {
       addressError,
@@ -405,12 +388,14 @@ class SendFlow extends PureComponent {
       errorContinue,
       isOnlyWarning,
       confusableCollection,
-    } = await validateAddressOrENS(
+    } = (await validateAddressOrENS(
       toAccount,
       addressBook,
       internalAccounts,
       globalChainId,
-    );
+    )) as Awaited<ReturnType<typeof validateAddressOrENS>> & {
+      isOnlyWarning?: boolean;
+    };
 
     this.setState({
       addressError,
@@ -425,11 +410,14 @@ class SendFlow extends PureComponent {
     });
   };
 
-  onToSelectedAddressChange = (toAccount) => {
+  onToSelectedAddressChange = (toAccount: string) => {
     const currentChain =
       this.props.ambiguousAddressEntries &&
       this.props.ambiguousAddressEntries[this.props.globalChainId];
-    const isAmbiguousAddress = includes(currentChain, toAccount);
+    const isAmbiguousAddress = includes(
+      currentChain as string[] | undefined,
+      toAccount,
+    );
     if (isAmbiguousAddress) {
       this.setState({ showAmbiguousAcountWarning: isAmbiguousAddress });
       this.props.metrics.trackEvent(
@@ -496,12 +484,12 @@ class SendFlow extends PureComponent {
       toEnsAddressResolved,
     } = this.state;
 
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const styles = createStyles(colors);
 
     const checksummedAddress = toAccount && toChecksumAddress(toAccount);
     const existingAddressName = this.getAddressNameFromBookOrInternalAccounts(
-      toEnsAddressResolved || toAccount,
+      (toEnsAddressResolved || toAccount) as string,
     );
     const existingContact =
       checksummedAddress &&
@@ -515,7 +503,7 @@ class SendFlow extends PureComponent {
       !confusableCollection.some(hasZeroWidthPoints);
     const explanations =
       displayConfusableWarning &&
-      getConfusablesExplanations(confusableCollection);
+      getConfusablesExplanations(confusableCollection as string[]);
 
     return (
       <SafeAreaView
@@ -540,7 +528,7 @@ class SendFlow extends PureComponent {
             confusableCollectionArray={
               (!existingContact && confusableCollection) || []
             }
-            isFromAddressBook={existingAddressName?.length > 0}
+            isFromAddressBook={(existingAddressName?.length as number) > 0}
             onToSelectedAddressChange={this.onToSelectedAddressChange}
             highlighted={false}
           />
@@ -559,6 +547,7 @@ class SendFlow extends PureComponent {
         )}
 
         {!toSelectedAddressReady ? (
+          // @ts-expect-error -- props of the JS AddressList are inferred as required; reloadAddressList is optional at runtime
           <AddressList
             chainId={globalChainId}
             inputSearch={toAccount}
@@ -586,7 +575,7 @@ class SendFlow extends PureComponent {
                 <View
                   style={[
                     styles.confusabeError,
-                    displayAsWarning && styles.confusabeWarning,
+                    (displayAsWarning as boolean) && styles.confusabeWarning,
                   ]}
                 >
                   <View style={styles.warningIcon}>
@@ -606,7 +595,7 @@ class SendFlow extends PureComponent {
                     </Text>
                     <Text style={styles.confusableMsg}>
                       {strings('transaction.confusable_msg')}{' '}
-                      {explanations.join(', ')}.
+                      {(explanations as string[]).join(', ')}.
                     </Text>
                   </View>
                 </View>
@@ -615,7 +604,7 @@ class SendFlow extends PureComponent {
                 setToAddressName={(toSelectedAddressName) =>
                   this.setState({ toSelectedAddressName })
                 }
-                address={toEnsAddressResolved || toAccount}
+                address={(toEnsAddressResolved || toAccount) as string}
                 defaultNull
               >
                 <Text
@@ -668,8 +657,8 @@ class SendFlow extends PureComponent {
                   //Will be here just to ensure that we don't break existing conditions
                   disabled={
                     !(
-                      (isValidHexAddress(toEnsAddressResolved) ||
-                        isValidHexAddress(toAccount)) &&
+                      (isValidHexAddress(toEnsAddressResolved as string) ||
+                        isValidHexAddress(toAccount as string)) &&
                       toSelectedAddressReady
                     )
                   }
@@ -687,7 +676,7 @@ class SendFlow extends PureComponent {
 
 SendFlow.contextType = ThemeContext;
 
-const mapStateToProps = (state) => {
+const mapStateToProps = (state: RootState) => {
   const globalChainId = selectEvmChainId(state);
 
   return {
@@ -707,13 +696,13 @@ const mapStateToProps = (state) => {
   };
 };
 
-const mapDispatchToProps = (dispatch) => ({
+const mapDispatchToProps = (dispatch: Dispatch) => ({
   setRecipient: (
-    from,
-    to,
-    ensRecipient,
-    transactionToName,
-    transactionFromName,
+    from: string,
+    to: string,
+    ensRecipient?: string,
+    transactionToName?: string,
+    transactionFromName?: string,
   ) =>
     dispatch(
       setRecipient(
@@ -724,15 +713,19 @@ const mapDispatchToProps = (dispatch) => ({
         transactionFromName,
       ),
     ),
-  newAssetTransaction: (selectedAsset) =>
+  newAssetTransaction: (selectedAsset: TransactionAsset) =>
     dispatch(newAssetTransaction(selectedAsset)),
-  setSelectedAsset: (selectedAsset) =>
+  setSelectedAsset: (selectedAsset: TransactionAsset) =>
     dispatch(setSelectedAsset(selectedAsset)),
-  showAlert: (config) => dispatch(showAlert(config)),
+  showAlert: (config: ShowAlertParams) => dispatch(showAlert(config)),
   resetTransaction: () => dispatch(resetTransaction()),
 });
 
-export default connect(
-  mapStateToProps,
-  mapDispatchToProps,
-)(withMetricsAwareness(SendFlow));
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export default connector(
+  withMetricsAwareness(
+    // withMetricsAwareness only declares the injected `metrics` prop and forwards the rest untyped
+    SendFlow as unknown as React.ComponentType<IWithMetricsAwarenessProps>,
+  ) as unknown as React.ComponentType<SendFlowOwnProps>,
+);
