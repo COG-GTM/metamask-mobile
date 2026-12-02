@@ -1,7 +1,45 @@
-import { REHYDRATE } from 'redux-persist';
+/* eslint-disable @typescript-eslint/default-param-last */
+import { REHYDRATE, type RehydrateAction } from 'redux-persist';
+import type { SecurityAlertResponse } from '../../components/Views/confirmations/legacy/components/BlockaidBanner/BlockaidBanner.types';
 import { getTxData, getTxMeta } from '../../util/transaction-reducer-helpers';
+import {
+  TransactionActionType,
+  type TransactionAction,
+  type TransactionAsset,
+} from '../../actions/transaction';
 
-const initialState = {
+type TxDataParam = Parameters<typeof getTxData>[0];
+type TxData = ReturnType<typeof getTxData>;
+
+export type TransactionStateData = Omit<TxData, 'value'> & {
+  value?: TxData['value'] | string;
+  [key: string]: unknown;
+};
+
+export interface TransactionState {
+  ensRecipient?: string;
+  assetType?: string;
+  selectedAsset: TransactionAsset;
+  transaction: TransactionStateData;
+  warningGasPriceHigh?: string;
+  transactionTo?: string;
+  transactionToName?: string;
+  transactionFromName?: string;
+  transactionValue?: string;
+  symbol?: string;
+  paymentRequest?: boolean;
+  readableValue?: string;
+  id?: string;
+  type?: string;
+  proposedNonce?: number;
+  nonce?: number;
+  securityAlertResponses: Record<string, SecurityAlertResponse>;
+  useMax: boolean;
+  maxValueMode?: boolean;
+  [key: string]: unknown;
+}
+
+const initialState: TransactionState = {
   ensRecipient: undefined,
   assetType: undefined,
   selectedAsset: {},
@@ -32,8 +70,8 @@ const initialState = {
   useMax: false,
 };
 
-const getAssetType = (selectedAsset) => {
-  let assetType;
+const getAssetType = (selectedAsset?: TransactionAsset) => {
+  let assetType: string | undefined;
   if (selectedAsset) {
     if (selectedAsset.tokenId) {
       assetType = 'ERC721';
@@ -46,34 +84,37 @@ const getAssetType = (selectedAsset) => {
   return assetType;
 };
 
-const transactionReducer = (state = initialState, action) => {
+const transactionReducer = (
+  state: TransactionState = initialState,
+  action: TransactionAction | RehydrateAction,
+): TransactionState => {
   switch (action.type) {
     case REHYDRATE:
       return {
         ...initialState,
       };
-    case 'RESET_TRANSACTION':
+    case TransactionActionType.RESET_TRANSACTION:
       return {
         ...initialState,
       };
-    case 'NEW_ASSET_TRANSACTION':
+    case TransactionActionType.NEW_ASSET_TRANSACTION:
       return {
         ...state,
         ...initialState,
         selectedAsset: action.selectedAsset,
         assetType: action.assetType,
       };
-    case 'SET_NONCE':
+    case TransactionActionType.SET_NONCE:
       return {
         ...state,
         nonce: action.nonce,
       };
-    case 'SET_PROPOSED_NONCE':
+    case TransactionActionType.SET_PROPOSED_NONCE:
       return {
         ...state,
         proposedNonce: action.proposedNonce,
       };
-    case 'SET_RECIPIENT':
+    case TransactionActionType.SET_RECIPIENT:
       return {
         ...state,
         transaction: { ...state.transaction, from: action.from },
@@ -82,7 +123,7 @@ const transactionReducer = (state = initialState, action) => {
         transactionToName: action.transactionToName,
         transactionFromName: action.transactionFromName,
       };
-    case 'SET_SELECTED_ASSET': {
+    case TransactionActionType.SET_SELECTED_ASSET: {
       const selectedAsset = action.selectedAsset;
       const assetType = action.assetType || getAssetType(selectedAsset);
       return {
@@ -91,30 +132,30 @@ const transactionReducer = (state = initialState, action) => {
         assetType,
       };
     }
-    case 'PREPARE_TRANSACTION':
+    case TransactionActionType.PREPARE_TRANSACTION:
       return {
         ...state,
         transaction: action.transaction,
       };
-    case 'SET_TRANSACTION_OBJECT': {
+    case TransactionActionType.SET_TRANSACTION_OBJECT: {
       const selectedAsset = action.transaction.selectedAsset;
       if (selectedAsset) {
         const assetType = getAssetType(selectedAsset);
         action.transaction.assetType = assetType;
       }
-      const txMeta = getTxMeta(action.transaction);
+      const txMeta = getTxMeta(action.transaction as TxDataParam);
       return {
         ...state,
         transaction: {
           ...state.transaction,
-          ...getTxData(action.transaction),
+          ...getTxData(action.transaction as TxDataParam),
         },
         ...txMeta,
         // Retain the securityAlertResponses from the old state
         securityAlertResponses: state.securityAlertResponses,
       };
     }
-    case 'SET_TOKENS_TRANSACTION': {
+    case TransactionActionType.SET_TOKENS_TRANSACTION: {
       const selectedAsset = action.asset;
       const assetType = getAssetType(selectedAsset);
       return {
@@ -123,39 +164,39 @@ const transactionReducer = (state = initialState, action) => {
         assetType,
       };
     }
-    case 'SET_ETHER_TRANSACTION':
+    case TransactionActionType.SET_ETHER_TRANSACTION:
       return {
         ...state,
         symbol: 'ETH',
         assetType: 'ETH',
         selectedAsset: { isETH: true, symbol: 'ETH' },
-        ...getTxMeta(action.transaction),
-        transaction: getTxData(action.transaction),
+        ...getTxMeta(action.transaction as TxDataParam),
+        transaction: getTxData(action.transaction as TxDataParam),
       };
-    case 'SET_TRANSACTION_SECURITY_ALERT_RESPONSE': {
+    case TransactionActionType.SET_TRANSACTION_SECURITY_ALERT_RESPONSE: {
       const { transactionId, securityAlertResponse } = action;
       return {
         ...state,
         securityAlertResponses: {
           ...state.securityAlertResponses,
-          [transactionId]: securityAlertResponse,
+          [String(transactionId)]: securityAlertResponse,
         },
       };
     }
-    case 'SET_TRANSACTION_ID': {
+    case TransactionActionType.SET_TRANSACTION_ID: {
       const { transactionId } = action;
       return {
         ...state,
         id: transactionId,
       };
     }
-    case 'SET_MAX_VALUE_MODE': {
+    case TransactionActionType.SET_MAX_VALUE_MODE: {
       return {
         ...state,
         maxValueMode: action.maxValueMode,
       };
     }
-    case 'SET_TRANSACTION_VALUE': {
+    case TransactionActionType.SET_TRANSACTION_VALUE: {
       return {
         ...state,
         transaction: { ...state.transaction, value: action.value },

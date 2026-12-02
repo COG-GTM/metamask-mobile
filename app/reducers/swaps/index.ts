@@ -1,4 +1,10 @@
+/* eslint-disable @typescript-eslint/default-param-last */
+import { type Action } from 'redux';
 import { createSelector } from 'reselect';
+import type { Hex } from '@metamask/utils';
+import type { FeatureFlags } from '@metamask/swaps-controller/dist/types';
+import type { RootState } from '..';
+import type { SubmitSmartTransactionRequest } from '../../util/smart-transactions/smart-publish-hook';
 import { isMainnetByChainId } from '../../util/networks';
 import { safeToChecksumAddress } from '../../util/address';
 import { toLowerCaseEquals } from '../../util/general';
@@ -17,7 +23,7 @@ import { selectSelectedInternalAccountAddress } from '../../selectors/accountsCo
 
 // If we are in dev and on a testnet, just use mainnet feature flags,
 // since we don't have feature flags for testnets in the API
-export const getFeatureFlagChainId = (chainId) =>
+export const getFeatureFlagChainId = (chainId: Hex): Hex =>
   __DEV__ && allowedTestnetChainIds.includes(chainId)
     ? NETWORKS_CHAIN_ID.MAINNET
     : chainId;
@@ -27,24 +33,81 @@ export const SWAPS_SET_LIVENESS = 'SWAPS_SET_LIVENESS';
 export const SWAPS_SET_HAS_ONBOARDED = 'SWAPS_SET_HAS_ONBOARDED';
 const MAX_TOKENS_WITH_BALANCE = 5;
 
+export interface SwapsChainState {
+  isLive: boolean;
+  featureFlags?: ReturnType<typeof getChainFeatureFlags>;
+}
+
+export interface SwapsGlobalState {
+  isLive: boolean;
+  hasOnboarded: boolean;
+  featureFlags?: Partial<
+    Pick<FeatureFlags, 'smart_transactions' | 'smartTransactions'>
+  >;
+}
+
+/**
+ * Swaps state holds global flags plus per-chain liveness keyed by hex chain ID.
+ */
+export type SwapsState = SwapsGlobalState & {
+  [chainId: Hex]: SwapsChainState | undefined;
+};
+
+export type SwapsSetLivenessAction = Action<typeof SWAPS_SET_LIVENESS> & {
+  payload: { chainId: string; featureFlags?: FeatureFlags | null };
+};
+
+export type SwapsSetHasOnboardedAction = Action<
+  typeof SWAPS_SET_HAS_ONBOARDED
+> & {
+  payload: boolean;
+};
+
+export type SwapsAction = SwapsSetLivenessAction | SwapsSetHasOnboardedAction;
+
+interface SwapsTokenLike {
+  address: string;
+  decimals: number;
+  symbol?: string;
+  name?: string;
+  image?: string;
+  hasBalanceError?: boolean;
+  iconUrl?: string;
+  occurrences?: number;
+  aggregators?: string[];
+  isERC721?: boolean;
+}
+
+type SwapsChainFeatureFlags = SubmitSmartTransactionRequest['featureFlags'];
+
 // * Action Creator
-export const setSwapsLiveness = (chainId, featureFlags) => ({
+export const setSwapsLiveness = (
+  chainId: string,
+  featureFlags?: FeatureFlags | null,
+): SwapsSetLivenessAction => ({
   type: SWAPS_SET_LIVENESS,
   payload: { chainId, featureFlags },
 });
-export const setSwapsHasOnboarded = (hasOnboarded) => ({
+export const setSwapsHasOnboarded = (
+  hasOnboarded: boolean,
+): SwapsSetHasOnboardedAction => ({
   type: SWAPS_SET_HAS_ONBOARDED,
   payload: hasOnboarded,
 });
 
 // * Functions
 
-function addMetadata(chainId, tokens, tokenList) {
+function addMetadata<T extends { address: string }>(
+  chainId: Hex,
+  tokens: T[],
+  tokenList: Record<string, { name?: string }>,
+): T[] {
   if (!isMainnetByChainId(chainId)) {
     return tokens;
   }
   return tokens.map((token) => {
-    const tokenMetadata = tokenList[safeToChecksumAddress(token.address)];
+    const tokenMetadata =
+      tokenList[safeToChecksumAddress(token.address) as string];
     if (tokenMetadata) {
       return { ...token, name: tokenMetadata.name };
     }
@@ -55,7 +118,7 @@ function addMetadata(chainId, tokens, tokenList) {
 
 // * Selectors
 const chainIdSelector = selectEvmChainId;
-const swapsStateSelector = (state) => state.swaps;
+const swapsStateSelector = (state: RootState): SwapsState => state.swaps;
 /**
  * Returns the swaps liveness state
  */
@@ -67,7 +130,7 @@ export const swapsLivenessSelector = createSelector(
 );
 
 export const swapsLivenessMultichainSelector = createSelector(
-  [swapsStateSelector, (_state, chainId) => chainId],
+  [swapsStateSelector, (_state: RootState, chainId: Hex) => chainId],
   (swapsState, chainId) => swapsState[chainId]?.isLive || false,
 );
 
@@ -88,15 +151,19 @@ export const swapsSmartTxFlagEnabled = createSelector(
  */
 export const selectSwapsChainFeatureFlags = createSelector(
   swapsStateSelector,
-  (_state, transactionChainId) =>
+  (_state: RootState, transactionChainId?: Hex) =>
     transactionChainId || selectEvmChainId(_state),
-  (swapsState, chainId) => ({
-    ...swapsState[chainId].featureFlags,
-    smartTransactions: {
-      ...(swapsState[chainId].featureFlags?.smartTransactions || {}),
-      ...(swapsState.featureFlags?.smartTransactions || {}),
-    },
-  }),
+  (swapsState, chainId) =>
+    // Shape is consumed by the smart transactions publish hook.
+    ({
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+      ...swapsState[chainId]!.featureFlags,
+      smartTransactions: {
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        ...(swapsState[chainId]!.featureFlags?.smartTransactions || {}),
+        ...(swapsState.featureFlags?.smartTransactions || {}),
+      },
+    } as SwapsChainFeatureFlags),
 );
 
 /**
@@ -108,13 +175,13 @@ export const swapsHasOnboardedSelector = createSelector(
   (swapsState) => swapsState.hasOnboarded,
 );
 
-const selectSwapsControllerState = (state) =>
+const selectSwapsControllerState = (state: RootState) =>
   state.engine.backgroundState.SwapsController;
 
 /**
  * Returns the swaps tokens from the state
  */
-export const swapsControllerTokens = (state) =>
+export const swapsControllerTokens = (state: RootState) =>
   state.engine.backgroundState.SwapsController.tokens;
 
 export const selectSwapsApprovalTransaction = createSelector(
@@ -172,7 +239,7 @@ const swapsControllerAndUserTokens = createSelector(
   (swapsTokens, tokens) => {
     const values = [...(swapsTokens || []), ...(tokens || [])]
       .filter(Boolean)
-      .reduce((map, { hasBalanceError, image, ...token }) => {
+      .reduce((map, { hasBalanceError, image, ...token }: SwapsTokenLike) => {
         const key = token.address.toLowerCase();
 
         if (!map.has(key)) {
@@ -184,7 +251,7 @@ const swapsControllerAndUserTokens = createSelector(
           });
         }
         return map;
-      }, new Map())
+      }, new Map<string, SwapsTokenLike>())
       .values();
 
     return [...values];
@@ -197,16 +264,16 @@ const swapsControllerAndUserTokensMultichain = createSelector(
   selectSelectedInternalAccountAddress,
   (swapsTokens, allTokens, currentUserAddress) => {
     const allTokensArr = Object.values(allTokens);
-    const allUserTokensCrossChains = allTokensArr.reduce(
+    const allUserTokensCrossChains = allTokensArr.reduce<SwapsTokenLike[]>(
       (acc, tokensElement) => {
-        const found = tokensElement[currentUserAddress] || [];
+        const found = tokensElement[currentUserAddress as string] || [];
         return [...acc, ...found.flat()];
       },
       [],
     );
     const values = [...(swapsTokens || []), ...(allUserTokensCrossChains || [])]
       .filter(Boolean)
-      .reduce((map, { hasBalanceError, image, ...token }) => {
+      .reduce((map, { hasBalanceError, image, ...token }: SwapsTokenLike) => {
         const key = token.address.toLowerCase();
 
         if (!map.has(key)) {
@@ -218,7 +285,7 @@ const swapsControllerAndUserTokensMultichain = createSelector(
           });
         }
         return map;
-      }, new Map())
+      }, new Map<string, SwapsTokenLike>())
       .values();
     return [...values];
   },
@@ -258,7 +325,7 @@ export const swapsTokensObjectSelector = createSelector(
       return {};
     }
 
-    const result = {};
+    const result: Record<string, undefined> = {};
     for (const token of tokens) {
       result[token.address] = undefined;
     }
@@ -277,7 +344,7 @@ export const swapsTokensMultiChainObjectSelector = createSelector(
       return {};
     }
 
-    const result = {};
+    const result: Record<string, undefined> = {};
     for (const token of tokens) {
       result[token.address] = undefined;
     }
@@ -299,13 +366,18 @@ export const swapsTokensWithBalanceSelector = createSelector(
       return [];
     }
     const baseTokens = tokens;
-    const tokensAddressesWithBalance = Object.entries(balances)
+    const tokensAddressesWithBalance = Object.entries(
+      balances as Record<string, unknown>,
+    )
       .filter(([, balance]) => balance !== 0)
-      .sort(([, balanceA], [, balanceB]) => (lte(balanceB, balanceA) ? -1 : 1))
+      .sort(([, balanceA], [, balanceB]) =>
+        lte(balanceB as number, balanceA as number) ? -1 : 1,
+      )
       .map(([address]) => address.toLowerCase());
-    const tokensWithBalance = [];
-    const originalTokens = [];
+    const tokensWithBalance: SwapsTokenLike[] = [];
+    const originalTokens: SwapsTokenLike[] = [];
 
+    // eslint-disable-next-line @typescript-eslint/prefer-for-of
     for (let i = 0; i < baseTokens.length; i++) {
       if (tokensAddressesWithBalance.includes(baseTokens[i].address)) {
         tokensWithBalance.push(baseTokens[i]);
@@ -339,21 +411,21 @@ export const swapsTopAssetsSelector = createSelector(
   swapsControllerAndUserTokens,
   selectTokenList,
   topAssets,
-  (chainId, tokens, tokenList, topAssets) => {
-    if (!topAssets || !tokens) {
+  (chainId, tokens, tokenList, topAssetsList) => {
+    if (!topAssetsList || !tokens) {
       return [];
     }
-    const result = topAssets
+    const result = topAssetsList
       .map(({ address }) =>
         tokens?.find((token) => toLowerCaseEquals(token.address, address)),
       )
-      .filter(Boolean);
+      .filter(Boolean) as SwapsTokenLike[];
     return addMetadata(chainId, result, tokenList);
   },
 );
 
 // * Reducer
-export const initialState = {
+export const initialState: SwapsState = {
   isLive: true, // TODO: should we remove it?
   hasOnboarded: true, // TODO: Once we have updated UI / content for the modal, we should enable it again.
 
@@ -364,11 +436,14 @@ export const initialState = {
   },
 };
 
-function swapsReducer(state = initialState, action) {
+function swapsReducer(
+  state: SwapsState = initialState,
+  action: SwapsAction,
+): SwapsState {
   switch (action.type) {
     case SWAPS_SET_LIVENESS: {
       const { chainId: rawChainId, featureFlags } = action.payload;
-      const chainId = getFeatureFlagChainId(rawChainId);
+      const chainId = getFeatureFlagChainId(rawChainId as Hex);
 
       const data = state[chainId];
 
@@ -382,7 +457,7 @@ function swapsReducer(state = initialState, action) {
         return {
           ...state,
           [chainId]: chainNoFlags,
-          [rawChainId]: chainNoFlags,
+          [rawChainId as Hex]: chainNoFlags,
           featureFlags: undefined,
         };
       }
@@ -399,7 +474,7 @@ function swapsReducer(state = initialState, action) {
       return {
         ...state,
         [chainId]: chain,
-        [rawChainId]: chain,
+        [rawChainId as Hex]: chain,
         featureFlags: {
           smart_transactions: featureFlags.smart_transactions,
           smartTransactions: featureFlags.smartTransactions,
