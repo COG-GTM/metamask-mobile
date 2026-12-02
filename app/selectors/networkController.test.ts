@@ -150,19 +150,24 @@ describe('networkSelectors', () => {
   });
 
   it('should return the default provider config if no matching network is found', () => {
-    const noMatchState = { ...mockState };
-    noMatchState.engine.backgroundState.NetworkController.selectedNetworkClientId =
-      'unknown-network';
-    expect(selectProviderConfig(noMatchState)).toEqual({
-      chainId: '0x89',
-      id: 'custom-network',
-      nickname: 'Polygon',
-      rpcPrefs: {
-        blockExplorerUrl: 'https://polygonscan.com',
+    const noMatchState = {
+      ...mockState,
+      engine: {
+        ...mockState.engine,
+        backgroundState: {
+          ...mockState.engine.backgroundState,
+          NetworkController: {
+            ...mockState.engine.backgroundState.NetworkController,
+            selectedNetworkClientId: 'unknown-network',
+          },
+        },
       },
-      rpcUrl: 'https://polygon-rpc.com',
-      ticker: 'MATIC',
-      type: 'rpc',
+    } as unknown as RootState;
+    expect(selectProviderConfig(noMatchState)).toEqual({
+      chainId: '0x1',
+      ticker: 'ETH',
+      rpcPrefs: {},
+      type: 'infura',
     });
   });
 
