@@ -113,14 +113,16 @@ export interface DecodeTransactionInput {
     string,
     { nativeCurrency?: string } | undefined
   >;
-  totalGas: BN;
   assetSymbol?: string;
   [key: string]: unknown;
 }
 
 export interface DecodeTransactionArgs extends DecodeTransactionInput {
   actionKey: string;
+  totalGas?: BN;
 }
+
+type DecodeTransactionArgsWithGas = DecodeTransactionArgs & { totalGas: BN };
 
 export interface TransactionElementData {
   actionKey?: string;
@@ -216,7 +218,9 @@ function renderGwei(transaction: GasTransaction) {
   return renderToGwei(gasPrice as string);
 }
 
-function getTokenTransfer(args: DecodeTransactionArgs): DecodedTransaction {
+function getTokenTransfer(
+  args: DecodeTransactionArgsWithGas,
+): DecodedTransaction {
   const {
     tx: {
       txParams: { from, to, data, nonce },
@@ -323,7 +327,7 @@ function getTokenTransfer(args: DecodeTransactionArgs): DecodedTransaction {
 }
 
 function getCollectibleTransfer(
-  args: DecodeTransactionArgs,
+  args: DecodeTransactionArgsWithGas,
 ): DecodedTransaction {
   const {
     tx: {
@@ -423,6 +427,7 @@ export function decodeIncomingTransfer(
     tx: Required<Pick<DecodableTransaction, 'transferInformation'>>;
   };
 
+  // `decodeTransaction` doesn't pass `totalGas` here; kept as in the JS version.
   const amount = hexToBN(value);
   const token = { symbol, decimals, address: contractAddress };
 
@@ -454,8 +459,8 @@ export function decodeIncomingTransfer(
     ? `${renderFromTokenMinimalUnit(amount, token.decimals)} ${token.symbol}`
     : strings('transaction.value_not_available');
   const totalFiatNumber = renderTokenFiatNumber
-    ? weiToFiatNumber(totalGas, conversionRate) + renderTokenFiatNumber
-    : weiToFiatNumber(totalGas, conversionRate);
+    ? weiToFiatNumber(totalGas as BN, conversionRate) + renderTokenFiatNumber
+    : weiToFiatNumber(totalGas as BN, conversionRate);
 
   const ticker = networkConfigurationsByChainId?.[txChainId]?.nativeCurrency;
 
@@ -1015,7 +1020,8 @@ function decodeSwapsTx(args: DecodeTransactionArgs): DecodedTransaction {
       summaryFee: `${totalEthGas} ${ticker}`,
       summaryTotalAmount: cryptoSummaryTotalAmount,
       summarySecondaryTotalAmount: addCurrencySymbol(
-        renderSourceTokenFiatNumber + weiToFiatNumber(totalGas, conversionRate),
+        renderSourceTokenFiatNumber +
+          weiToFiatNumber(totalGas as BN, conversionRate),
         currentCurrency,
       ),
     };
@@ -1028,7 +1034,8 @@ function decodeSwapsTx(args: DecodeTransactionArgs): DecodedTransaction {
       ),
       summaryFee: weiToFiat(totalGas, conversionRate, currentCurrency),
       summaryTotalAmount: addCurrencySymbol(
-        renderSourceTokenFiatNumber + weiToFiatNumber(totalGas, conversionRate),
+        renderSourceTokenFiatNumber +
+          weiToFiatNumber(totalGas as BN, conversionRate),
         currentCurrency,
       ),
       summarySecondaryTotalAmount: cryptoSummaryTotalAmount,
