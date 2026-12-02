@@ -88,6 +88,7 @@ jest.mock('../../../core/Engine', () => ({
     },
     GasFeeController: {
       getGasFeeEstimatesAndStartPolling: jest.fn(),
+      stopPolling: jest.fn(),
     },
     TokensController: {
       addToken: jest.fn(),
