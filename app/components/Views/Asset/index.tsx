@@ -199,6 +199,8 @@ class Asset extends PureComponent<AssetProps, AssetState> {
   txs: AssetTransaction[] = [];
   txsPending: AssetTransaction[] = [];
   isNormalizing = false;
+  lastNormalizationInputs: unknown[] | undefined = undefined;
+  lastImportTimeFlags: [AssetTransaction, boolean | undefined][] = [];
   chainId = '';
   filter: AssetTransactionFilter | undefined = undefined;
   navSymbol: string | undefined = undefined;
@@ -306,10 +308,46 @@ class Asset extends PureComponent<AssetProps, AssetState> {
       ).address !== this.props.selectedInternalAccount?.address
     ) {
       this.showLoaderAndNormalize();
-    } else {
+    } else if (this.haveNormalizationInputsChanged()) {
       this.normalizeTransactions();
+    } else {
+      this.restoreImportTimeFlags();
     }
   }
+
+  // Other views write insertImportTime on the same transaction objects
+  restoreImportTimeFlags = () => {
+    this.lastImportTimeFlags.forEach(([tx, insertImportTime]) => {
+      tx.insertImportTime = insertImportTime;
+    });
+  };
+
+  getNormalizationInputs = () => {
+    const {
+      transactions,
+      chainId,
+      selectedInternalAccount,
+      tokens,
+      swapsTransactions,
+    } = this.props;
+    const { networkId } = store.getState().inpageProvider;
+    return [
+      transactions,
+      chainId,
+      selectedInternalAccount,
+      tokens,
+      swapsTransactions,
+      networkId,
+    ];
+  };
+
+  haveNormalizationInputsChanged = () => {
+    const previousInputs = this.lastNormalizationInputs;
+    if (!previousInputs) return true;
+    return this.getNormalizationInputs().some(
+      (input, index) => input !== previousInputs[index],
+    );
+  };
 
   showLoaderAndNormalize() {
     this.setState({ loading: true }, () => {
@@ -399,6 +437,7 @@ class Asset extends PureComponent<AssetProps, AssetState> {
 
   normalizeTransactions() {
     if (this.isNormalizing) return;
+    this.lastNormalizationInputs = this.getNormalizationInputs();
     let accountAddedTimeInsertPointFound = false;
     const { selectedInternalAccount } = this.props;
     const addedAccountTime = selectedInternalAccount?.metadata.importTime;
@@ -411,15 +450,19 @@ class Asset extends PureComponent<AssetProps, AssetState> {
 
     const { chainId, transactions } = this.props;
     if (transactions.length) {
+      const seenTxIds = new Set<AssetTransaction['id']>();
       const sortedTransactions: AssetTransaction[] = sortTransactions(
         transactions,
-      ).filter(
-        (tx: AssetTransaction, index: number, self: AssetTransaction[]) =>
-          self.findIndex((_tx) => _tx.id === tx.id) === index,
-      );
+      ).filter((tx: AssetTransaction) => {
+        if (seenTxIds.has(tx.id)) return false;
+        seenTxIds.add(tx.id);
+        return true;
+      });
+      const flaggedTxs: AssetTransaction[] = [];
       const filteredTransactions = sortedTransactions.filter((tx) => {
         const filterResult = (this.filter as AssetTransactionFilter)(tx);
         if (filterResult) {
+          flaggedTxs.push(tx);
           tx.insertImportTime = addAccountTimeFlagFilter(
             tx,
             addedAccountTime as number,
@@ -471,6 +514,10 @@ class Asset extends PureComponent<AssetProps, AssetState> {
         filteredTransactions[filteredTransactions.length - 1].insertImportTime =
           true;
       }
+      this.lastImportTimeFlags = flaggedTxs.map((tx) => [
+        tx,
+        tx.insertImportTime,
+      ]);
       // To avoid extra re-renders we want to set the new txs only when
       // there's a new tx in the history or the status of one of the existing txs changed
       if (
@@ -489,8 +536,11 @@ class Asset extends PureComponent<AssetProps, AssetState> {
           confirmedTxs,
         });
       }
-    } else if (!this.state.transactionsUpdated) {
-      this.setState({ transactionsUpdated: true, loading: false });
+    } else {
+      this.lastImportTimeFlags = [];
+      if (!this.state.transactionsUpdated) {
+        this.setState({ transactionsUpdated: true, loading: false });
+      }
     }
     this.isNormalizing = false;
     this.chainId = chainId;
