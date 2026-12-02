@@ -212,7 +212,6 @@ exports[`AccountPermissions renders correctly 1`] = `
         }
         getItem={[Function]}
         getItemCount={[Function]}
-        initialNumToRender={999}
         keyExtractor={[Function]}
         onContentSizeChange={[Function]}
         onGestureHandlerEvent={[Function]}
@@ -223,6 +222,7 @@ exports[`AccountPermissions renders correctly 1`] = `
         onScroll={[Function]}
         onScrollBeginDrag={[Function]}
         onScrollEndDrag={[Function]}
+        onScrollToIndexFailed={[Function]}
         removeClippedSubviews={false}
         renderItem={[Function]}
         renderScrollComponent={[Function]}

@@ -306,6 +306,7 @@ const AccountSelectorList = ({
 
   const selectedAccountIndex = useMemo(() => {
     let index = -1;
+    if (!accounts?.length) return index;
     if (selectedAddresses?.length) {
       const selectedAddressLower = selectedAddresses[0].toLowerCase();
       index = accounts.findIndex(
@@ -333,7 +334,7 @@ const AccountSelectorList = ({
 
   const onContentSizeChanged = useCallback(() => {
     // Handle auto scroll to account
-    if (!accounts.length || !isAutoScrollEnabled) return;
+    if (!accounts?.length || !isAutoScrollEnabled) return;
     if (accountsLengthRef.current !== accounts.length) {
       if (selectedAccountIndex === -1) {
         accountListRef?.current?.scrollToOffset({ offset: 0, animated: false });
@@ -347,7 +348,7 @@ const AccountSelectorList = ({
 
       accountsLengthRef.current = accounts.length;
     }
-  }, [accounts.length, selectedAccountIndex, isAutoScrollEnabled]);
+  }, [accounts, selectedAccountIndex, isAutoScrollEnabled]);
 
   // Rows outside the render window have not been measured yet, so jump to an
   // estimated offset to render that window, then retry the exact scroll.

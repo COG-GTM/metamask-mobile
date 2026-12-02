@@ -952,6 +952,28 @@ describe('AccountSelectorList', () => {
       expect(renderedRows.length).toBeLessThan(MANY_ACCOUNTS_COUNT);
     });
 
+    it('renders without auto-scrolling when accounts is undefined', () => {
+      const UndefinedAccountsTest = () => (
+        <AccountSelectorList
+          onSelectAccount={onSelectAccount}
+          accounts={undefined as unknown as Account[]}
+          ensByAccountAddress={{}}
+        />
+      );
+      const { getByTestId } = renderComponent(
+        initialState,
+        UndefinedAccountsTest,
+      );
+
+      getByTestId(ACCOUNT_SELECTOR_LIST_TESTID).props.onContentSizeChange(
+        400,
+        0,
+      );
+
+      expect(scrollToIndexSpy).not.toHaveBeenCalled();
+      expect(scrollToOffsetSpy).not.toHaveBeenCalled();
+    });
+
     it('scrolls to the selected account by index on first content size change', () => {
       const { getByTestId } = renderComponent(initialState, AutoScrollTest);
       const list = getByTestId(ACCOUNT_SELECTOR_LIST_TESTID);
