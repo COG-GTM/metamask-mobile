@@ -150,6 +150,20 @@ describe('Asset transaction normalization', () => {
     expect(lastTransactionsProps().transactions).toHaveLength(1);
   });
 
+  it('restores its account-import divider flags on currency-only updates', () => {
+    const { store } = renderAsset([buildTx('a', 2, '0xa')]);
+    const [tx] = lastTransactionsProps().transactions;
+    expect(tx.insertImportTime).toBe(true);
+
+    tx.insertImportTime = false;
+    updateControllerState(store, 'CurrencyRateController', {
+      ...backgroundState.CurrencyRateController,
+      currentCurrency: 'eur',
+    });
+
+    expect(tx.insertImportTime).toBe(true);
+  });
+
   it('re-normalizes when the transactions change', () => {
     const { store } = renderAsset([buildTx('a', 2, '0xa')]);
     const normalizationsAfterMount =

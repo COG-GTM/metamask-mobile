@@ -198,6 +198,7 @@ class Asset extends PureComponent {
   txsPending = [];
   isNormalizing = false;
   lastNormalizationInputs = undefined;
+  lastImportTimeFlags = [];
   chainId = '';
   filter = undefined;
   navSymbol = undefined;
@@ -301,8 +302,17 @@ class Asset extends PureComponent {
       this.showLoaderAndNormalize();
     } else if (this.haveNormalizationInputsChanged()) {
       this.normalizeTransactions();
+    } else {
+      this.restoreImportTimeFlags();
     }
   }
+
+  // Other views write insertImportTime on the same transaction objects
+  restoreImportTimeFlags = () => {
+    this.lastImportTimeFlags.forEach(([tx, insertImportTime]) => {
+      tx.insertImportTime = insertImportTime;
+    });
+  };
 
   getNormalizationInputs = () => {
     const {
@@ -430,9 +440,11 @@ class Asset extends PureComponent {
         seenTxIds.add(tx.id);
         return true;
       });
+      const flaggedTxs = [];
       const filteredTransactions = sortedTransactions.filter((tx) => {
         const filterResult = this.filter(tx);
         if (filterResult) {
+          flaggedTxs.push(tx);
           tx.insertImportTime = addAccountTimeFlagFilter(
             tx,
             addedAccountTime,
@@ -485,6 +497,10 @@ class Asset extends PureComponent {
           filteredTransactions.length - 1
         ].insertImportTime = true;
       }
+      this.lastImportTimeFlags = flaggedTxs.map((tx) => [
+        tx,
+        tx.insertImportTime,
+      ]);
       // To avoid extra re-renders we want to set the new txs only when
       // there's a new tx in the history or the status of one of the existing txs changed
       if (
@@ -503,8 +519,11 @@ class Asset extends PureComponent {
           confirmedTxs,
         });
       }
-    } else if (!this.state.transactionsUpdated) {
-      this.setState({ transactionsUpdated: true, loading: false });
+    } else {
+      this.lastImportTimeFlags = [];
+      if (!this.state.transactionsUpdated) {
+        this.setState({ transactionsUpdated: true, loading: false });
+      }
     }
     this.isNormalizing = false;
     this.chainId = chainId;
