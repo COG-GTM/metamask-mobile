@@ -77,10 +77,10 @@ const renderComponent = ({ store }: { store: Store }) =>
           <Stack.Navigator>
             <Stack.Screen name="Approval">
               {() => (
-                // @ts-expect-error -- rendered without hideModal and with a route prop, as in the original test
                 <Approval
                   dappTransactionModalVisible
                   navigation={navigationPropMock}
+                  // @ts-expect-error -- rendered without hideModal and with a route prop, as in the original test
                   route={routeMock}
                 />
               )}
