@@ -3,10 +3,16 @@ import React from 'react';
 
 import EditGasFeeLegacy from './';
 
+// the fixture only provides the props needed for a shallow render
+const EditGasFeeLegacyUnderTest =
+  EditGasFeeLegacy as unknown as React.ComponentType<
+    Partial<React.ComponentProps<typeof EditGasFeeLegacy>>
+  >;
+
 describe('EditGasFeeLegacy', () => {
   it('should render correctly', () => {
     const wrapper = shallow(
-      <EditGasFeeLegacy
+      <EditGasFeeLegacyUnderTest
         gasFee={{
           maxWaitTimeEstimate: 150000,
           minWaitTimeEstimate: 0,
