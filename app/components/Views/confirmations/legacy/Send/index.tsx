@@ -1,5 +1,4 @@
 import React, { PureComponent } from 'react';
-import PropTypes from 'prop-types';
 import {
   InteractionManager,
   ActivityIndicator,
@@ -20,7 +19,16 @@ import {
 import { toChecksumAddress } from 'ethereumjs-util';
 import { strings } from '../../../../../../locales/i18n';
 import { getTransactionOptionsTitle } from '../../../../UI/Navbar';
-import { connect } from 'react-redux';
+import { connect, type ConnectedProps } from 'react-redux';
+import type { Dispatch } from 'redux';
+import type { ParamListBase } from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
+import type { RootState } from '../../../../../reducers';
+import type { JsonMap } from '../../../../../core/Analytics/MetaMetrics.types';
+import type { IWithMetricsAwarenessProps } from '../../../../../components/hooks/useMetrics/withMetricsAwareness.types';
+import type { Theme } from '../../../../../util/theme/models';
+import type { TransactionObject } from '../../../../../actions/transaction';
+import type { ShowAlertParams } from '../../../../../actions/alert';
 import {
   resetTransaction,
   setTransactionObject,
@@ -39,7 +47,10 @@ import Logger from '../../../../../util/Logger';
 import { getAddress } from '../../../../../util/address';
 import { MAINNET } from '../../../../../constants/network';
 import BigNumber from 'bignumber.js';
-import { WalletDevice } from '@metamask/transaction-controller';
+import {
+  WalletDevice,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import {
   addTransaction,
   estimateGas,
@@ -76,7 +87,7 @@ const REVIEW = 'review';
 const EDIT = 'edit';
 const SEND = 'Send';
 
-const createStyles = (colors) =>
+const createStyles = (colors: Theme['colors']) =>
   StyleSheet.create({
     wrapper: {
       backgroundColor: colors.background.default,
@@ -93,87 +104,58 @@ const createStyles = (colors) =>
 /**
  * View that wraps the wraps the "Send" screen
  */
-class Send extends PureComponent {
-  static propTypes = {
-    /**
-     * Object that represents the navigator
-     */
-    navigation: PropTypes.object,
-    /**
-     * Action that cleans transaction state
-     */
-    resetTransaction: PropTypes.func.isRequired,
-    /**
-     * A string representing the network name
-     */
-    networkType: PropTypes.string,
-    /**
-     * Action that sets transaction attributes from object to a transaction
-     */
-    setTransactionObject: PropTypes.func.isRequired,
-    /**
-     * Array of ERC20 assets
-     */
-    tokens: PropTypes.array,
-    /**
-     * Transaction state
-     */
-    transaction: PropTypes.object.isRequired,
-    /**
-     * Triggers global alert
-     */
-    showAlert: PropTypes.func,
-    /**
-     * Map representing the address book
-     */
-    addressBook: PropTypes.object,
-    /**
-     * ID of the global network client
-     */
-    globalNetworkClientId: PropTypes.string,
-    /**
-     * ID of the global chain
-     */
-    globalChainId: PropTypes.string,
-    /**
-     * List of accounts from the AccountsController
-     */
-    internalAccounts: PropTypes.array,
-    /**
-     * Selected address as string
-     */
-    selectedAddress: PropTypes.string,
-    /**
-     * Object containing token balances in the format address => balance
-     */
-    contractBalances: PropTypes.object,
-    /**
-     * Hides or shows dApp transaction modal
-     */
-    toggleDappTransactionModal: PropTypes.func,
-    /**
-     * dApp transaction modal visible or not
-     */
-    dappTransactionModalVisible: PropTypes.bool,
-    /**
-     * List of tokens from TokenListController
-     */
-    tokenList: PropTypes.object,
-    /**
-     * Object that represents the current route info like params passed to it
-     */
-    route: PropTypes.object,
-    /**
-     * Metrics injected by withMetricsAwareness HOC
-     */
-    metrics: PropTypes.object,
-    /**
-     * Boolean that indicates if smart transaction should be used
-     */
-    shouldUseSmartTransaction: PropTypes.bool,
-  };
+interface TxMetaParameters {
+  value?: string;
+  address?: string;
+  uint256?: string;
+  gas?: string;
+  gasPrice?: string;
+}
 
-  state = {
+interface TxMeta {
+  source?: string;
+  target_address: string;
+  action?: string;
+  parameters?: TxMetaParameters | null;
+}
+
+interface NewTxMeta {
+  [key: string]: unknown;
+  to?: string | null;
+  value?: unknown;
+  ensRecipient?: string;
+}
+
+type LegacyTransactionMeta = TransactionMeta & {
+  transaction: { to: string; data: string };
+  data?: string;
+};
+
+interface SendOwnProps {
+  /**
+   * Object that represents the navigator
+   */
+  navigation: StackNavigationProp<ParamListBase>;
+  /**
+   * Object that represents the current route info like params passed to it
+   */
+  route: { params?: { txMeta?: TxMeta } };
+}
+
+type SendProps = SendOwnProps &
+  IWithMetricsAwarenessProps &
+  ConnectedProps<typeof connector>;
+
+interface SendState {
+  mode: string;
+  transactionKey?: number;
+  ready: boolean;
+  transactionConfirmed: boolean;
+  transactionSubmitted: boolean;
+}
+
+class Send extends PureComponent<SendProps, SendState> {
+  state: SendState = {
     mode: REVIEW,
     transactionKey: undefined,
     ready: false,
@@ -189,10 +171,10 @@ class Send extends PureComponent {
    */
   async reset() {
     const { globalNetworkClientId, transaction } = this.props;
-    const { gas, gasPrice } = await estimateGas(
+    const { gas, gasPrice } = (await estimateGas(
       transaction,
       globalNetworkClientId,
-    );
+    )) as unknown as { gas: string; gasPrice: string };
     this.props.setTransactionObject({
       gas: hexToBN(gas),
       gasPrice: hexToBN(gasPrice),
@@ -221,10 +203,15 @@ class Send extends PureComponent {
   }
 
   updateNavBar = () => {
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const { navigation, route } = this.props;
     navigation.setOptions(
-      getTransactionOptionsTitle('send.confirm', navigation, route, colors),
+      getTransactionOptionsTitle(
+        'send.confirm',
+        navigation,
+        route as Parameters<typeof getTransactionOptionsTitle>[2],
+        colors,
+      ),
     );
   };
 
@@ -259,7 +246,9 @@ class Send extends PureComponent {
    */
   async componentWillUnmount() {
     const { transactionSubmitted } = this.state;
-    const { transaction } = this.state;
+    const { transaction } = this.state as SendState & {
+      transaction?: { id?: string };
+    };
     if (!transactionSubmitted && !this.unmountHandled) {
       transaction && (await this.onCancel(transaction.id));
     }
@@ -267,7 +256,7 @@ class Send extends PureComponent {
     this.mounted = false;
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps: SendProps) {
     const prevRoute = prevProps.route;
     const {
       route,
@@ -282,7 +271,8 @@ class Send extends PureComponent {
       if (
         currentTxMeta &&
         currentTxMeta.source &&
-        (!prevTxMeta.source || prevTxMeta.source !== currentTxMeta.source)
+        (!(prevTxMeta as TxMeta).source ||
+          (prevTxMeta as TxMeta).source !== currentTxMeta.source)
       ) {
         this.handleNewTxMeta(currentTxMeta);
       }
@@ -305,7 +295,9 @@ class Send extends PureComponent {
   /**
    * Handle deeplink txMeta recipient
    */
-  handleNewTxMetaRecipient = async (recipient) => {
+  handleNewTxMetaRecipient = async (
+    recipient: string,
+  ): Promise<{ to: string | null; ensRecipient?: string }> => {
     const to = await getAddress(recipient, this.props.globalChainId);
 
     if (!to) {
@@ -323,11 +315,15 @@ class Send extends PureComponent {
   /**
    * Handle txMeta object, setting neccesary state to make a transaction
    */
-  handleNewTxMeta = async ({ target_address, action, parameters = null }) => {
+  handleNewTxMeta = async ({
+    target_address,
+    action,
+    parameters = null,
+  }: TxMeta) => {
     const { addressBook, globalChainId, internalAccounts, selectedAddress } =
       this.props;
 
-    let newTxMeta = {};
+    let newTxMeta: NewTxMeta = {};
     let txRecipient;
     switch (action) {
       case 'send-eth':
@@ -344,13 +340,13 @@ class Send extends PureComponent {
         if (parameters && parameters.value) {
           newTxMeta.value = BNToHex(toBN(parameters.value));
           newTxMeta.transactionValue = newTxMeta.value;
-          newTxMeta.readableValue = fromWei(newTxMeta.value);
+          newTxMeta.readableValue = fromWei(newTxMeta.value as string);
         }
 
         newTxMeta.transactionToName = getTransactionToName({
           addressBook,
           chainId: globalChainId,
-          toAddress: newTxMeta.to,
+          toAddress: newTxMeta.to as string,
           internalAccounts,
           ensRecipient: newTxMeta.ensRecipient,
         });
@@ -361,12 +357,14 @@ class Send extends PureComponent {
         const selectedAsset = await this.handleTokenDeeplink(target_address);
 
         const { ensRecipient, to } = await this.handleNewTxMetaRecipient(
-          parameters.address,
+          (parameters as TxMetaParameters).address as string,
         );
         if (!to) return;
         const tokenAmount =
-          (parameters.uint256 &&
-            new BigNumber(parameters.uint256).toString(16)) ||
+          ((parameters as TxMetaParameters).uint256 &&
+            new BigNumber(
+              (parameters as TxMetaParameters).uint256 as string,
+            ).toString(16)) ||
           '0';
         newTxMeta = {
           assetType: 'ERC20',
@@ -382,8 +380,8 @@ class Send extends PureComponent {
           value: '0x0',
           readableValue:
             fromTokenMinimalUnit(
-              parameters.uint256 || '0',
-              selectedAsset.decimals,
+              (parameters as TxMetaParameters).uint256 || '0',
+              selectedAsset.decimals as number,
             ) || '0',
         };
         newTxMeta.transactionToName = getTransactionToName({
@@ -403,15 +401,15 @@ class Send extends PureComponent {
         newTxMeta.gas = toBN(gas);
       }
       if (gasPrice) {
-        newTxMeta.gasPrice = toBN(gas);
+        newTxMeta.gasPrice = toBN(gas as string);
       }
 
       // if gas and gasPrice is not defined in the deeplink, we should define them
       if (!gas && !gasPrice) {
-        const { gas, gasPrice } = await estimateGas(
+        const { gas, gasPrice } = (await estimateGas(
           this.props.transaction,
           this.props.globalNetworkClientId,
-        );
+        )) as unknown as { gas: string; gasPrice: string };
         newTxMeta = {
           ...newTxMeta,
           gas,
@@ -430,7 +428,9 @@ class Send extends PureComponent {
     const fromAccount = internalAccounts.find((account) =>
       toLowerCaseEquals(account.address, selectedAddress),
     );
-    newTxMeta.transactionFromName = fromAccount.metadata.name;
+    newTxMeta.transactionFromName = (
+      fromAccount as NonNullable<typeof fromAccount>
+    ).metadata.name;
     this.props.setTransactionObject(newTxMeta);
     this.mounted && this.setState({ ready: true, transactionKey: Date.now() });
   };
@@ -442,7 +442,7 @@ class Send extends PureComponent {
    *
    * @returns ERC20 asset, containing address, symbol and decimals
    */
-  handleTokenDeeplink = async (address) => {
+  handleTokenDeeplink = async (address: string) => {
     const { tokens, tokenList } = this.props;
     address = toChecksumAddress(address);
     // First check if we have token information in token list
@@ -456,7 +456,9 @@ class Send extends PureComponent {
     }
     // Finally try to query the contract
     const { AssetsContractController } = Engine.context;
-    const token = { address };
+    const token: { address: string; decimals?: number; symbol?: string } = {
+      address,
+    };
     try {
       const decimals = await AssetsContractController.getERC20TokenDecimals(
         address,
@@ -487,7 +489,7 @@ class Send extends PureComponent {
    *
    * @param {object} transaction - Transaction object
    */
-  prepareTransaction = (transaction) => ({
+  prepareTransaction = (transaction: SendProps['transaction']) => ({
     ...transaction,
     gas: BNToHex(transaction.gas),
     gasPrice: BNToHex(transaction.gasPrice),
@@ -501,7 +503,10 @@ class Send extends PureComponent {
    * @param {object} transaction - Transaction object
    * @param {object} selectedAsset - Asset object
    */
-  prepareAssetTransaction = (transaction, selectedAsset) => ({
+  prepareAssetTransaction = (
+    transaction: SendProps['transaction'],
+    selectedAsset: { address: string },
+  ) => ({
     ...transaction,
     gas: BNToHex(transaction.gas),
     gasPrice: BNToHex(transaction.gasPrice),
@@ -514,7 +519,7 @@ class Send extends PureComponent {
    *
    * @param transaction - Transaction object
    */
-  sanitizeTransaction = (transaction) => ({
+  sanitizeTransaction = (transaction: SendProps['transaction']) => ({
     ...transaction,
     gas: BNToHex(transaction.gas),
     gasPrice: BNToHex(transaction.gasPrice),
@@ -536,9 +541,9 @@ class Send extends PureComponent {
    *
    * @param if - Transaction id
    */
-  onCancel = (id) => {
+  onCancel = (id?: string) => {
     Engine.context.ApprovalController.reject(
-      id,
+      id as string,
       providerErrors.userRejectedRequest(),
     );
     this.props.navigation.pop();
@@ -583,38 +588,50 @@ class Send extends PureComponent {
       let checksummedAddress = null;
 
       if (assetType === 'ETH') {
-        checksummedAddress = toChecksumAddress(transactionMeta.transaction.to);
+        checksummedAddress = toChecksumAddress(
+          (transactionMeta as LegacyTransactionMeta).transaction.to,
+        );
       } else if (assetType === 'ERC20') {
         try {
           const [addressTo] = decodeTransferData(
             'transfer',
-            transactionMeta.transaction.data,
+            (transactionMeta as LegacyTransactionMeta).transaction.data,
           );
           if (addressTo) {
             checksummedAddress = toChecksumAddress(addressTo);
           }
         } catch (e) {
-          Logger.log('Error decoding transfer data', transactionMeta.data);
+          Logger.log(
+            'Error decoding transfer data',
+            (transactionMeta as LegacyTransactionMeta).data,
+          );
         }
       } else if (assetType === 'ERC721') {
         try {
           const data = decodeTransferData(
             'transferFrom',
-            transactionMeta.transaction.data,
+            (transactionMeta as LegacyTransactionMeta).transaction.data,
           );
           const addressTo = data[1];
           if (addressTo) {
             checksummedAddress = toChecksumAddress(addressTo);
           }
         } catch (e) {
-          Logger.log('Error decoding transfer data', transactionMeta.data);
+          Logger.log(
+            'Error decoding transfer data',
+            (transactionMeta as LegacyTransactionMeta).data,
+          );
         }
       }
       const existingContact =
         addressBook[globalChainId] &&
-        addressBook[globalChainId][checksummedAddress];
+        addressBook[globalChainId][checksummedAddress as string];
       if (!existingContact) {
-        AddressBookController.set(checksummedAddress, '', globalChainId);
+        AddressBookController.set(
+          checksummedAddress as string,
+          '',
+          globalChainId,
+        );
       }
       await new Promise((resolve) => {
         resolve(result);
@@ -636,15 +653,18 @@ class Send extends PureComponent {
       });
     } catch (error) {
       if (
-        !error?.message.startsWith(KEYSTONE_TX_CANCELED) &&
-        !error?.message.startsWith(STX_NO_HASH_ERROR)
+        !(error as Error)?.message.startsWith(KEYSTONE_TX_CANCELED) &&
+        !(error as Error)?.message.startsWith(STX_NO_HASH_ERROR)
       ) {
         Alert.alert(
           strings('transactions.transaction_error'),
-          error && error.message,
+          (error && (error as Error).message) as string | undefined,
           [{ text: strings('navigation.ok') }],
         );
-        Logger.error(error, 'error while trying to send transaction (Send)');
+        Logger.error(
+          error as Error,
+          'error while trying to send transaction (Send)',
+        );
       } else {
         this.props.metrics.trackEvent(
           this.props.metrics
@@ -679,6 +699,7 @@ class Send extends PureComponent {
    */
   trackEditScreen = async () => {
     const { transaction } = this.props;
+    // @ts-expect-error -- called without chainId, as in the JS implementation
     const actionKey = await getTransactionReviewActionKey({ transaction });
     this.props.metrics.trackEvent(
       this.props.metrics
@@ -749,7 +770,7 @@ class Send extends PureComponent {
    *
    * @param mode - Transaction mode, review or edit
    */
-  onModeChange = (mode) => {
+  onModeChange = (mode: string) => {
     const { navigation } = this.props;
     navigation && navigation.setParams({ mode });
     this.mounted && this.setState({ mode });
@@ -762,7 +783,7 @@ class Send extends PureComponent {
   changeToReviewMode = () => this.onModeChange(REVIEW);
 
   getStyles = () => {
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     return createStyles(colors);
   };
 
@@ -804,7 +825,7 @@ class Send extends PureComponent {
   };
 }
 
-const mapStateToProps = (state) => {
+const mapStateToProps = (state: RootState) => {
   const globalChainId = selectEvmChainId(state);
 
   return {
@@ -827,17 +848,21 @@ const mapStateToProps = (state) => {
   };
 };
 
-const mapDispatchToProps = (dispatch) => ({
+const mapDispatchToProps = (dispatch: Dispatch) => ({
   resetTransaction: () => dispatch(resetTransaction()),
-  setTransactionObject: (transaction) =>
+  setTransactionObject: (transaction: TransactionObject) =>
     dispatch(setTransactionObject(transaction)),
-  showAlert: (config) => dispatch(showAlert(config)),
+  showAlert: (config: ShowAlertParams) => dispatch(showAlert(config)),
   toggleDappTransactionModal: () => dispatch(toggleDappTransactionModal()),
 });
 
 Send.contextType = ThemeContext;
 
-export default connect(
-  mapStateToProps,
-  mapDispatchToProps,
-)(withMetricsAwareness(Send));
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export default connector(
+  withMetricsAwareness(
+    // withMetricsAwareness only declares the injected `metrics` prop and forwards the rest untyped
+    Send as unknown as React.ComponentType<IWithMetricsAwarenessProps>,
+  ) as unknown as React.ComponentType<SendOwnProps>,
+);
