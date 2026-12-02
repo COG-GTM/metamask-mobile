@@ -5,6 +5,7 @@ import React, {
   useImperativeHandle,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -78,6 +79,7 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
   const { width: screenWidth } = useWindowDimensions();
   const dispatch = useDispatch();
   const [isDrawerVisible, setIsDrawerVisible] = useState(false);
+  const [showRequest, setShowRequest] = useState(0);
   // Bumped on every showDrawer so a dismissal that completes after a reopen is ignored
   const visibilityGenerationRef = useRef(0);
   const onDrawerHidden = useCallback((generation: number) => {
@@ -208,10 +210,17 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
       Math.max(visibilityGenerationRef.current, visibilityGeneration.value) + 1;
     visibilityGeneration.value = visibilityGenerationRef.current;
     setIsDrawerVisible(true);
-    currentXOffset.value = withTiming(visibleXOffset.value, {
-      duration: INITIAL_RENDER_ANIMATION_DURATION,
-    });
+    setShowRequest((request) => request + 1);
   }, []);
+
+  // Start the slide-in only after the panel has been committed so it never animates in empty
+  useLayoutEffect(() => {
+    if (showRequest) {
+      currentXOffset.value = withTiming(visibleXOffset.value, {
+        duration: INITIAL_RENDER_ANIMATION_DURATION,
+      });
+    }
+  }, [showRequest]);
 
   const animatedOverlayOpacity = useDerivedValue(() =>
     interpolate(

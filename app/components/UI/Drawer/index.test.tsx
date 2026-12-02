@@ -102,6 +102,22 @@ describe('Drawer', () => {
     expect(lastIsVisible()).toBe(true);
   });
 
+  it('renders the DrawerView panel before the slide-in animation starts', () => {
+    const ref = renderDrawer();
+    const isVisibleAtSlideIn: boolean[] = [];
+    jest
+      .spyOn(Reanimated, 'withTiming')
+      .mockImplementation((toValue, _config, callback) => {
+        if (toValue === 0) isVisibleAtSlideIn.push(lastIsVisible());
+        callback?.(true);
+        return toValue;
+      });
+
+    act(() => ref.current?.showDrawer());
+
+    expect(isVisibleAtSlideIn).toEqual([true]);
+  });
+
   it('ignores a dismissal that completes after the drawer was reopened', () => {
     const ref = renderDrawer();
     act(() => ref.current?.showDrawer());
