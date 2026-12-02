@@ -5,7 +5,9 @@ import React, {
   useImperativeHandle,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
+  useState,
 } from 'react';
 import {
   View,
@@ -37,6 +39,7 @@ import Animated, {
   useSharedValue,
   withTiming,
   Extrapolate,
+  runOnJS,
 } from 'react-native-reanimated';
 /**
  * This indicates that 60% of the sheet needs to be offscreen to meet the distance threshold.
@@ -75,6 +78,15 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
   const { colors } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
   const dispatch = useDispatch();
+  const [isDrawerVisible, setIsDrawerVisible] = useState(false);
+  const [showRequest, setShowRequest] = useState(0);
+  // Bumped on every showDrawer so a dismissal that completes after a reopen is ignored
+  const visibilityGenerationRef = useRef(0);
+  const onDrawerHidden = useCallback((generation: number) => {
+    if (generation === visibilityGenerationRef.current) {
+      setIsDrawerVisible(false);
+    }
+  }, []);
 
   const prevNetwork = useRef<string>();
   const networkOnboardingState = useSelector(
@@ -107,14 +119,29 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
   const currentXOffset = useSharedValue(-screenWidth);
   const hiddenOffset = useSharedValue(-screenWidth);
   const visibleXOffset = useSharedValue(0);
+  const visibilityGeneration = useSharedValue(0);
+  const onPanShownDrawer = useCallback((generation: number) => {
+    visibilityGenerationRef.current = Math.max(
+      visibilityGenerationRef.current,
+      generation,
+    );
+    setIsDrawerVisible(true);
+  }, []);
   const gestureHandler = useAnimatedGestureHandler<
     PanGestureHandlerGestureEvent,
-    { startX: number }
+    { startX: number; hasMarkedVisible: boolean }
   >({
     onStart: (_, ctx) => {
       ctx.startX = currentXOffset.value;
+      ctx.hasMarkedVisible = false;
     },
     onActive: (event, ctx) => {
+      // A pan active during or after a dismissal can drag the drawer back on screen
+      if (!ctx.hasMarkedVisible) {
+        ctx.hasMarkedVisible = true;
+        visibilityGeneration.value += 1;
+        runOnJS(onPanShownDrawer)(visibilityGeneration.value);
+      }
       const { translationX } = event;
       currentXOffset.value = ctx.startX + translationX;
       if (currentXOffset.value >= 0) {
@@ -148,29 +175,52 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
         finalOffset = visibleXOffset.value;
       }
 
-      // const isDismissed = finalOffset === hiddenOffset.value;
+      const isDismissed = finalOffset === hiddenOffset.value;
+      const generation = visibilityGeneration.value;
 
       currentXOffset.value = withTiming(
         finalOffset,
         { duration: SWIPE_TRIGGERED_ANIMATION_DURATION },
-        // () => isDismissed && runOnJS(onHidden)(),
+        (finished) => {
+          if (finished && isDismissed) {
+            runOnJS(onDrawerHidden)(generation);
+          }
+        },
       );
     },
   });
 
   // Dismiss overlay
   const dismissDrawer = useCallback(() => {
-    currentXOffset.value = withTiming(hiddenOffset.value, {
-      duration: TAP_TRIGGERED_ANIMATION_DURATION,
-    });
+    const generation = visibilityGenerationRef.current;
+    currentXOffset.value = withTiming(
+      hiddenOffset.value,
+      { duration: TAP_TRIGGERED_ANIMATION_DURATION },
+      (finished) => {
+        if (finished) {
+          runOnJS(onDrawerHidden)(generation);
+        }
+      },
+    );
   }, []);
 
   // Show overlay
   const showDrawer = useCallback(() => {
-    currentXOffset.value = withTiming(visibleXOffset.value, {
-      duration: INITIAL_RENDER_ANIMATION_DURATION,
-    });
+    visibilityGenerationRef.current =
+      Math.max(visibilityGenerationRef.current, visibilityGeneration.value) + 1;
+    visibilityGeneration.value = visibilityGenerationRef.current;
+    setIsDrawerVisible(true);
+    setShowRequest((request) => request + 1);
   }, []);
+
+  // Start the slide-in only after the panel has been committed so it never animates in empty
+  useLayoutEffect(() => {
+    if (showRequest) {
+      currentXOffset.value = withTiming(visibleXOffset.value, {
+        duration: INITIAL_RENDER_ANIMATION_DURATION,
+      });
+    }
+  }, [showRequest]);
 
   const animatedOverlayOpacity = useDerivedValue(() =>
     interpolate(
@@ -235,7 +285,7 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
   const renderOverlay = useCallback(() => {
     return <Animated.View style={animatedOverlayStyle} />;
   }, []);
-  // Drawer view is no longer in the UI
+  // Drawer view is no longer in the UI; DrawerView only renders its panel while shown
   const renderContent = useCallback(() => {
     return (
       // @ts-expect-error - PanGestureHandler is not correctly typed and react-natige-gesture-handler is outdated
@@ -244,11 +294,15 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
           <Animated.View style={animatedTouchableStyle}>
             <TouchableOpacity style={styles.fill} onPress={dismissDrawer} />
           </Animated.View>
-          <DrawerView navigation={navigation} onCloseDrawer={dismissDrawer} />
+          <DrawerView
+            navigation={navigation}
+            onCloseDrawer={dismissDrawer}
+            isVisible={isDrawerVisible}
+          />
         </Animated.View>
       </PanGestureHandler>
     );
-  }, [gestureHandler, style, children, dismissDrawer]);
+  }, [gestureHandler, style, children, dismissDrawer, isDrawerVisible]);
 
   const renderDrawer = () => {
     return (
