@@ -120,6 +120,33 @@ describe('CollectibleContractElement', () => {
     expect(toJSON()).toMatchSnapshot();
   });
 
+  it('does not mutate the contractCollectibles prop', () => {
+    const contractCollectibles = [
+      { address: '0xdef', tokenId: '1', name: 'Collectible1' },
+      { address: '0xdef', tokenId: '2', name: 'Collectible2' },
+      { address: '0xdef', tokenId: '3', name: 'Collectible3' },
+      { address: '0xdef', tokenId: '4', name: 'Collectible4' },
+    ];
+    const original = [...contractCollectibles];
+
+    const { getAllByTestId } = render(
+      <Provider store={store}>
+        <ThemeContext.Provider value={mockTheme}>
+          <CollectibleContractElement
+            asset={{ favorites: false, name: 'AssetName', address: '0xdef' }}
+            contractCollectibles={contractCollectibles}
+            collectiblesVisible
+            onPress={jest.fn()}
+            removeFavoriteCollectible={jest.fn()}
+          />
+        </ThemeContext.Provider>
+      </Provider>,
+    );
+
+    expect(getAllByTestId('collectible-Collectible4-4')).toBeTruthy();
+    expect(contractCollectibles).toEqual(original);
+  });
+
   describe('List element', () => {
     it('shows collectibles list when collectiblesVisible is true', () => {
       // Provide the props that are required by the component.
