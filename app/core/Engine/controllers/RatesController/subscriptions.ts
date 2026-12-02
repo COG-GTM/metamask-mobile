@@ -28,7 +28,11 @@ export const setupCurrencyRateSync = (
   controllerMessenger.subscribe(
     'CurrencyRateController:stateChange',
     (state: CurrencyRateState) => {
-      if (state.currentCurrency) {
+      // setFiatCurrency always refetches rates, so only call it when the currency differs.
+      if (
+        state.currentCurrency &&
+        state.currentCurrency !== ratesController.state.fiatCurrency
+      ) {
         ratesController
           .setFiatCurrency(state.currentCurrency)
           .catch((error) => {
