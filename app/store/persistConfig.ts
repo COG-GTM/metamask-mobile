@@ -14,12 +14,20 @@ import { getPersistentState } from '@metamask/base-controller';
 const TIMEOUT = 40000;
 const STORAGE_DEBOUNCE_DELAY = 200;
 
-const debouncedSetItem = debounce(
-  async (key: string, value: string) =>
-    await FilesystemStorage.setItem(key, value, Device.isIos()),
-  STORAGE_DEBOUNCE_DELAY,
-  { leading: false, trailing: true },
-);
+let lastWrite: Promise<void> = Promise.resolve();
+
+// Chain writes so a flushed write never overlaps one that is still in flight
+const writeToStorage = (key: string, value: string) => {
+  lastWrite = lastWrite
+    .catch(() => undefined)
+    .then(() => FilesystemStorage.setItem(key, value, Device.isIos()));
+  return lastWrite;
+};
+
+const debouncedSetItem = debounce(writeToStorage, STORAGE_DEBOUNCE_DELAY, {
+  leading: false,
+  trailing: true,
+});
 
 const MigratedStorage = {
   async getItem(key: string) {

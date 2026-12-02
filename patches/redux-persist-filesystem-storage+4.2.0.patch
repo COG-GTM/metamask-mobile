@@ -19,8 +19,9 @@ index d69afb6..0ca3a25 100644
    },
  
 -  setItem: (key: string, value: string, callback?: (error: ?Error) => void) =>
+-    ReactNativeBlobUtil.fs
 +  setItem: (key: string, value: string, isIOS: boolean = false, callback?: (error: ?Error) => void) => {
-     ReactNativeBlobUtil.fs
++    return ReactNativeBlobUtil.fs
        .writeFile(pathForKey(key), value, options.encoding)
 -      .then(() => callback && callback())
 -      .catch(error => callback && callback(error)),
