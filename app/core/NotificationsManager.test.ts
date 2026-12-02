@@ -285,7 +285,7 @@ describe('NotificationManager', () => {
 
       notificationManager.watchSubmittedTransaction(transaction);
 
-      expect(mockControllerMessenger.subscribeOnceIf).toHaveBeenCalledTimes(3);
+      expect(mockControllerMessenger.subscribeOnceIf).toHaveBeenCalledTimes(5);
       expect(mockControllerMessenger.subscribeOnceIf).toHaveBeenCalledWith(
         'TransactionController:transactionConfirmed',
         expect.any(Function),
@@ -303,198 +303,193 @@ describe('NotificationManager', () => {
       );
     });
 
-    describe('smart transaction listener cleanup', () => {
+    describe('watched transaction subscription cleanup', () => {
+      const STX_EVENT = 'SmartTransactionsController:smartTransaction';
+      const CONFIRMED_EVENT = 'TransactionController:transactionConfirmed';
+      const FAILED_EVENT = 'TransactionController:transactionFailed';
+
       const getSmartTransactionListener = (callIndex = 0) =>
         mockControllerMessenger.subscribe.mock.calls.filter(
-          ([eventName]) =>
-            eventName === 'SmartTransactionsController:smartTransaction',
+          ([eventName]) => eventName === STX_EVENT,
         )[callIndex][1];
 
-      const getFailedHandler = (callIndex = 0) =>
-        mockControllerMessenger.subscribeOnceIf.mock.calls.filter(
-          ([eventName]) =>
-            eventName === 'TransactionController:transactionFailed',
-        )[callIndex][1];
+      const getUnsubscribedHandlers = (eventName: string) =>
+        mockControllerMessenger.tryUnsubscribe.mock.calls
+          .filter(([name]) => name === eventName)
+          .map(([, handler]) => handler);
+
+      // Mirrors Messenger.subscribeOnceIf: run each matching handler whose predicate passes.
+      const publish = (eventName: string, payload: unknown) => {
+        mockControllerMessenger.subscribeOnceIf.mock.calls
+          .filter(([name]) => name === eventName)
+          .forEach(([, handler, predicate]) => {
+            if (predicate(payload)) {
+              handler(payload);
+            }
+          });
+      };
 
       const originalTransactions = [...mockTransactionController.state.transactions];
 
+      const watch = (id: string, nonce = '0x1') => {
+        mockTransactionController.state.transactions = [
+          ...mockTransactionController.state.transactions,
+          { ...originalTransactions[0], id, txParams: { nonce, from: '0x123' } },
+        ];
+        notificationManager.watchSubmittedTransaction({
+          id,
+          txParams: { nonce },
+          silent: false,
+        });
+      };
+
+      const failedPayload = (id: string, nonce = '0x1') => ({
+        error: 'reverted',
+        transactionMeta: { id, txParams: { nonce }, status: 'failed' },
+      });
+
       beforeEach(() => {
         jest.useFakeTimers();
+        notificationManager._watchedTransactionSubscriptions.clear();
+        mockControllerMessenger.subscribeOnceIf.mockImplementation(
+          (_eventName, handler) => handler,
+        );
       });
 
       afterEach(() => {
         jest.useRealTimers();
+        mockControllerMessenger.subscribeOnceIf.mockReset();
         mockTransactionController.state.transactions = [...originalTransactions];
       });
 
       it('tracks the smart transaction listener for the watched transaction', () => {
-        notificationManager.watchSubmittedTransaction({
-          id: '0x123',
-          txParams: { nonce: '0x1' },
-          silent: false,
-        });
+        watch('0x123');
 
-        expect(notificationManager._smartTransactionListeners.get('0x123')).toEqual(
-          new Set([getSmartTransactionListener()]),
+        expect(
+          notificationManager._watchedTransactionSubscriptions
+            .get('0x123')
+            .get(getSmartTransactionListener()),
+        ).toBe(STX_EVENT);
+      });
+
+      it('removes the smart transaction listener when the transaction fails', () => {
+        watch('0x123');
+        const smartTransactionListener = getSmartTransactionListener();
+
+        publish(FAILED_EVENT, failedPayload('0x123'));
+
+        expect(getUnsubscribedHandlers(STX_EVENT)).toContain(
+          smartTransactionListener,
         );
+        expect(notificationManager._watchedTransactionSubscriptions.size).toBe(0);
+      });
+
+      it('removes the smart transaction listener when the transaction is confirmed', () => {
+        watch('0x123');
+        const smartTransactionListener = getSmartTransactionListener();
+
+        publish(CONFIRMED_EVENT, { id: '0x123', txParams: { nonce: '0x1' } });
+
+        expect(getUnsubscribedHandlers(STX_EVENT)).toContain(
+          smartTransactionListener,
+        );
+        expect(notificationManager._watchedTransactionSubscriptions.size).toBe(0);
       });
 
       it('unsubscribes every listener when the same transaction is watched more than once', () => {
-        const transaction = {
-          id: '0x123',
-          txParams: { nonce: '0x1' },
-          silent: false,
-        };
-        notificationManager.watchSubmittedTransaction(transaction);
-        notificationManager.watchSubmittedTransaction(transaction);
+        watch('0x123');
+        watch('0x123');
         const firstListener = getSmartTransactionListener(0);
         const secondListener = getSmartTransactionListener(1);
         expect(firstListener).not.toBe(secondListener);
 
-        notificationManager._removeListeners('0x123');
+        publish(CONFIRMED_EVENT, { id: '0x123', txParams: { nonce: '0x1' } });
 
-        expect(mockControllerMessenger.tryUnsubscribe).toHaveBeenCalledWith(
-          'SmartTransactionsController:smartTransaction',
+        expect(getUnsubscribedHandlers(STX_EVENT)).toEqual(
+          expect.arrayContaining([firstListener, secondListener]),
+        );
+        expect(notificationManager._watchedTransactionSubscriptions.size).toBe(0);
+      });
+
+      it('cleans up each of two overlapping sends when it finishes', () => {
+        watch('0xaaa', '0x1');
+        watch('0xbbb', '0x2');
+        const firstListener = getSmartTransactionListener(0);
+        const secondListener = getSmartTransactionListener(1);
+
+        publish(CONFIRMED_EVENT, { id: '0xaaa', txParams: { nonce: '0x1' } });
+
+        expect(getUnsubscribedHandlers(STX_EVENT)).toEqual([firstListener]);
+        expect(
+          notificationManager._watchedTransactionSubscriptions.has('0xbbb'),
+        ).toBe(true);
+
+        publish(FAILED_EVENT, failedPayload('0xbbb', '0x2'));
+
+        expect(getUnsubscribedHandlers(STX_EVENT)).toEqual([
           firstListener,
-        );
-        expect(mockControllerMessenger.tryUnsubscribe).toHaveBeenCalledWith(
-          'SmartTransactionsController:smartTransaction',
           secondListener,
-        );
-        expect(notificationManager._smartTransactionListeners.size).toBe(0);
+        ]);
+        expect(notificationManager._watchedTransactionSubscriptions.size).toBe(0);
       });
 
-      it('unsubscribes the smart transaction listener when _removeListeners is called for the transaction', () => {
-        notificationManager.watchSubmittedTransaction({
-          id: '0x123',
-          txParams: { nonce: '0x1' },
-          silent: false,
-        });
-        const smartTransactionListener = getSmartTransactionListener();
-
-        notificationManager._removeListeners('0x123');
-
-        expect(mockControllerMessenger.tryUnsubscribe).toHaveBeenCalledWith(
-          'SmartTransactionsController:smartTransaction',
-          smartTransactionListener,
-        );
-        expect(notificationManager._smartTransactionListeners.size).toBe(0);
-      });
-
-      it('does not unsubscribe smart transaction listeners of other transactions', () => {
-        notificationManager.watchSubmittedTransaction({
-          id: '0x123',
-          txParams: { nonce: '0x1' },
-          silent: false,
-        });
+      it('does not touch subscriptions of other transactions', () => {
+        watch('0x123');
 
         notificationManager._removeListeners('0x999');
+        publish(FAILED_EVENT, failedPayload('0x999'));
 
-        expect(mockControllerMessenger.tryUnsubscribe).not.toHaveBeenCalledWith(
-          'SmartTransactionsController:smartTransaction',
-          expect.any(Function),
-        );
-        expect(notificationManager._smartTransactionListeners.size).toBe(1);
+        expect(getUnsubscribedHandlers(STX_EVENT)).toEqual([]);
+        expect(notificationManager._watchedTransactionSubscriptions.size).toBe(1);
       });
 
-      it('removes the smart transaction listener once a non-STX transaction fails', () => {
-        notificationManager.watchSubmittedTransaction({
-          id: '0x123',
-          txParams: { nonce: '0x1' },
-          silent: false,
-        });
-        const smartTransactionListener = getSmartTransactionListener();
-
-        getFailedHandler()({
-          id: '0x123',
-          txParams: { nonce: '0x1' },
-          status: 'failed',
-        });
-        jest.advanceTimersByTime(2000);
-
-        expect(mockControllerMessenger.tryUnsubscribe).toHaveBeenCalledWith(
-          'SmartTransactionsController:smartTransaction',
-          smartTransactionListener,
-        );
-        expect(notificationManager._smartTransactionListeners.size).toBe(0);
-      });
-
-      it('does not accumulate smart transaction listeners across many finished non-STX transactions', () => {
+      it('does not accumulate subscriptions across many finished non-STX transactions', () => {
         const count = 25;
-        mockTransactionController.state.transactions = Array.from(
-          { length: count },
-          (_, i) => ({
-            ...originalTransactions[0],
-            id: `tx-${i}`,
-            txParams: { nonce: `0x${(i + 1).toString(16)}`, from: '0x123' },
-          }),
+        for (let i = 0; i < count; i++) {
+          watch(`tx-${i}`, `0x${(i + 1).toString(16)}`);
+        }
+        expect(notificationManager._watchedTransactionSubscriptions.size).toBe(
+          count,
         );
 
         for (let i = 0; i < count; i++) {
-          notificationManager.watchSubmittedTransaction({
-            id: `tx-${i}`,
-            txParams: { nonce: `0x${(i + 1).toString(16)}` },
-            silent: false,
-          });
+          publish(FAILED_EVENT, failedPayload(`tx-${i}`, `0x${(i + 1).toString(16)}`));
         }
-        expect(notificationManager._smartTransactionListeners.size).toBe(count);
 
-        for (let i = 0; i < count; i++) {
-          getFailedHandler(i)({
-            id: `tx-${i}`,
-            txParams: { nonce: `0x${(i + 1).toString(16)}` },
-            status: 'failed',
-          });
-        }
-        jest.advanceTimersByTime(2000);
-
-        const unsubscribedListeners = mockControllerMessenger.tryUnsubscribe.mock.calls
-          .filter(
-            ([eventName]) =>
-              eventName === 'SmartTransactionsController:smartTransaction',
-          )
-          .map(([, listener]) => listener);
+        const unsubscribedListeners = getUnsubscribedHandlers(STX_EVENT);
         for (let i = 0; i < count; i++) {
           expect(unsubscribedListeners).toContain(getSmartTransactionListener(i));
         }
-        expect(notificationManager._smartTransactionListeners.size).toBe(0);
+        expect(notificationManager._watchedTransactionSubscriptions.size).toBe(0);
       });
 
       it('forgets the listener when it unsubscribes itself on a terminal smart transaction event', async () => {
-        notificationManager.watchSubmittedTransaction({
-          id: '0x123',
-          txParams: { nonce: '0x1' },
-          silent: false,
-        });
+        watch('0x123');
+        const smartTransactionListener = getSmartTransactionListener();
 
-        await getSmartTransactionListener()({
+        await smartTransactionListener({
           status: SmartTransactionStatuses.SUCCESS,
           transactionId: '0x123',
         });
 
-        expect(notificationManager._smartTransactionListeners.size).toBe(0);
+        expect(
+          notificationManager._watchedTransactionSubscriptions
+            .get('0x123')
+            .has(smartTransactionListener),
+        ).toBe(false);
       });
 
       it('still shows the cancelled notification when the STX cancel event precedes the failed event', async () => {
         mockTransactionController.getTransactions.mockReturnValue([
           { id: '0x123', txParams: { nonce: '0x1' } },
         ]);
-        notificationManager.watchSubmittedTransaction({
-          id: '0x123',
-          txParams: { nonce: '0x1' },
-          silent: false,
-        });
+        watch('0x123');
 
         await getSmartTransactionListener()({
           status: SmartTransactionStatuses.CANCELLED,
           transactionId: '0x123',
         });
-        getFailedHandler()({
-          id: '0x123',
-          txParams: { nonce: '0x1' },
-          status: 'failed',
-        });
-        jest.advanceTimersByTime(2000);
+        publish(FAILED_EVENT, failedPayload('0x123'));
 
         expect(showNotificationSpy).toHaveBeenCalledWith({
           type: 'cancelled',
@@ -502,7 +497,7 @@ describe('NotificationManager', () => {
           transaction: { id: '0x123' },
           duration: 5000,
         });
-        expect(notificationManager._smartTransactionListeners.size).toBe(0);
+        expect(notificationManager._watchedTransactionSubscriptions.size).toBe(0);
       });
     });
   });

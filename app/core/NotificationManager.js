@@ -117,9 +117,9 @@ class NotificationManager {
   _transactionSpeedupListener;
 
   /**
-   * Sets of SmartTransactionsController:smartTransaction listeners keyed by watched transaction id
+   * Per-transaction messenger subscriptions (handler -> event name) keyed by watched transaction id
    */
-  _smartTransactionListeners = new Map();
+  _watchedTransactionSubscriptions = new Map();
 
   _handleAppStateChange = (appState) => {
     this._backgroundMode = appState === 'background';
@@ -130,18 +130,29 @@ class NotificationManager {
     this.goTo('TransactionsHome');
   };
 
-  _removeListeners = (transactionId) => {
-    const smartTransactionListeners =
-      this._smartTransactionListeners.get(transactionId);
-    if (smartTransactionListeners) {
-      smartTransactionListeners.forEach((listener) =>
-        Engine.controllerMessenger.tryUnsubscribe(
-          'SmartTransactionsController:smartTransaction',
-          listener,
-        ),
-      );
-      this._smartTransactionListeners.delete(transactionId);
+  _addWatchedTransactionSubscription = (transactionId, eventName, handler) => {
+    if (!this._watchedTransactionSubscriptions.has(transactionId)) {
+      this._watchedTransactionSubscriptions.set(transactionId, new Map());
     }
+    this._watchedTransactionSubscriptions
+      .get(transactionId)
+      .set(handler, eventName);
+  };
+
+  _removeWatchedTransactionSubscriptions = (transactionId) => {
+    const subscriptions =
+      this._watchedTransactionSubscriptions.get(transactionId);
+    if (!subscriptions) {
+      return;
+    }
+    this._watchedTransactionSubscriptions.delete(transactionId);
+    subscriptions.forEach((eventName, handler) =>
+      Engine.controllerMessenger.tryUnsubscribe(eventName, handler),
+    );
+  };
+
+  _removeListeners = (transactionId) => {
+    this._removeWatchedTransactionSubscriptions(transactionId);
 
     Engine.controllerMessenger.tryUnsubscribe(
       'TransactionController:transactionConfirmed',
@@ -412,9 +423,14 @@ class NotificationManager {
         'SmartTransactionsController:smartTransaction',
         smartTransactionListener,
       );
-      const listeners = this._smartTransactionListeners.get(transaction.id);
-      if (listeners?.delete(smartTransactionListener) && !listeners.size) {
-        this._smartTransactionListeners.delete(transaction.id);
+      const subscriptions = this._watchedTransactionSubscriptions.get(
+        transaction.id,
+      );
+      if (
+        subscriptions?.delete(smartTransactionListener) &&
+        !subscriptions.size
+      ) {
+        this._watchedTransactionSubscriptions.delete(transaction.id);
       }
       if (smartTransaction.status !== SmartTransactionStatuses.CANCELLED) {
         // If the smart transaction is not cancelled, notifications are already handled.
@@ -438,12 +454,34 @@ class NotificationManager {
       'SmartTransactionsController:smartTransaction',
       smartTransactionListener,
     );
-    if (!this._smartTransactionListeners.has(transaction.id)) {
-      this._smartTransactionListeners.set(transaction.id, new Set());
-    }
-    this._smartTransactionListeners
-      .get(transaction.id)
-      .add(smartTransactionListener);
+    this._addWatchedTransactionSubscription(
+      transaction.id,
+      'SmartTransactionsController:smartTransaction',
+      smartTransactionListener,
+    );
+
+    // Release this transaction's subscriptions once it is final, independently of the
+    // shared notification handlers above, which overlapping sends overwrite.
+    const removeWatchedTransactionSubscriptions = () =>
+      this._removeWatchedTransactionSubscriptions(transaction.id);
+    this._addWatchedTransactionSubscription(
+      transaction.id,
+      'TransactionController:transactionConfirmed',
+      Engine.controllerMessenger.subscribeOnceIf(
+        'TransactionController:transactionConfirmed',
+        removeWatchedTransactionSubscriptions,
+        (transactionMeta) => transactionMeta?.id === transaction.id,
+      ),
+    );
+    this._addWatchedTransactionSubscription(
+      transaction.id,
+      'TransactionController:transactionFailed',
+      Engine.controllerMessenger.subscribeOnceIf(
+        'TransactionController:transactionFailed',
+        removeWatchedTransactionSubscriptions,
+        (payload) => payload?.transactionMeta?.id === transaction.id,
+      ),
+    );
   }
 
   /**
