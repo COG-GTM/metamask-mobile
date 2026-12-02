@@ -77,7 +77,12 @@ export interface EditGasFee1559Props {
     [key: string]: unknown;
   };
   extendOptions?: Record<string, Record<string, unknown> | undefined>;
-  recommended?: { name?: string; render?: React.ReactNode };
+  recommended?: {
+    name?: string;
+    render?:
+      | React.ReactNode
+      | ((isSelected: boolean, disabled?: boolean) => React.ReactNode);
+  };
   warningMinimumEstimateOption?: string;
   suggestedEstimateOption?: string;
   onUpdatingValuesStart?: () => void;
