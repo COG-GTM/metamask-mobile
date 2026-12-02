@@ -7,7 +7,14 @@ import {
   EXPLORED,
 } from '../../constants/storage';
 
-export default function migrate(state) {
+interface MigrationState {
+  analytics?: {
+    enabled?: boolean;
+  };
+}
+
+export default function migrate(persistedState: unknown) {
+  const state = persistedState as MigrationState;
   state.analytics?.enabled
     ? DefaultPreference.set(METRICS_OPT_IN, AGREED)
     : DefaultPreference.set(METRICS_OPT_IN, DENIED);

@@ -1,6 +1,20 @@
 import { ETHERSCAN_SUPPORTED_CHAIN_IDS } from '@metamask/preferences-controller';
 
-export default function migrate(state) {
+interface MigrationState {
+  privacy?: {
+    thirdPartyApiMode?: boolean;
+  };
+  engine?: {
+    backgroundState?: {
+      PreferencesController?: {
+        showIncomingTransactions?: Record<string, boolean>;
+      };
+    };
+  };
+}
+
+export default function migrate(persistedState: unknown) {
+  const state = persistedState as MigrationState;
   try {
     Object.values(ETHERSCAN_SUPPORTED_CHAIN_IDS).forEach((hexChainId) => {
       const thirdPartyApiMode = state?.privacy?.thirdPartyApiMode ?? true;
