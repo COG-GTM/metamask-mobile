@@ -1,8 +1,14 @@
 import React from 'react';
 import { shallow } from 'enzyme';
-import ManualBackupStep2 from './';
+import ManualBackupStep2Connected from './';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
+
+// Fixtures render the screen without navigation, as in the JS tests
+const ManualBackupStep2 =
+  ManualBackupStep2Connected as unknown as React.ComponentType<{
+    route: unknown;
+  }>;
 
 const mockStore = configureMockStore();
 const initialState = {

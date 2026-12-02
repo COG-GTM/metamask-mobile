@@ -1,8 +1,13 @@
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
-import ErrorBoundary from './';
+import ErrorBoundaryConnected from './';
 import { MetricsEventBuilder } from '../../../core/Analytics/MetricsEventBuilder';
+
+// Fixtures render the component without its required props, as in the JS tests
+const ErrorBoundary = ErrorBoundaryConnected as unknown as React.ComponentType<
+  Record<string, unknown>
+>;
 
 const mockTrackEvent = jest.fn();
 const mockCreateEventBuilder = MetricsEventBuilder.createEventBuilder;

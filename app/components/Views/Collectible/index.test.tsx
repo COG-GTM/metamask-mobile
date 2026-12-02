@@ -1,12 +1,17 @@
 import React from 'react';
 import { shallow } from 'enzyme';
-import Collectible from '.';
+import CollectibleComponent from '.';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import { ThemeContext, mockTheme } from '../../../util/theme';
 import { act, render } from '@testing-library/react-native';
 import Engine from '../../../core/Engine';
+
+// fixtures only provide the navigation/route members exercised by these tests
+const Collectible = CollectibleComponent as unknown as React.ComponentType<
+  Record<string, unknown>
+>;
 
 jest.mock('../../../core/Engine', () => ({
   context: {
