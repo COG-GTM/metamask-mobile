@@ -15,7 +15,7 @@ export const getActiveConnectedDapp = (
   state: RootState,
 ): string[] | undefined => {
   const activeTabUrl = getActiveTabUrl(state);
-  if (!isUrl(activeTabUrl)) return [];
+  if (typeof activeTabUrl !== 'string' || !isUrl(activeTabUrl)) return [];
   try {
     const hostname = new URLParse(activeTabUrl).hostname;
     return getPermittedAccountsByHostname(
