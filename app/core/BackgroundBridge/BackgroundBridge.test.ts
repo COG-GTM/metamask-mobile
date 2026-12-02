@@ -202,7 +202,12 @@ describe('BackgroundBridge', () => {
   });
 
   describe('controller messenger subscriptions', () => {
-    const { controllerMessenger } = Engine;
+    interface LooseMessenger {
+      subscribe: (...args: unknown[]) => void;
+      unsubscribe: (...args: unknown[]) => void;
+    }
+    const controllerMessenger =
+      Engine.controllerMessenger as unknown as LooseMessenger;
     const originalSubscribe = controllerMessenger.subscribe;
     const originalUnsubscribe = controllerMessenger.unsubscribe;
 
@@ -213,14 +218,17 @@ describe('BackgroundBridge', () => {
     });
 
     it('unsubscribes every handler it subscribed when disconnected', () => {
-      controllerMessenger.subscribe = jest.fn();
-      controllerMessenger.unsubscribe = jest.fn();
+      const subscribe = jest.fn();
+      const unsubscribe = jest.fn();
+      controllerMessenger.subscribe = subscribe;
+      controllerMessenger.unsubscribe = unsubscribe;
       const bridge = setupBackgroundBridge('https://www.mock.io');
       bridge.port.emit = jest.fn();
 
-      const subscribed = controllerMessenger.subscribe.mock.calls.map(
-        ([eventType, handler]) => [eventType, handler],
-      );
+      const subscribed = subscribe.mock.calls.map(([eventType, handler]) => [
+        eventType,
+        handler,
+      ]);
       expect(subscribed.map(([eventType]) => eventType)).toEqual([
         AppConstants.NETWORK_STATE_CHANGE_EVENT,
         'PreferencesController:stateChange',
@@ -229,11 +237,11 @@ describe('BackgroundBridge', () => {
         'KeyringController:unlock',
         `${Engine.context.PermissionController.name}:stateChange`,
       ]);
-      expect(controllerMessenger.unsubscribe).not.toHaveBeenCalled();
+      expect(unsubscribe).not.toHaveBeenCalled();
 
       bridge.onDisconnect();
 
-      expect(controllerMessenger.unsubscribe.mock.calls).toEqual(subscribed);
+      expect(unsubscribe.mock.calls).toEqual(subscribed);
       expect(bridge.port.emit).toHaveBeenCalledWith('disconnect', {
         name: bridge.port.name,
         data: null,
@@ -241,21 +249,26 @@ describe('BackgroundBridge', () => {
     });
 
     it('does not unsubscribe twice when disconnected again', () => {
+      const unsubscribe = jest.fn();
       controllerMessenger.subscribe = jest.fn();
-      controllerMessenger.unsubscribe = jest.fn();
+      controllerMessenger.unsubscribe = unsubscribe;
       const bridge = setupBackgroundBridge('https://www.mock.io');
       bridge.port.emit = jest.fn();
 
       bridge.onDisconnect();
       bridge.onDisconnect();
 
-      expect(controllerMessenger.unsubscribe).toHaveBeenCalledTimes(6);
+      expect(unsubscribe).toHaveBeenCalledTimes(6);
     });
 
     it('stops reacting to controller events after disconnect', () => {
       const messenger = new Messenger();
-      controllerMessenger.subscribe = messenger.subscribe.bind(messenger);
-      controllerMessenger.unsubscribe = messenger.unsubscribe.bind(messenger);
+      const looseMessenger = messenger as unknown as LooseMessenger & {
+        publish: (...args: unknown[]) => void;
+      };
+      controllerMessenger.subscribe = looseMessenger.subscribe.bind(messenger);
+      controllerMessenger.unsubscribe =
+        looseMessenger.unsubscribe.bind(messenger);
       const onLock = jest.spyOn(BackgroundBridge.prototype, 'onLock');
       const onUnlock = jest.spyOn(BackgroundBridge.prototype, 'onUnlock');
       const permissionEvent = `${Engine.context.PermissionController.name}:stateChange`;
@@ -264,25 +277,30 @@ describe('BackgroundBridge', () => {
       const notifySelectedAddressChanged = jest
         .spyOn(bridge, 'notifySelectedAddressChanged')
         .mockResolvedValue(undefined);
-      jest
-        .spyOn(bridge, 'getState')
-        .mockReturnValue({ selectedAddress: '0x0' });
+      jest.spyOn(bridge, 'getState').mockReturnValue({
+        isInitialized: true,
+        isUnlocked: true,
+        network: '1',
+        selectedAddress: '0x0',
+      });
       const emit = jest.spyOn(bridge, 'emit');
-      const publishAll = (n) => {
-        messenger.publish(AppConstants.NETWORK_STATE_CHANGE_EVENT, {});
-        messenger.publish('PreferencesController:stateChange', {});
-        messenger.publish('SelectedNetworkController:stateChange', {});
-        messenger.publish('KeyringController:lock');
-        messenger.publish('KeyringController:unlock');
-        messenger.publish(
+      const publishAll = (n: number) => {
+        looseMessenger.publish(AppConstants.NETWORK_STATE_CHANGE_EVENT, {});
+        looseMessenger.publish('PreferencesController:stateChange', {});
+        looseMessenger.publish('SelectedNetworkController:stateChange', {});
+        looseMessenger.publish('KeyringController:lock');
+        looseMessenger.publish('KeyringController:unlock');
+        looseMessenger.publish(
           permissionEvent,
-          { subjects: { [bridge.channelId]: { n } } },
+          { subjects: { [bridge.channelId as string]: { n } } },
           [],
         );
       };
+      const updateCount = () =>
+        emit.mock.calls.filter(([event]) => event === 'update').length;
 
       publishAll(1);
-      expect(emit.mock.calls.filter(([e]) => e === 'update')).toHaveLength(3);
+      expect(updateCount()).toBe(3);
       expect(onLock).toHaveBeenCalledTimes(1);
       expect(onUnlock).toHaveBeenCalledTimes(1);
       expect(notifySelectedAddressChanged).toHaveBeenCalledTimes(1);
@@ -291,7 +309,7 @@ describe('BackgroundBridge', () => {
       emit.mockClear();
       publishAll(2);
 
-      expect(emit.mock.calls.filter(([e]) => e === 'update')).toHaveLength(0);
+      expect(updateCount()).toBe(0);
       expect(onLock).toHaveBeenCalledTimes(1);
       expect(onUnlock).toHaveBeenCalledTimes(1);
       expect(notifySelectedAddressChanged).toHaveBeenCalledTimes(1);

@@ -121,6 +121,7 @@ export class BackgroundBridge extends EventEmitter {
   lastChainIdSent: Hex;
   networkVersionSent: string;
   addressSent?: string;
+  controllerUnsubscribers: (() => void)[];
 
   constructor({
     webview,
@@ -196,46 +197,73 @@ export class BackgroundBridge extends EventEmitter {
       ),
     );
 
-    this.controllerSubscriptions = [];
+    this.controllerUnsubscribers = [];
+    const messenger = Engine.controllerMessenger;
 
-    this.subscribeToController(
+    messenger.subscribe(
       AppConstants.NETWORK_STATE_CHANGE_EVENT,
       this.sendStateUpdate,
     );
+    this.controllerUnsubscribers.push(() =>
+      messenger.unsubscribe(
+        AppConstants.NETWORK_STATE_CHANGE_EVENT,
+        this.sendStateUpdate,
+      ),
+    );
 
-    this.subscribeToController(
+    messenger.subscribe(
       'PreferencesController:stateChange',
       this.sendStateUpdate,
     );
+    this.controllerUnsubscribers.push(() =>
+      messenger.unsubscribe(
+        'PreferencesController:stateChange',
+        this.sendStateUpdate,
+      ),
+    );
 
-    this.subscribeToController(
+    messenger.subscribe(
       'SelectedNetworkController:stateChange',
       this.sendStateUpdate,
     );
-
-    this.subscribeToController(
-      'KeyringController:lock',
-      this.onLock.bind(this),
+    this.controllerUnsubscribers.push(() =>
+      messenger.unsubscribe(
+        'SelectedNetworkController:stateChange',
+        this.sendStateUpdate,
+      ),
     );
-    this.subscribeToController(
-      'KeyringController:unlock',
-      this.onUnlock.bind(this),
+
+    const onLock = this.onLock.bind(this);
+    messenger.subscribe('KeyringController:lock', onLock);
+    this.controllerUnsubscribers.push(() =>
+      messenger.unsubscribe('KeyringController:lock', onLock),
+    );
+
+    const onUnlock = this.onUnlock.bind(this);
+    messenger.subscribe('KeyringController:unlock', onUnlock);
+    this.controllerUnsubscribers.push(() =>
+      messenger.unsubscribe('KeyringController:unlock', onUnlock),
     );
 
     try {
       const pc = Engine.context.PermissionController;
-      this.subscribeToController(
-        `${pc.name}:stateChange`,
-        (subjectWithPermission) => {
-          DevLogger.log(
-            `PermissionController:stateChange event`,
-            subjectWithPermission,
-          );
-          // Inform dapp about updated permissions
-          const selectedAddress = this.getState().selectedAddress;
-          this.notifySelectedAddressChanged(selectedAddress);
-        },
+      const permissionEvent = `${pc.name}:stateChange` as const;
+      const onPermissionStateChange = (subjectWithPermission: unknown) => {
+        DevLogger.log(
+          `PermissionController:stateChange event`,
+          subjectWithPermission,
+        );
+        // Inform dapp about updated permissions
+        const selectedAddress = this.getState().selectedAddress;
+        this.notifySelectedAddressChanged(selectedAddress);
+      };
+      messenger.subscribe(
+        permissionEvent,
+        onPermissionStateChange,
         (state) => state.subjects[this.channelId as string],
+      );
+      this.controllerUnsubscribers.push(() =>
+        messenger.unsubscribe(permissionEvent, onPermissionStateChange),
       );
     } catch (err) {
       DevLogger.log(`Error in BackgroundBridge: ${err}`);
@@ -439,23 +467,14 @@ export class BackgroundBridge extends EventEmitter {
     this.port.emit('message', { name: msg.name, data: msg.data });
   };
 
-  subscribeToController(eventType, handler, selector) {
-    if (selector) {
-      Engine.controllerMessenger.subscribe(eventType, handler, selector);
-    } else {
-      Engine.controllerMessenger.subscribe(eventType, handler);
-    }
-    this.controllerSubscriptions.push({ eventType, handler });
-  }
-
   unsubscribeFromControllers() {
-    const subscriptions = this.controllerSubscriptions;
-    this.controllerSubscriptions = [];
-    subscriptions.forEach(({ eventType, handler }) => {
+    const unsubscribers = this.controllerUnsubscribers;
+    this.controllerUnsubscribers = [];
+    unsubscribers.forEach((unsubscribe) => {
       try {
-        Engine.controllerMessenger.unsubscribe(eventType, handler);
+        unsubscribe();
       } catch (err) {
-        DevLogger.log(`Error unsubscribing from ${eventType}: ${err}`);
+        DevLogger.log(`Error unsubscribing BackgroundBridge: ${err}`);
       }
     });
   }
