@@ -104,7 +104,12 @@ const RemoteImage = (props) => {
     }
   }, [props.source.uri, ipfsGateway]);
 
+  const isFullRatio = Boolean(props.isFullRatio);
+
   useEffect(() => {
+    // dimensions are only rendered for full-ratio images; skip the native measurement otherwise
+    if (!isFullRatio || !uri) return;
+
     const calculateImageDimensions = (imageWidth, imageHeight) => {
       const deviceWidth = Dimensions.get('window').width;
       const maxWidth = deviceWidth - 32;
@@ -136,7 +141,7 @@ const RemoteImage = (props) => {
         Logger.log('Failed to get image dimensions');
       },
     );
-  }, [uri]);
+  }, [uri, isFullRatio]);
 
   const NetworkBadgeSource = useCallback(() => {
     if (isTestNet(chainId)) return getTestNetImageByChainId(chainId);

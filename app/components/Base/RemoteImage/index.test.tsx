@@ -3,6 +3,7 @@ import { shallow } from 'enzyme';
 import RemoteImage from './';
 import { getFormattedIpfsUrl } from '@metamask/assets-controllers';
 import { act, render } from '@testing-library/react-native';
+import { Image } from 'react-native';
 import { useSelector } from 'react-redux';
 import { backgroundState } from '../../../util/test/initial-root-state';
 
@@ -92,5 +93,81 @@ describe('RemoteImage', () => {
     // eslint-disable-next-line no-empty-function
     await act(async () => {});
     expect(wrapper).toMatchSnapshot();
+  });
+
+  describe('Image.getSize measurement', () => {
+    const imageUri = 'https://example.com/nft.png';
+    let getSizeSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      getSizeSpy = jest
+        .spyOn(Image, 'getSize')
+        .mockImplementation((_uri, success) => success?.(400, 200));
+    });
+
+    afterEach(() => {
+      getSizeSpy.mockRestore();
+    });
+
+    it('does not measure the image when isFullRatio is not set', async () => {
+      render(<RemoteImage fadeIn isTokenImage source={{ uri: imageUri }} />);
+      // eslint-disable-next-line no-empty-function
+      await act(async () => {});
+
+      expect(getSizeSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not measure plain (non fadeIn) images', async () => {
+      render(<RemoteImage source={{ uri: imageUri }} />);
+      // eslint-disable-next-line no-empty-function
+      await act(async () => {});
+
+      expect(getSizeSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not measure when the resolved uri is empty', async () => {
+      mockGetFormattedIpfsUrl.mockRejectedValue(new Error('no gateway'));
+      render(
+        <RemoteImage
+          fadeIn
+          isTokenImage
+          isFullRatio
+          source={{
+            uri: 'ipfs://QmeE94srcYV9WwJb1p42eM4zncdLUai2N9zmMxxukoEQ23',
+          }}
+        />,
+      );
+      // eslint-disable-next-line no-empty-function
+      await act(async () => {});
+
+      expect(getSizeSpy).not.toHaveBeenCalled();
+    });
+
+    it('measures the image once and renders it with computed dimensions when isFullRatio is set', async () => {
+      const { UNSAFE_getAllByType } = render(
+        <RemoteImage
+          fadeIn
+          isTokenImage
+          isFullRatio
+          source={{ uri: imageUri }}
+        />,
+      );
+      // eslint-disable-next-line no-empty-function
+      await act(async () => {});
+
+      expect(getSizeSpy).toHaveBeenCalledTimes(1);
+      expect(getSizeSpy).toHaveBeenCalledWith(
+        imageUri,
+        expect.any(Function),
+        expect.any(Function),
+      );
+      const sizedImage = UNSAFE_getAllByType(Image).find(
+        (img) => img.props.source?.uri === imageUri && img.props.style?.width,
+      );
+      expect(sizedImage).toBeDefined();
+      expect(sizedImage?.props.style.width).toBeGreaterThan(
+        sizedImage?.props.style.height,
+      );
+    });
   });
 });
