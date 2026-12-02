@@ -28,12 +28,7 @@ export const selectTokenListArray = createDeepEqualSelector(
   tokenListToArray,
 );
 
-const selectERC20TokensByChainInternal = createDeepEqualSelector(
+export const selectERC20TokensByChain = createDeepEqualSelector(
   selectTokenListConstrollerState,
   (tokenListControllerState) => tokenListControllerState?.tokensChainsCache,
-);
-
-export const selectERC20TokensByChain = createDeepEqualSelector(
-  selectERC20TokensByChainInternal,
-  (tokensChainsCache) => tokensChainsCache,
 );
