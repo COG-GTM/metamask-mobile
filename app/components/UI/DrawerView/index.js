@@ -519,7 +519,18 @@ class DrawerView extends PureComponent {
     this.currentBalance = totalFiatBalance;
   }
 
-  async componentDidUpdate() {
+  isOnlyVisibilityChange(prevProps) {
+    if (prevProps.isVisible === this.props.isVisible) return false;
+    // withMetricsAwareness passes a new metrics object on every render
+    const ignoredKeys = ['isVisible', 'metrics'];
+    return Object.keys(this.props).every(
+      (key) => ignoredKeys.includes(key) || prevProps[key] === this.props[key],
+    );
+  }
+
+  async componentDidUpdate(prevProps) {
+    // Opening/closing the drawer was not an update before isVisible existed
+    if (this.isOnlyVisibilityChange(prevProps)) return;
     const route = findRouteNameFromNavigatorState(
       this.props.navigation.dangerouslyGetState().routes,
     );

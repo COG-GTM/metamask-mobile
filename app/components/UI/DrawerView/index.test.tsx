@@ -5,8 +5,9 @@ import DrawerView from './';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import { MOCK_ACCOUNTS_CONTROLLER_STATE } from '../../../util/test/accountsControllerTestUtils';
 
-import { fireEvent } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
 import Modal from 'react-native-modal';
+import DeeplinkManager from '../../../core/DeeplinkManager/SharedDeeplinkManager';
 
 jest.mock('react-native-share', () => ({
   open: jest.fn(() => Promise.resolve()),
@@ -188,7 +189,7 @@ describe('DrawerView - Extended Coverage', () => {
       expect(mockGetTotalEvmFiatAccountBalance).toHaveBeenCalledTimes(1);
     });
 
-    it('still shows the protect wallet modal when the wallet holds funds', () => {
+    it('still shows the protect wallet modal when the wallet holds funds', async () => {
       mockGetTotalEvmFiatAccountBalance.mockReturnValue({
         ethFiat: 10,
         tokenFiat: 0,
@@ -211,6 +212,19 @@ describe('DrawerView - Extended Coverage', () => {
       rerender(<DrawerView {...props} isVisible={false} chainId="0x1" />);
 
       expect(getProtectModal()?.props.isVisible).toBe(true);
+
+      const getPendingDeeplink = jest.mocked(
+        DeeplinkManager.getPendingDeeplink,
+      );
+      await act(async () => undefined);
+      getPendingDeeplink.mockClear();
+      rerender(<DrawerView {...props} isVisible chainId="0x1" />);
+      rerender(<DrawerView {...props} isVisible={false} chainId="0x1" />);
+      await act(async () => undefined);
+
+      expect(getProtectModal()?.props.isVisible).toBe(true);
+      // componentDidUpdate (protect-wallet impression, deeplinks) skips visibility-only updates
+      expect(getPendingDeeplink).not.toHaveBeenCalled();
       mockGetTotalEvmFiatAccountBalance.mockReturnValue({
         ethFiat: 0,
         tokenFiat: 0,
