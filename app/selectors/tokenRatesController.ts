@@ -44,15 +44,76 @@ export const selectTokenMarketData = createSelector(
     tokenRatesControllerState.marketData,
 );
 
+type TokenMarketData = TokenRatesControllerState['marketData'];
+type ChainMarketData = TokenMarketData[Hex];
+type ChainMarketPriceData = Record<Hex, { price: number }>;
+type TokenMarketPriceData = Record<Hex, ChainMarketPriceData>;
+
+/**
+ * Checks whether a chain's previous price-only projection can be reused:
+ * both must have exactly the same token addresses and the same price per token.
+ * @param chainMarketData - current market data for one chain
+ * @param chainPriceData - previous `{ price }` projection for the same chain
+ * @returns true when the projection would be identical to `chainPriceData`
+ */
+const hasSamePrices = (
+  chainMarketData: ChainMarketData,
+  chainPriceData: ChainMarketPriceData,
+) => {
+  const tokenAddresses = Object.keys(chainMarketData ?? {}) as Hex[];
+  if (tokenAddresses.length !== Object.keys(chainPriceData).length) {
+    return false;
+  }
+  return tokenAddresses.every(
+    (tokenAddress) =>
+      tokenAddress in chainPriceData &&
+      chainPriceData[tokenAddress].price ===
+        chainMarketData[tokenAddress]?.price,
+  );
+};
+
+/**
+ * Creates a projector that strips marketData down to `{ price }` per token
+ * while reusing the previous per-chain output for chains whose prices did not
+ * change, so a price poll only allocates for the chains it actually changed.
+ * The top-level object is still new on every recompute so subscribers render
+ * exactly as often as before.
+ * @returns projector from marketData to price-only market data
+ */
+export const createTokenMarketPriceDataProjector = () => {
+  let previousMarketData: TokenMarketData = {};
+  let previousPriceData: TokenMarketPriceData = {};
+
+  return (marketData: TokenMarketData): TokenMarketPriceData => {
+    const chainIds = Object.keys(marketData ?? {}) as Hex[];
+
+    const nextPriceData = {} as TokenMarketPriceData;
+    for (const chainId of chainIds) {
+      const chainMarketData = marketData[chainId];
+      const previousChainPriceData = previousPriceData[chainId];
+      const canReuse =
+        previousChainPriceData !== undefined &&
+        (chainMarketData === previousMarketData[chainId] ||
+          hasSamePrices(chainMarketData, previousChainPriceData));
+
+      if (canReuse) {
+        nextPriceData[chainId] = previousChainPriceData;
+      } else {
+        nextPriceData[chainId] = mapValues(chainMarketData, (tokenInfo) => ({
+          price: tokenInfo?.price,
+        }));
+      }
+    }
+
+    previousMarketData = marketData;
+    previousPriceData = nextPriceData;
+    return nextPriceData;
+  };
+};
+
 export const selectTokenMarketPriceData = createDeepEqualSelector(
   [selectTokenMarketData],
-  (marketData) => {
-    const marketPriceData = mapValues(marketData, (tokenData) =>
-      mapValues(tokenData, (tokenInfo) => ({ price: tokenInfo?.price })),
-    );
-
-    return marketPriceData;
-  },
+  createTokenMarketPriceDataProjector(),
 );
 
 export const selectTokenMarketDataByChainId = createSelector(
