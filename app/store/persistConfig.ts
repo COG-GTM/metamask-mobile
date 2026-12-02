@@ -16,7 +16,14 @@ const STORAGE_DEBOUNCE_DELAY = 200;
 
 let lastWrite: Promise<void> = Promise.resolve();
 
-// Chain writes so a flushed write never overlaps one that is still in flight
+/**
+ * Writes a persisted value after any write already in flight has settled,
+ * so a flushed write never overlaps an earlier one for the same file.
+ *
+ * @param key - Storage key to write.
+ * @param value - Serialized state to write.
+ * @returns Promise that settles when this write has completed.
+ */
 const writeToStorage = (key: string, value: string) => {
   lastWrite = lastWrite
     .catch(() => undefined)
