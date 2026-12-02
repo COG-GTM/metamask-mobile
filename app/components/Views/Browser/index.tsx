@@ -69,7 +69,7 @@ interface BrowserTabItem {
 }
 
 interface BrowserRouteParams {
-  url?: string;
+  url?: string | null;
   linkType?: string;
   existingTabId?: number;
   newTabUrl?: string;
