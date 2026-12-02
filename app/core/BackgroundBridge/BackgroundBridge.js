@@ -127,34 +127,35 @@ export class BackgroundBridge extends EventEmitter {
       ),
     );
 
-    Engine.controllerMessenger.subscribe(
+    this.controllerSubscriptions = [];
+
+    this.subscribeToController(
       AppConstants.NETWORK_STATE_CHANGE_EVENT,
       this.sendStateUpdate,
     );
 
-    Engine.controllerMessenger.subscribe(
+    this.subscribeToController(
       'PreferencesController:stateChange',
       this.sendStateUpdate,
     );
 
-    Engine.controllerMessenger.subscribe(
+    this.subscribeToController(
       'SelectedNetworkController:stateChange',
       this.sendStateUpdate,
     );
 
-    Engine.controllerMessenger.subscribe(
+    this.subscribeToController(
       'KeyringController:lock',
       this.onLock.bind(this),
     );
-    Engine.controllerMessenger.subscribe(
+    this.subscribeToController(
       'KeyringController:unlock',
       this.onUnlock.bind(this),
     );
 
     try {
       const pc = Engine.context.PermissionController;
-      const controllerMessenger = Engine.controllerMessenger;
-      controllerMessenger.subscribe(
+      this.subscribeToController(
         `${pc.name}:stateChange`,
         (subjectWithPermission) => {
           DevLogger.log(
@@ -365,16 +366,30 @@ export class BackgroundBridge extends EventEmitter {
     this.port.emit('message', { name: msg.name, data: msg.data });
   };
 
+  subscribeToController(eventType, handler, selector) {
+    if (selector) {
+      Engine.controllerMessenger.subscribe(eventType, handler, selector);
+    } else {
+      Engine.controllerMessenger.subscribe(eventType, handler);
+    }
+    this.controllerSubscriptions.push({ eventType, handler });
+  }
+
+  unsubscribeFromControllers() {
+    const subscriptions = this.controllerSubscriptions;
+    this.controllerSubscriptions = [];
+    subscriptions.forEach(({ eventType, handler }) => {
+      try {
+        Engine.controllerMessenger.unsubscribe(eventType, handler);
+      } catch (err) {
+        DevLogger.log(`Error unsubscribing from ${eventType}: ${err}`);
+      }
+    });
+  }
+
   onDisconnect = () => {
     this.disconnected = true;
-    Engine.controllerMessenger.unsubscribe(
-      AppConstants.NETWORK_STATE_CHANGE_EVENT,
-      this.sendStateUpdate,
-    );
-    Engine.controllerMessenger.unsubscribe(
-      'PreferencesController:stateChange',
-      this.sendStateUpdate,
-    );
+    this.unsubscribeFromControllers();
 
     this.port.emit('disconnect', { name: this.port.name, data: null });
   };

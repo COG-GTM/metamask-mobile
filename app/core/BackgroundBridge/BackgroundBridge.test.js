@@ -5,6 +5,8 @@ import { createEip1193MethodMiddleware } from '../RPCMethods/createEip1193Method
 import createEthAccountsMethodMiddleware from '../RPCMethods/createEthAccountsMethodMiddleware';
 import { getPermittedAccounts } from '../Permissions';
 import { getCaip25PermissionFromLegacyPermissions } from '../../util/permissions';
+import { Messenger } from '@metamask/base-controller';
+import AppConstants from '../AppConstants';
 
 jest.mock('../../util/permissions', () => ({
   getCaip25PermissionFromLegacyPermissions: jest.fn(),
@@ -189,6 +191,103 @@ describe('BackgroundBridge', () => {
       // Assert getAccounts
       ethAccountsMethodMiddlewareHooks.getAccounts();
       expect(getPermittedAccounts).toHaveBeenCalledWith(bridge.channelId);
+    });
+  });
+
+  describe('controller messenger subscriptions', () => {
+    const { controllerMessenger } = Engine;
+    const originalSubscribe = controllerMessenger.subscribe;
+    const originalUnsubscribe = controllerMessenger.unsubscribe;
+
+    afterEach(() => {
+      controllerMessenger.subscribe = originalSubscribe;
+      controllerMessenger.unsubscribe = originalUnsubscribe;
+      jest.restoreAllMocks();
+    });
+
+    it('unsubscribes every handler it subscribed when disconnected', () => {
+      controllerMessenger.subscribe = jest.fn();
+      controllerMessenger.unsubscribe = jest.fn();
+      const bridge = setupBackgroundBridge('https://www.mock.io');
+      bridge.port.emit = jest.fn();
+
+      const subscribed = controllerMessenger.subscribe.mock.calls.map(
+        ([eventType, handler]) => [eventType, handler],
+      );
+      expect(subscribed.map(([eventType]) => eventType)).toEqual([
+        AppConstants.NETWORK_STATE_CHANGE_EVENT,
+        'PreferencesController:stateChange',
+        'SelectedNetworkController:stateChange',
+        'KeyringController:lock',
+        'KeyringController:unlock',
+        `${Engine.context.PermissionController.name}:stateChange`,
+      ]);
+      expect(controllerMessenger.unsubscribe).not.toHaveBeenCalled();
+
+      bridge.onDisconnect();
+
+      expect(controllerMessenger.unsubscribe.mock.calls).toEqual(subscribed);
+      expect(bridge.port.emit).toHaveBeenCalledWith('disconnect', {
+        name: bridge.port.name,
+        data: null,
+      });
+    });
+
+    it('does not unsubscribe twice when disconnected again', () => {
+      controllerMessenger.subscribe = jest.fn();
+      controllerMessenger.unsubscribe = jest.fn();
+      const bridge = setupBackgroundBridge('https://www.mock.io');
+      bridge.port.emit = jest.fn();
+
+      bridge.onDisconnect();
+      bridge.onDisconnect();
+
+      expect(controllerMessenger.unsubscribe).toHaveBeenCalledTimes(6);
+    });
+
+    it('stops reacting to controller events after disconnect', () => {
+      const messenger = new Messenger();
+      controllerMessenger.subscribe = messenger.subscribe.bind(messenger);
+      controllerMessenger.unsubscribe = messenger.unsubscribe.bind(messenger);
+      const onLock = jest.spyOn(BackgroundBridge.prototype, 'onLock');
+      const onUnlock = jest.spyOn(BackgroundBridge.prototype, 'onUnlock');
+      const permissionEvent = `${Engine.context.PermissionController.name}:stateChange`;
+      const bridge = setupBackgroundBridge('https://www.mock.io');
+      bridge.port.emit = jest.fn();
+      const notifySelectedAddressChanged = jest
+        .spyOn(bridge, 'notifySelectedAddressChanged')
+        .mockResolvedValue(undefined);
+      jest
+        .spyOn(bridge, 'getState')
+        .mockReturnValue({ selectedAddress: '0x0' });
+      const emit = jest.spyOn(bridge, 'emit');
+      const publishAll = (n) => {
+        messenger.publish(AppConstants.NETWORK_STATE_CHANGE_EVENT, {});
+        messenger.publish('PreferencesController:stateChange', {});
+        messenger.publish('SelectedNetworkController:stateChange', {});
+        messenger.publish('KeyringController:lock');
+        messenger.publish('KeyringController:unlock');
+        messenger.publish(
+          permissionEvent,
+          { subjects: { [bridge.channelId]: { n } } },
+          [],
+        );
+      };
+
+      publishAll(1);
+      expect(emit.mock.calls.filter(([e]) => e === 'update')).toHaveLength(3);
+      expect(onLock).toHaveBeenCalledTimes(1);
+      expect(onUnlock).toHaveBeenCalledTimes(1);
+      expect(notifySelectedAddressChanged).toHaveBeenCalledTimes(1);
+
+      bridge.onDisconnect();
+      emit.mockClear();
+      publishAll(2);
+
+      expect(emit.mock.calls.filter(([e]) => e === 'update')).toHaveLength(0);
+      expect(onLock).toHaveBeenCalledTimes(1);
+      expect(onUnlock).toHaveBeenCalledTimes(1);
+      expect(notifySelectedAddressChanged).toHaveBeenCalledTimes(1);
     });
   });
 });
