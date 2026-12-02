@@ -13,6 +13,13 @@ import SmartTransactionsController from '@metamask/smart-transactions-controller
 // eslint-disable-next-line import/no-namespace
 import * as environment from '../environment';
 import type { BaseControllerMessenger } from '../../core/Engine';
+import { Messenger } from '@metamask/base-controller';
+import type { SmartTransaction } from '@metamask/smart-transactions-controller/dist/types';
+
+interface SmartTransactionConfirmationDoneEvent {
+  type: 'SmartTransactionsController:smartTransactionConfirmationDone';
+  payload: [SmartTransaction];
+}
 
 describe('Smart Transactions utils', () => {
   describe('getTransactionType', () => {
@@ -385,6 +392,7 @@ describe('Smart Transactions utils', () => {
       } as unknown as SmartTransactionsController;
       controllerMessenger = {
         subscribe: jest.fn(),
+        unsubscribe: jest.fn(),
       } as unknown as BaseControllerMessenger;
     });
 
@@ -454,6 +462,158 @@ describe('Smart Transactions utils', () => {
         smart_transaction_timed_out: true,
         smart_transaction_proxied: false,
       });
+    });
+
+    it('unsubscribes the confirmation done listener and clears the timeout once the event fires', async () => {
+      jest.useFakeTimers();
+      try {
+        const transactionMeta = { hash: '0x123' } as TransactionMeta;
+        const smartTransaction = {
+          statusMetadata: { timedOut: false, proxied: true },
+        };
+        (
+          smartTransactionsController.getSmartTransactionByMinedTxHash as jest.Mock
+        ).mockReturnValue(undefined);
+
+        const resultPromise = getSmartTransactionMetricsProperties(
+          smartTransactionsController,
+          transactionMeta,
+          true,
+          controllerMessenger,
+        );
+
+        const subscribeMock = controllerMessenger.subscribe as jest.Mock;
+        expect(subscribeMock).toHaveBeenCalledTimes(1);
+        const [eventType, handler] = subscribeMock.mock.calls[0];
+        expect(eventType).toBe(
+          'SmartTransactionsController:smartTransactionConfirmationDone',
+        );
+        expect(jest.getTimerCount()).toBe(1);
+
+        handler(smartTransaction);
+
+        expect(await resultPromise).toEqual({
+          smart_transaction_timed_out: false,
+          smart_transaction_proxied: true,
+        });
+        expect(controllerMessenger.unsubscribe).toHaveBeenCalledTimes(1);
+        expect(controllerMessenger.unsubscribe).toHaveBeenCalledWith(
+          'SmartTransactionsController:smartTransactionConfirmationDone',
+          handler,
+        );
+        expect(jest.getTimerCount()).toBe(0);
+
+        handler(smartTransaction);
+        expect(controllerMessenger.unsubscribe).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('unsubscribes the confirmation done listener when the wait times out', async () => {
+      jest.useFakeTimers();
+      try {
+        const transactionMeta = { hash: '0x123' } as TransactionMeta;
+        (
+          smartTransactionsController.getSmartTransactionByMinedTxHash as jest.Mock
+        ).mockReturnValue(undefined);
+
+        const resultPromise = getSmartTransactionMetricsProperties(
+          smartTransactionsController,
+          transactionMeta,
+          true,
+          controllerMessenger,
+        );
+        const [, handler] = (controllerMessenger.subscribe as jest.Mock).mock
+          .calls[0];
+
+        jest.advanceTimersByTime(10000);
+
+        expect(await resultPromise).toEqual({});
+        expect(controllerMessenger.unsubscribe).toHaveBeenCalledTimes(1);
+        expect(controllerMessenger.unsubscribe).toHaveBeenCalledWith(
+          'SmartTransactionsController:smartTransactionConfirmationDone',
+          handler,
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('leaves no confirmation done listeners on a real messenger after repeated waits', async () => {
+      const messenger = new Messenger<
+        never,
+        SmartTransactionConfirmationDoneEvent
+      >();
+      const subscribeSpy = jest.spyOn(messenger, 'subscribe');
+      const unsubscribeSpy = jest.spyOn(messenger, 'unsubscribe');
+      const smartTransaction = {
+        statusMetadata: { timedOut: false, proxied: false },
+      } as unknown as SmartTransaction;
+      (
+        smartTransactionsController.getSmartTransactionByMinedTxHash as jest.Mock
+      ).mockReturnValue(undefined);
+
+      for (let i = 0; i < 5; i++) {
+        const resultPromise = getSmartTransactionMetricsProperties(
+          smartTransactionsController,
+          { hash: `0x${i}` } as TransactionMeta,
+          true,
+          messenger as unknown as BaseControllerMessenger,
+        );
+        messenger.publish(
+          'SmartTransactionsController:smartTransactionConfirmationDone',
+          smartTransaction,
+        );
+        await resultPromise;
+      }
+
+      expect(subscribeSpy).toHaveBeenCalledTimes(5);
+      expect(unsubscribeSpy).toHaveBeenCalledTimes(5);
+      for (const [, leakedHandler] of subscribeSpy.mock.calls) {
+        expect(() =>
+          messenger.unsubscribe(
+            'SmartTransactionsController:smartTransactionConfirmationDone',
+            leakedHandler as (smartTransaction: SmartTransaction) => void,
+          ),
+        ).toThrow('Subscription not found');
+      }
+      const handler = jest.fn();
+      messenger.subscribe(
+        'SmartTransactionsController:smartTransactionConfirmationDone',
+        handler,
+      );
+      messenger.publish(
+        'SmartTransactionsController:smartTransactionConfirmationDone',
+        smartTransaction,
+      );
+      expect(handler).toHaveBeenCalledTimes(1);
+    });
+
+    it('still resolves after the timeout when subscriptions are cleared during the wait', async () => {
+      jest.useFakeTimers();
+      try {
+        const messenger = new Messenger<
+          never,
+          SmartTransactionConfirmationDoneEvent
+        >();
+        (
+          smartTransactionsController.getSmartTransactionByMinedTxHash as jest.Mock
+        ).mockReturnValue(undefined);
+
+        const resultPromise = getSmartTransactionMetricsProperties(
+          smartTransactionsController,
+          { hash: '0x123' } as TransactionMeta,
+          true,
+          messenger as unknown as BaseControllerMessenger,
+        );
+        messenger.clearSubscriptions();
+        jest.advanceTimersByTime(10000);
+
+        await expect(resultPromise).resolves.toEqual({});
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('returns empty object if smartTransaction is not found and waitForSmartTransaction is false', async () => {

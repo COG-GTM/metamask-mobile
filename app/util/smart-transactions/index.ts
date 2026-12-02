@@ -86,20 +86,43 @@ export const getShouldUpdateApprovalRequest = (
 ): boolean =>
   !mobileReturnTxHashAsap && (isDapp || isSend || isSwapTransaction);
 
-const waitForSmartTransactionConfirmationDone = (
+const SMART_TRANSACTION_CONFIRMATION_DONE_EVENT =
+  'SmartTransactionsController:smartTransactionConfirmationDone' as const;
+
+const waitForSmartTransactionConfirmationDone = async (
   controllerMessenger: BaseControllerMessenger,
-): Promise<SmartTransaction | undefined> =>
-  new Promise((resolve) => {
-    controllerMessenger.subscribe(
-      'SmartTransactionsController:smartTransactionConfirmationDone',
-      async (smartTransaction: SmartTransaction) => {
+): Promise<SmartTransaction | undefined> => {
+  let handleConfirmationDone:
+    | ((smartTransaction: SmartTransaction) => void)
+    | undefined;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await new Promise<SmartTransaction | undefined>((resolve) => {
+      handleConfirmationDone = (smartTransaction: SmartTransaction) => {
         resolve(smartTransaction);
-      },
-    );
-    setTimeout(() => {
-      resolve(undefined); // In a rare case we don't get the "smartTransactionConfirmationDone" event within 10 seconds, we resolve with undefined to continue.
-    }, TIMEOUT_FOR_SMART_TRANSACTION_CONFIRMATION_DONE_EVENT);
-  });
+      };
+      controllerMessenger.subscribe(
+        SMART_TRANSACTION_CONFIRMATION_DONE_EVENT,
+        handleConfirmationDone,
+      );
+      timeoutId = setTimeout(() => {
+        resolve(undefined); // In a rare case we don't get the "smartTransactionConfirmationDone" event within 10 seconds, we resolve with undefined to continue.
+      }, TIMEOUT_FOR_SMART_TRANSACTION_CONFIRMATION_DONE_EVENT);
+    });
+  } finally {
+    clearTimeout(timeoutId);
+    if (handleConfirmationDone) {
+      try {
+        controllerMessenger.unsubscribe(
+          SMART_TRANSACTION_CONFIRMATION_DONE_EVENT,
+          handleConfirmationDone,
+        );
+      } catch {
+        // The subscription may already be gone, e.g. after Engine teardown cleared all subscriptions.
+      }
+    }
+  }
+};
 
 export const getSmartTransactionMetricsProperties = async (
   smartTransactionsController: SmartTransactionsController,
