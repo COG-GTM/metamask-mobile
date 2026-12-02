@@ -1,4 +1,4 @@
-import { createMigrate, createTransform } from 'redux-persist';
+import { createMigrate, createTransform, Persistor } from 'redux-persist';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import FilesystemStorage from 'redux-persist-filesystem-storage';
 import autoMergeLevel2 from 'redux-persist/lib/stateReconciler/autoMergeLevel2';
@@ -13,13 +13,45 @@ import { getPersistentState } from '@metamask/base-controller';
 
 const TIMEOUT = 40000;
 const STORAGE_DEBOUNCE_DELAY = 200;
+const STORAGE_MAX_WRITE_DELAY = 1000;
 
-const debouncedSetItem = debounce(
-  async (key: string, value: string) =>
-    await FilesystemStorage.setItem(key, value, Device.isIos()),
-  STORAGE_DEBOUNCE_DELAY,
-  { leading: false, trailing: true },
-);
+const pendingWrites = new Map<string, string>();
+let activeWrite: Promise<void> | undefined;
+
+const drainPendingWrites = async () => {
+  try {
+    for (const [key, value] of pendingWrites) {
+      pendingWrites.delete(key);
+      await FilesystemStorage.setItem(key, value, Device.isIos());
+    }
+  } finally {
+    activeWrite = undefined;
+  }
+};
+
+/**
+ * Queues a persisted value for writing. Writes never overlap, and while one is
+ * in flight only the newest value per key is kept, so stale snapshots are
+ * never written ahead of the latest one.
+ *
+ * @param key - Storage key to write.
+ * @param value - Serialized state to write.
+ * @returns Promise that settles once this value, or a newer one, is written.
+ */
+const writeToStorage = (key: string, value: string) => {
+  pendingWrites.delete(key);
+  pendingWrites.set(key, value);
+  if (!activeWrite) {
+    activeWrite = drainPendingWrites();
+  }
+  return activeWrite;
+};
+
+const debouncedSetItem = debounce(writeToStorage, STORAGE_DEBOUNCE_DELAY, {
+  leading: false,
+  trailing: true,
+  maxWait: STORAGE_MAX_WRITE_DELAY,
+});
 
 const MigratedStorage = {
   async getItem(key: string) {
@@ -139,8 +171,19 @@ const persistConfig = {
   stateReconciler: autoMergeLevel2, // see "Merge Process" section for details.
   migrate: createMigrate(migrations, { debug: false }),
   timeout: TIMEOUT,
+  // Coalesce transform + serialization of changed keys to once per window
+  throttle: STORAGE_DEBOUNCE_DELAY,
   writeFailHandler: (error: Error) =>
     Logger.error(error, { message: 'Error persisting data' }), // Log error if saving state fails
+};
+
+/**
+ * Immediately serializes any queued state and writes it to storage,
+ * bypassing the persist throttle and storage write debounce.
+ */
+export const flushPersistedState = async (persistor: Persistor) => {
+  await persistor.flush();
+  await debouncedSetItem.flush();
 };
 
 export default persistConfig;
