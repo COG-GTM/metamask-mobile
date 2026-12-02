@@ -1,6 +1,5 @@
-import React, { PureComponent } from 'react';
+import React, { PureComponent, type ComponentType } from 'react';
 import MaterialIcon from 'react-native-vector-icons/MaterialIcons';
-import PropTypes from 'prop-types';
 import {
   StyleSheet,
   Text,
@@ -9,7 +8,11 @@ import {
   InteractionManager,
 } from 'react-native';
 import { fontStyles } from '../../../../../../../styles/common';
-import { connect } from 'react-redux';
+import { connect, type ConnectedProps } from 'react-redux';
+import type { Dispatch } from 'redux';
+import type { NavigationProp, ParamListBase } from '@react-navigation/native';
+import type { RootState } from '../../../../../../../reducers';
+import type { IWithMetricsAwarenessProps } from '../../../../../../hooks/useMetrics/withMetricsAwareness.types';
 import {
   isBN,
   weiToFiat,
@@ -20,6 +23,7 @@ import {
   BNToHex,
   hexToBN,
 } from '../../../../../../../util/number';
+import type BN from 'bnjs4';
 import { strings } from '../../../../../../../../locales/i18n';
 import {
   getTicker,
@@ -45,6 +49,7 @@ import { GAS_ESTIMATE_TYPES } from '@metamask/gas-fee-controller';
 import CustomNonce from '../../CustomNonce';
 import Logger from '../../../../../../../util/Logger';
 import { ThemeContext, mockTheme } from '../../../../../../../util/theme';
+import type { Colors, Theme } from '../../../../../../../util/theme/models';
 import AppConstants from '../../../../../../../core/AppConstants';
 import WarningMessage from '../../../SendFlow/WarningMessage';
 import {
@@ -61,7 +66,7 @@ import { getNetworkNonce } from '../../../../../../../util/transaction-controlle
 import { selectNativeCurrencyByChainId } from '../../../../../../../selectors/networkController';
 import { selectContractExchangeRatesByChainId } from '../../../../../../../selectors/tokenRatesController';
 
-const createStyles = (colors) =>
+const createStyles = (colors: Colors) =>
   StyleSheet.create({
     overviewAlert: {
       alignItems: 'center',
@@ -128,123 +133,95 @@ const createStyles = (colors) =>
     },
   });
 
+interface EIP1559GasData {
+  gasFeeMinNative: string;
+  gasFeeMinConversion: string;
+  gasFeeMaxNative: string;
+  gasFeeMaxConversion: string;
+  renderableGasFeeMinNative?: string;
+  renderableGasFeeMinConversion?: string;
+  renderableGasFeeMaxNative?: string;
+  renderableGasFeeMaxConversion?: string;
+  timeEstimate?: string;
+  timeEstimateColor?: string;
+  timeEstimateId?: string;
+}
+
+interface TransactionReviewInformationOwnProps {
+  /**
+   * Callback for transaction edition
+   */
+  edit?: () => void;
+  /**
+   * Hides or shows transaction data
+   */
+  toggleDataView?: () => void;
+  /**
+   * Whether or not basic gas estimates have been fetched
+   */
+  ready?: boolean;
+  /**
+   * Transaction error
+   */
+  error?: string | boolean;
+  /**
+   * True if transaction is over the available funds
+   */
+  over?: boolean;
+  /**
+   * Object that represents the navigator
+   */
+  navigation: NavigationProp<ParamListBase>;
+  /**
+   * Called when the cancel button is clicked
+   */
+  onCancelPress?: () => void;
+  gasEstimateType?: string;
+  EIP1559GasData: EIP1559GasData;
+  origin?: string;
+  /**
+   * Function to call when update animation starts
+   */
+  onUpdatingValuesStart?: () => void;
+  /**
+   * Function to call when update animation ends
+   */
+  onUpdatingValuesEnd?: () => void;
+  /**
+   * If the values should animate upon update or not
+   */
+  animateOnChange?: boolean;
+  /**
+   * Boolean to determine if the animation is happening
+   */
+  isAnimating?: boolean;
+  /**
+   * If it's a eip1559 network and dapp suggest legact gas then it should show a warning
+   */
+  originWarning?: boolean;
+  gasSelected?: string;
+  multiLayerL1FeeTotal?: string;
+}
+
+interface TransactionReviewInformationState {
+  toFocused: boolean;
+  amountError: string;
+  actionKey: string;
+  nonceModalVisible: boolean;
+}
+
+type TransactionReviewInformationProps = TransactionReviewInformationOwnProps &
+  IWithMetricsAwarenessProps &
+  ConnectedProps<typeof connector>;
+
 /**
  * PureComponent that supports reviewing a transaction information
  */
-class TransactionReviewInformation extends PureComponent {
-  static propTypes = {
-    /**
-     * ETH to current currency conversion rate
-     */
-    conversionRate: PropTypes.number,
-    /**
-     * Currency code of the currently-active currency
-     */
-    currentCurrency: PropTypes.string,
-    /**
-     * Transaction object associated with this transaction
-     */
-    transaction: PropTypes.object,
-    /**
-     * Object containing token exchange rates in the format address => exchangeRate
-     */
-    contractExchangeRates: PropTypes.object,
-    /**
-     * Callback for transaction edition
-     */
-    edit: PropTypes.func,
-    /**
-     * Current provider ticker
-     */
-    ticker: PropTypes.string,
-    /**
-     * ETH or fiat, depending on user setting
-     */
-    primaryCurrency: PropTypes.string,
-    /**
-     * Hides or shows transaction data
-     */
-    toggleDataView: PropTypes.func,
-    /**
-     * Whether or not basic gas estimates have been fetched
-     */
-    ready: PropTypes.bool,
-    /**
-     * Transaction error
-     */
-    error: PropTypes.oneOfType([PropTypes.string, PropTypes.bool]),
-    /**
-     * True if transaction is over the available funds
-     */
-    over: PropTypes.bool,
-    /**
-     * Object that represents the navigator
-     */
-    navigation: PropTypes.object,
-    /**
-     * Called when the cancel button is clicked
-     */
-    onCancelPress: PropTypes.func,
-    /**
-     * The chain ID for the current selected network
-     */
-    chainId: PropTypes.string,
-    /**
-     * ID of the global network client
-     */
-    networkClientId: PropTypes.string,
-    /**
-     * Indicates whether custom nonce should be shown in transaction editor
-     */
-    showCustomNonce: PropTypes.bool,
-    /**
-     * Set transaction nonce
-     */
-    setNonce: PropTypes.func,
-    /**
-     * Set proposed nonce (from network)
-     */
-    setProposedNonce: PropTypes.func,
-    gasEstimateType: PropTypes.string,
-    EIP1559GasData: PropTypes.object,
-    origin: PropTypes.string,
-    /**
-     * Function to call when update animation starts
-     */
-    onUpdatingValuesStart: PropTypes.func,
-    /**
-     * Function to call when update animation ends
-     */
-    onUpdatingValuesEnd: PropTypes.func,
-    /**
-     * If the values should animate upon update or not
-     */
-    animateOnChange: PropTypes.bool,
-    /**
-     * Boolean to determine if the animation is happening
-     */
-    isAnimating: PropTypes.bool,
-    /**
-     * If it's a eip1559 network and dapp suggest legact gas then it should show a warning
-     */
-    originWarning: PropTypes.bool,
-    gasSelected: PropTypes.string,
-    multiLayerL1FeeTotal: PropTypes.string,
-    /**
-     * Boolean that indicates if the network supports buy
-     */
-    isNativeTokenBuySupported: PropTypes.bool,
-    /**
-     * Metrics injected by withMetricsAwareness HOC
-     */
-    metrics: PropTypes.object,
-    /**
-     * Boolean that indicates if smart transaction should be used
-     */
-    shouldUseSmartTransaction: PropTypes.bool,
-  };
-
-  state = {
+class TransactionReviewInformation extends PureComponent<
+  TransactionReviewInformationProps,
+  TransactionReviewInformationState
+> {
+  state: TransactionReviewInformationState = {
     toFocused: false,
     amountError: '',
     actionKey: strings('transactions.tx_review_confirm'),
@@ -281,22 +258,26 @@ class TransactionReviewInformation extends PureComponent {
   };
 
   getTotalFiat = (
-    asset,
-    totalGas,
-    conversionRate,
-    exchangeRate,
-    currentCurrency,
-    amountToken,
+    asset: unknown,
+    totalGas: BN,
+    conversionRate: number,
+    exchangeRate: unknown,
+    currentCurrency: string,
+    amountToken: string,
   ) => {
     let total = 0;
     const gasFeeFiat = weiToFiatNumber(totalGas, conversionRate);
     const balanceFiat = balanceToFiatNumber(
       parseFloat(amountToken),
       conversionRate,
-      exchangeRate,
+      exchangeRate as number,
     );
     const base = Math.pow(10, 5);
-    total = ((parseFloat(gasFeeFiat) + parseFloat(balanceFiat)) * base) / base;
+    total =
+      ((parseFloat(gasFeeFiat as unknown as string) +
+        parseFloat(balanceFiat as unknown as string)) *
+        base) /
+      base;
     return `${total} ${currentCurrency}`;
   };
 
@@ -307,7 +288,10 @@ class TransactionReviewInformation extends PureComponent {
     try {
       navigation.navigate(...createBuyNavigationDetails());
     } catch (error) {
-      Logger.error(error, 'Navigation: Error when navigating to buy ETH.');
+      Logger.error(
+        error as Error,
+        'Navigation: Error when navigating to buy ETH.',
+      );
     }
 
     this.props.metrics.trackEvent(
@@ -322,7 +306,7 @@ class TransactionReviewInformation extends PureComponent {
     edit && edit();
   };
 
-  getRenderTotals = (totalGas, totalGasFiat) => {
+  getRenderTotals = (totalGas: BN, totalGasFiat?: string) => {
     const {
       transaction: { value, selectedAsset, assetType },
       currentCurrency,
@@ -354,7 +338,7 @@ class TransactionReviewInformation extends PureComponent {
         const totalFiat = this.getTotalFiat(
           selectedAsset,
           totalGas,
-          conversionRate,
+          conversionRate as number,
           conversionRateAsset,
           currentCurrency,
           amountToken,
@@ -373,12 +357,12 @@ class TransactionReviewInformation extends PureComponent {
       },
       default: () => [undefined, undefined],
     };
-    return totals[assetType] || totals.default;
+    return totals[assetType as keyof typeof totals] || totals.default;
   };
 
   isTestNetwork = () => {
     const { chainId } = this.props;
-    return isTestNet(chainId);
+    return isTestNet(chainId as string);
   };
 
   getRenderTotalsEIP1559 = ({
@@ -386,7 +370,7 @@ class TransactionReviewInformation extends PureComponent {
     gasFeeMinConversion,
     gasFeeMaxNative,
     gasFeeMaxConversion,
-  }) => {
+  }: EIP1559GasData) => {
     const {
       transaction: { value, selectedAsset, assetType },
       currentCurrency,
@@ -411,12 +395,12 @@ class TransactionReviewInformation extends PureComponent {
           value: value && BNToHex(value),
           nativeCurrency: ticker,
           currentCurrency,
-          conversionRate,
+          conversionRate: conversionRate as number,
           gasFeeMinConversion,
           gasFeeMinNative,
           gasFeeMaxNative,
           gasFeeMaxConversion,
-        });
+        } as Parameters<typeof calculateAmountsEIP1559>[0]);
 
         [
           renderableTotalMinNative,
@@ -449,12 +433,12 @@ class TransactionReviewInformation extends PureComponent {
           value: '0x0',
           nativeCurrency: ticker,
           currentCurrency,
-          conversionRate,
+          conversionRate: conversionRate as number,
           gasFeeMinConversion,
           gasFeeMinNative,
           gasFeeMaxNative,
           gasFeeMaxConversion,
-        });
+        } as Parameters<typeof calculateAmountsEIP1559>[0]);
 
         const tokenAmount = renderFromTokenMinimalUnit(
           value,
@@ -471,8 +455,8 @@ class TransactionReviewInformation extends PureComponent {
         ] = calculateERC20EIP1559({
           currentCurrency,
           nativeCurrency: ticker,
-          conversionRate,
-          exchangeRate,
+          conversionRate: conversionRate as number,
+          exchangeRate: exchangeRate as unknown as number,
           tokenAmount,
           totalMinConversion,
           totalMaxConversion,
@@ -497,12 +481,12 @@ class TransactionReviewInformation extends PureComponent {
           value: '0x0',
           nativeCurrency: ticker,
           currentCurrency,
-          conversionRate,
+          conversionRate: conversionRate as number,
           gasFeeMinConversion,
           gasFeeMinNative,
           gasFeeMaxNative,
           gasFeeMaxConversion,
-        });
+        } as Parameters<typeof calculateAmountsEIP1559>[0]);
 
         [
           renderableTotalMinNative,
@@ -535,7 +519,7 @@ class TransactionReviewInformation extends PureComponent {
       },
       default: () => [undefined, undefined],
     };
-    return totals[assetType] || totals.default;
+    return totals[assetType as keyof typeof totals] || totals.default;
   };
 
   onCancelPress = () => {
@@ -549,7 +533,9 @@ class TransactionReviewInformation extends PureComponent {
       this.onCancelPress();
       this.props.navigation.navigate(
         ...createBrowserNavDetails({
-          newTabUrl: TESTNET_FAUCETS[chainId],
+          newTabUrl: (TESTNET_FAUCETS as Record<string, string>)[
+            chainId as string
+          ],
           timestamp: Date.now(),
         }),
       );
@@ -569,7 +555,7 @@ class TransactionReviewInformation extends PureComponent {
       ready,
       chainId,
     } = this.props;
-    let host;
+    let host: string | undefined;
     if (origin) {
       host = new URL(origin).hostname;
     }
@@ -668,7 +654,7 @@ class TransactionReviewInformation extends PureComponent {
       shouldUseSmartTransaction,
     } = this.props;
     const { nonce } = this.props.transaction;
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const styles = createStyles(colors);
 
     const errorPress = this.isTestNetwork() ? this.goToFaucet : this.buyEth;
@@ -711,7 +697,8 @@ class TransactionReviewInformation extends PureComponent {
         )}
         {!!error && (
           <View style={styles.errorWrapper}>
-            {isTestNetworkWithFaucet(chainId) || isNativeTokenBuySupported ? (
+            {isTestNetworkWithFaucet(chainId as string) ||
+            isNativeTokenBuySupported ? (
               <TouchableOpacity onPress={errorPress}>
                 <Text style={styles.error}>{error}</Text>
                 {over && (
@@ -747,7 +734,7 @@ class TransactionReviewInformation extends PureComponent {
   }
 }
 
-const mapStateToProps = (state) => {
+const mapStateToProps = (state: RootState) => {
   const transaction = getNormalizedTxState(state);
   const chainId = transaction?.chainId;
   const networkClientId = transaction?.networkClientId;
@@ -770,14 +757,18 @@ const mapStateToProps = (state) => {
   };
 };
 
-const mapDispatchToProps = (dispatch) => ({
-  setNonce: (nonce) => dispatch(setNonce(nonce)),
-  setProposedNonce: (nonce) => dispatch(setProposedNonce(nonce)),
+const mapDispatchToProps = (dispatch: Dispatch) => ({
+  setNonce: (nonce: number) => dispatch(setNonce(nonce)),
+  setProposedNonce: (nonce: number) => dispatch(setProposedNonce(nonce)),
 });
 
 TransactionReviewInformation.contextType = ThemeContext;
 
-export default connect(
-  mapStateToProps,
-  mapDispatchToProps,
-)(withMetricsAwareness(TransactionReviewInformation));
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export default connector(
+  // withMetricsAwareness only declares the injected `metrics` prop and forwards the rest untyped
+  withMetricsAwareness(
+    TransactionReviewInformation as unknown as ComponentType<IWithMetricsAwarenessProps>,
+  ),
+);

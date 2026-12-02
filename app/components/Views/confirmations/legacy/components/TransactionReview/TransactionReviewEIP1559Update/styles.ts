@@ -1,7 +1,7 @@
 import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import type { Colors } from '../../../../../../../util/theme/models';
 
-interface TransactionReviewEIP1559UpdateStyles {
+export interface TransactionReviewEIP1559UpdateStyles {
   overview: (noMargin?: boolean) => ViewStyle;
   valuesContainer: ViewStyle;
   gasInfoContainer: ViewStyle;

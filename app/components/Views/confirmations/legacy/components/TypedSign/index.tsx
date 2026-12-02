@@ -267,7 +267,7 @@ class TypedSign extends PureComponent<TypedSignProps> {
         messageParams.data as string,
       );
       return this.renderTypedMessageV3(
-        sanitizedMessage as Record<string, unknown>,
+        sanitizedMessage as unknown as Record<string, unknown>,
       );
     }
   };

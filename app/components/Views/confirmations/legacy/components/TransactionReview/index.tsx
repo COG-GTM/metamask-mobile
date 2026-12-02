@@ -1,9 +1,18 @@
 import Eth from '@metamask/ethjs-query';
 import { withNavigation } from '@react-navigation/compat';
-import PropTypes from 'prop-types';
-import React, { PureComponent } from 'react';
-import { Animated, ScrollView, StyleSheet, View } from 'react-native';
-import { connect } from 'react-redux';
+import React, { PureComponent, type ComponentClass } from 'react';
+import {
+  Animated,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from 'react-native';
+import { connect, type ConnectedProps } from 'react-redux';
+import type { NavigationProp, ParamListBase } from '@react-navigation/native';
+import type { RootState } from '../../../../../../reducers';
+import type { IWithMetricsAwarenessProps } from '../../../../../hooks/useMetrics/withMetricsAwareness.types';
+import type { IQRState } from '../../../../../UI/QRHardware/types';
 import { strings } from '../../../../../../../locales/i18n';
 import { withMetricsAwareness } from '../../../../../../components/hooks/useMetrics';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
@@ -37,6 +46,7 @@ import {
   weiToFiat,
 } from '../../../../../../util/number';
 import { ThemeContext, mockTheme } from '../../../../../../util/theme';
+import type { Colors, Theme } from '../../../../../../util/theme/models';
 import {
   decodeTransferData,
   getNormalizedTxState,
@@ -62,9 +72,9 @@ import { selectContractExchangeRatesByChainId } from '../../../../../../selector
 import SmartTransactionsMigrationBanner from '../SmartTransactionsMigrationBanner/SmartTransactionsMigrationBanner';
 const POLLING_INTERVAL_ESTIMATED_L1_FEE = 30000;
 
-let intervalIdForEstimatedL1Fee;
+let intervalIdForEstimatedL1Fee: ReturnType<typeof setInterval> | undefined;
 
-const createStyles = (colors) =>
+const createStyles = (colors: Colors) =>
   StyleSheet.create({
     tabUnderlineStyle: {
       height: 2,
@@ -122,164 +132,103 @@ const createStyles = (colors) =>
     },
   });
 
+interface TransactionReviewOwnProps {
+  /**
+   * Callback triggered when this transaction is cancelled
+   */
+  onCancel?: () => void;
+  /**
+   * Called when a user changes modes
+   */
+  onModeChange?: (mode: string) => void;
+  /**
+   * Callback triggered when this transaction is confirmed
+   */
+  onConfirm?: () => void;
+  /**
+   * Whether the transaction was confirmed or not
+   */
+  transactionConfirmed?: boolean;
+  /**
+   * Transaction error
+   */
+  error?: string | boolean;
+  /**
+   * Whether or not basic gas estimates have been fetched
+   */
+  ready?: boolean;
+  /**
+   * Height of custom gas and data modal
+   */
+  customGasHeight?: number;
+  /**
+   * Initiates an animation
+   */
+  animate: (config: {
+    modalEndValue: number;
+    xTranslationName: string;
+    xTranslationEndValue: number;
+  }) => void;
+  /**
+   * Generates a transform style unique to the component
+   */
+  generateTransform: (
+    name: string,
+    range: number[],
+  ) => Animated.WithAnimatedValue<ViewStyle>;
+  /**
+   * Saves height of root view to state
+   */
+  saveTransactionReviewDataHeight?: (height: number) => void;
+  /**
+   * Hides component when animation not occurring
+   */
+  hideData?: boolean;
+  /**
+   * True if transaction is over the available funds
+   */
+  over?: boolean;
+  gasEstimateType?: string;
+  EIP1559GasData?: Record<string, unknown>;
+  onUpdatingValuesStart?: () => void;
+  onUpdatingValuesEnd?: () => void;
+  animateOnChange?: boolean;
+  isAnimating?: boolean;
+  dappSuggestedGas?: boolean;
+  /**
+   * Object that represents the navigator
+   */
+  navigation: NavigationProp<ParamListBase>;
+  dappSuggestedGasWarning?: boolean;
+  isSigningQRObject?: boolean;
+  QRState?: IQRState;
+  gasSelected?: string;
+}
+
+interface TransactionReviewState {
+  toFocused: boolean;
+  actionKey: string;
+  showHexData: unknown;
+  dataVisible: boolean;
+  assetAmount: string | undefined;
+  conversionRate: unknown;
+  fiatValue: string | undefined;
+  multiLayerL1FeeTotal: string;
+  approveTransaction?: boolean;
+}
+
+type TransactionReviewProps = TransactionReviewOwnProps &
+  IWithMetricsAwarenessProps &
+  ConnectedProps<typeof connector>;
+
 /**
  * PureComponent that supports reviewing a transaction
  */
-class TransactionReview extends PureComponent {
-  static propTypes = {
-    /**
-     * Callback triggered when this transaction is cancelled
-     */
-    onCancel: PropTypes.func,
-    /**
-     * Called when a user changes modes
-     */
-    onModeChange: PropTypes.func,
-    /**
-     * Callback triggered when this transaction is cancelled
-     */
-    onConfirm: PropTypes.func,
-    /**
-     * Indicates whether hex data should be shown in transaction editor
-     */
-    showHexData: PropTypes.bool,
-    /**
-     * Whether the transaction was confirmed or not
-     */
-    transactionConfirmed: PropTypes.bool,
-    /**
-     * Transaction object associated with this transaction
-     */
-    transaction: PropTypes.object,
-    /**
-     * Browser/tab information
-     */
-    browser: PropTypes.object,
-    /**
-     * ETH to current currency conversion rate
-     */
-    conversionRate: PropTypes.number,
-    /**
-     * Currency code of the currently-active currency
-     */
-    currentCurrency: PropTypes.string,
-    /**
-     * Object containing token exchange rates in the format address => exchangeRate
-     */
-    contractExchangeRates: PropTypes.object,
-    /**
-     * Array of ERC20 assets
-     */
-    tokens: PropTypes.array,
-    /**
-     * Current provider ticker
-     */
-    ticker: PropTypes.string,
-    /**
-     * Chain id
-     */
-    chainId: PropTypes.string,
-    /**
-     * ETH or fiat, depending on user setting
-     */
-    primaryCurrency: PropTypes.string,
-    /**
-     * Error blockaid transaction execution, undefined value signifies no error.
-     */
-    error: PropTypes.oneOfType([PropTypes.string, PropTypes.bool]),
-    /**
-     * Whether or not basic gas estimates have been fetched
-     */
-    ready: PropTypes.bool,
-    /**
-     * Height of custom gas and data modal
-     */
-    customGasHeight: PropTypes.number,
-    /**
-     * Drives animated values
-     */
-    animate: PropTypes.func,
-    /**
-     * Generates a transform style unique to the component
-     */
-    generateTransform: PropTypes.func,
-    /**
-     * Saves the height of TransactionReviewData
-     */
-    saveTransactionReviewDataHeight: PropTypes.func,
-    /**
-     * Hides or shows TransactionReviewData
-     */
-    hideData: PropTypes.bool,
-    /**
-     * True if transaction is over the available funds
-     */
-    over: PropTypes.bool,
-    gasEstimateType: PropTypes.string,
-    EIP1559GasData: PropTypes.object,
-    /**
-     * Function to call when update animation starts
-     */
-    onUpdatingValuesStart: PropTypes.func,
-    /**
-     * Function to call when update animation ends
-     */
-    onUpdatingValuesEnd: PropTypes.func,
-    /**
-     * If the values should animate upon update or not
-     */
-    animateOnChange: PropTypes.bool,
-    /**
-     * Boolean to determine if the animation is happening
-     */
-    isAnimating: PropTypes.bool,
-    dappSuggestedGas: PropTypes.bool,
-    /**
-     * List of tokens from TokenListController
-     */
-    tokenList: PropTypes.object,
-    /**
-     * Object that represents the navigator
-     */
-    navigation: PropTypes.object,
-    /**
-     * If it's a eip1559 network and dapp suggest legact gas then it should show a warning
-     */
-    dappSuggestedGasWarning: PropTypes.bool,
-    isSigningQRObject: PropTypes.bool,
-    QRState: PropTypes.object,
-    /**
-     * Returns the selected gas type
-     * @returns {string}
-     */
-    gasSelected: PropTypes.string,
-    /**
-     * Metrics injected by withMetricsAwareness HOC
-     */
-    metrics: PropTypes.object,
-    /**
-     * Boolean that indicates if smart transaction should be used
-     */
-    shouldUseSmartTransaction: PropTypes.bool,
-    /**
-     * Boolean that indicates if transaction simulations should be enabled
-     */
-    useTransactionSimulations: PropTypes.bool,
-    /**
-     * Object containing blockaid validation response for confirmation
-     */
-    securityAlertResponse: PropTypes.object,
-    /**
-     * Object containing the current transaction metadata
-     */
-    transactionMetadata: PropTypes.object,
-    /**
-     * Network client id
-     */
-    networkClientId: PropTypes.string,
-  };
-
-  state = {
+class TransactionReview extends PureComponent<
+  TransactionReviewProps,
+  TransactionReviewState
+> {
+  state: TransactionReviewState = {
     toFocused: false,
     actionKey: strings('transactions.tx_review_confirm'),
     showHexData: false,
@@ -305,10 +254,10 @@ class TransactionReview extends PureComponent {
         networkClientId,
       });
       this.setState({
-        multiLayerL1FeeTotal: result,
+        multiLayerL1FeeTotal: result as string,
       });
     } catch (e) {
-      Logger.error(e, 'fetchEstimatedMultiLayerL1Fee call failed');
+      Logger.error(e as Error, 'fetchEstimatedMultiLayerL1Fee call failed');
       this.setState({
         multiLayerL1FeeTotal: '0x0',
       });
@@ -342,7 +291,8 @@ class TransactionReview extends PureComponent {
     );
 
     if (approveTransaction) {
-      let contract = tokenList[safeToChecksumAddress(to)];
+      let contract: { symbol?: string } | undefined =
+        tokenList[safeToChecksumAddress(to) as string];
       if (!contract) {
         contract = tokens.find(
           ({ address }) => address === safeToChecksumAddress(to),
@@ -438,7 +388,7 @@ class TransactionReview extends PureComponent {
       },
       default: () => [undefined, undefined, undefined],
     };
-    return values[assetType] || values.default;
+    return values[assetType as keyof typeof values] || values.default;
   };
 
   edit = () => {
@@ -452,7 +402,7 @@ class TransactionReview extends PureComponent {
   };
 
   getStyles = () => {
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     return createStyles(colors);
   };
 
@@ -477,8 +427,8 @@ class TransactionReview extends PureComponent {
 
   getUrlFromBrowser() {
     const { browser } = this.props;
-    let url;
-    browser.tabs.forEach((tab) => {
+    let url: string | undefined;
+    browser.tabs.forEach((tab: { id: unknown; url: string }) => {
       if (tab.id === browser.activeTab) {
         url = tab.url;
       }
@@ -550,9 +500,9 @@ class TransactionReview extends PureComponent {
 
     let url = '';
     if (currentConnection) {
-      url = currentConnection.originatorInfo.url;
+      url = (currentConnection.originatorInfo as { url: string }).url;
     } else {
-      url = this.getUrlFromBrowser();
+      url = this.getUrlFromBrowser() as string;
     }
 
     const styles = this.getStyles();
@@ -593,7 +543,9 @@ class TransactionReview extends PureComponent {
                       currentEnsName={ensRecipient}
                       from={from}
                       origin={origin}
-                      sdkDappMetadata={sdkDappMetadata}
+                      sdkDappMetadata={
+                        sdkDappMetadata as { url: string; icon: string }
+                      }
                       url={url}
                     />
                     <View style={styles.blockaidBannerContainer}>
@@ -608,7 +560,14 @@ class TransactionReview extends PureComponent {
                       </View>
                     )}
                     {to && (
-                      <View style={styles.accountWrapper}>
+                      <View
+                        // accountWrapper is not defined in createStyles; kept as in the JS implementation
+                        style={
+                          (styles as unknown as Record<string, ViewStyle>)
+                            .accountWrapper
+                        }
+                      >
+                        {/* @ts-expect-error -- origin/url are derived from transactionState at runtime */}
                         <AccountFromToInfoCard
                           transactionState={transaction}
                           layout="vertical"
@@ -618,7 +577,7 @@ class TransactionReview extends PureComponent {
                     <TransactionReviewSummary
                       actionKey={actionKey}
                       assetAmount={assetAmount}
-                      conversionRate={conversionRate}
+                      conversionRate={conversionRate as number | undefined}
                       fiatValue={fiatValue}
                       approveTransaction={approveTransaction}
                       primaryCurrency={primaryCurrency}
@@ -693,9 +652,10 @@ class TransactionReview extends PureComponent {
     const styles = this.getStyles();
     return (
       <View style={styles.actionViewQRObject}>
+        {/* @ts-expect-error -- only the url is available here, as in the JS implementation */}
         <TransactionHeader currentPageInformation={currentPageInformation} />
         <QRSigningDetails
-          QRState={QRState}
+          QRState={QRState as IQRState}
           tighten
           showCancelButton
           showHint={false}
@@ -716,7 +676,7 @@ class TransactionReview extends PureComponent {
   }
 }
 
-const mapStateToProps = (state) => {
+const mapStateToProps = (state: RootState) => {
   const transaction = getNormalizedTxState(state);
   const chainId = transaction?.chainId;
   const transactionMetadata = selectCurrentTransactionMetadata(state);
@@ -744,8 +704,21 @@ const mapStateToProps = (state) => {
 
 TransactionReview.contextType = ThemeContext;
 
-export default connect(mapStateToProps)(
+const connector = connect(mapStateToProps);
+
+export default connector(
+  // withNavigation's generics cannot infer the props of the wrapped component
   withNavigation(
-    withQRHardwareAwareness(withMetricsAwareness(TransactionReview)),
-  ),
+    withQRHardwareAwareness(
+      // The HOCs only declare their injected props and forward the rest untyped
+      withMetricsAwareness(
+        TransactionReview as unknown as React.ComponentType<IWithMetricsAwarenessProps>,
+      ) as unknown as ComponentClass<{ isSigningQRObject?: boolean }>,
+    ) as unknown as Parameters<typeof withNavigation>[0],
+  ) as unknown as React.ComponentType<
+    Omit<
+      TransactionReviewOwnProps,
+      'navigation' | 'isSigningQRObject' | 'QRState'
+    >
+  >,
 );
