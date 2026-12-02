@@ -7,6 +7,7 @@ import {
   selectAddressHasTokenBalances,
 } from './tokenBalancesController';
 import { TokenBalancesControllerState } from '@metamask/assets-controllers';
+import { isEqual } from 'lodash';
 
 describe('TokenBalancesController Selectors', () => {
   const mockTokenBalancesControllerState: TokenBalancesControllerState = {
@@ -184,6 +185,116 @@ describe('TokenBalancesController Selectors', () => {
       };
 
       expect(selectAddressHasTokenBalances(mockState)).toBe(true);
+    });
+  });
+
+  describe('balance poll memoization', () => {
+    type TokenBalances = TokenBalancesControllerState['tokenBalances'];
+
+    const buildState = (tokenBalances: TokenBalances): RootState =>
+      ({
+        ...mockRootState,
+        settings: { showFiatOnTestnets: true },
+        engine: {
+          backgroundState: {
+            ...mockRootState.engine.backgroundState,
+            TokenBalancesController: { tokenBalances },
+          },
+        },
+      } as unknown as RootState);
+
+    // Mirrors TokenBalancesController.updateBalancesByChainId, which resets
+    // every account's chain map to {} and refills it on each poll.
+    const pollRewrite = (tokenBalances: TokenBalances): TokenBalances =>
+      JSON.parse(JSON.stringify(tokenBalances));
+
+    const countRootKeyEnumerations = (tokenBalances: TokenBalances) => {
+      const counter = { count: 0 };
+      const proxy = new Proxy(tokenBalances, {
+        ownKeys(target) {
+          counter.count += 1;
+          return Reflect.ownKeys(target);
+        },
+      });
+      return { proxy, counter };
+    };
+
+    it('keeps the selectAllTokenBalances reference when a poll re-writes identical balances', () => {
+      const first = selectAllTokenBalances(
+        buildState(pollRewrite(mockTokenBalancesControllerState.tokenBalances)),
+      );
+      const second = selectAllTokenBalances(
+        buildState(pollRewrite(mockTokenBalancesControllerState.tokenBalances)),
+      );
+
+      expect(second).toBe(first);
+    });
+
+    it('returns a new selectAllTokenBalances reference when a balance changes', () => {
+      const first = selectAllTokenBalances(
+        buildState(pollRewrite(mockTokenBalancesControllerState.tokenBalances)),
+      );
+      const changed = pollRewrite(
+        mockTokenBalancesControllerState.tokenBalances,
+      );
+      changed['0xAccount2' as Hex]['0x1']['0xToken1' as Hex] = '0x401';
+
+      const second = selectAllTokenBalances(buildState(changed));
+
+      expect(second).not.toBe(first);
+      expect(second).toEqual(changed);
+    });
+
+    it('does not recompute selectAddressHasTokenBalances for identical poll re-writes', () => {
+      selectAddressHasTokenBalances(
+        buildState(pollRewrite(mockTokenBalancesControllerState.tokenBalances)),
+      );
+      const before = selectAddressHasTokenBalances.recomputations();
+
+      selectAddressHasTokenBalances(
+        buildState(pollRewrite(mockTokenBalancesControllerState.tokenBalances)),
+      );
+
+      expect(selectAddressHasTokenBalances.recomputations()).toBe(before);
+    });
+
+    it('deep-compares the balances map once per changed poll in selectAddressHasTokenBalances', () => {
+      const singleCompare = countRootKeyEnumerations(
+        pollRewrite(mockTokenBalancesControllerState.tokenBalances),
+      );
+      isEqual(
+        mockTokenBalancesControllerState.tokenBalances,
+        singleCompare.proxy,
+      );
+
+      selectAddressHasTokenBalances(
+        buildState(pollRewrite(mockTokenBalancesControllerState.tokenBalances)),
+      );
+      const changed = pollRewrite(
+        mockTokenBalancesControllerState.tokenBalances,
+      );
+      changed['0xAccount2' as Hex]['0x1']['0xToken1' as Hex] = '0x401';
+      const tracked = countRootKeyEnumerations(changed);
+
+      const result = selectAddressHasTokenBalances(buildState(tracked.proxy));
+
+      expect(result).toBe(true);
+      expect(singleCompare.counter.count).toBeGreaterThan(0);
+      expect(tracked.counter.count).toBe(singleCompare.counter.count);
+    });
+
+    it('recomputes selectAddressHasTokenBalances when the selected account balance changes', () => {
+      const zeroed = pollRewrite(
+        mockTokenBalancesControllerState.tokenBalances,
+      );
+      zeroed['0xAccount1' as Hex] = { '0x1': { ['0xToken1' as Hex]: '0x0' } };
+
+      expect(selectAddressHasTokenBalances(buildState(zeroed))).toBe(false);
+
+      const funded = pollRewrite(zeroed);
+      funded['0xAccount1' as Hex]['0x1']['0xToken1' as Hex] = '0x1';
+
+      expect(selectAddressHasTokenBalances(buildState(funded))).toBe(true);
     });
   });
 });

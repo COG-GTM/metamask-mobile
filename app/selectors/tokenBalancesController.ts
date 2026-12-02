@@ -32,13 +32,20 @@ export const selectContractBalances = createSelector(
     ]?.[chainId as Hex] ?? {},
 );
 
+const selectTokenBalancesMap = (state: RootState) =>
+  state.engine.backgroundState.TokenBalancesController.tokenBalances;
+
+// Deep-equal is scoped to `tokenBalances` because each balance poll rebuilds
+// the per-chain maps (new references even when balances are unchanged).
 export const selectAllTokenBalances = createDeepEqualSelector(
-  selectTokenBalancesControllerState,
-  (tokenBalancesControllerState: TokenBalancesControllerState) =>
-    tokenBalancesControllerState.tokenBalances,
+  selectTokenBalancesMap,
+  (tokenBalances: TokenBalancesControllerState['tokenBalances']) =>
+    tokenBalances,
 );
 
-export const selectAddressHasTokenBalances = createDeepEqualSelector(
+// Inputs are reference-stable (selectAllTokenBalances) or primitives, so a
+// second deep compare of the balances map is unnecessary.
+export const selectAddressHasTokenBalances = createSelector(
   [
     selectAllTokenBalances,
     selectSelectedInternalAccountAddress,
