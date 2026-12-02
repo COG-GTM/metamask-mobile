@@ -144,6 +144,23 @@ class StorageWrapper {
   }
 
   /**
+   * Subscribes to value changes for keys in the underlying MMKV storage.
+   * The listener fires synchronously on every set/delete/clearAll performed
+   * through any JS MMKV instance sharing the default id.
+   * @param listener - Called with the changed key.
+   * @returns A subscription with `remove`, or undefined when the storage does not
+   * support change notifications (E2E mode).
+   */
+  addOnValueChangedListener(
+    listener: (key: string) => void,
+  ): { remove: () => void } | undefined {
+    if (this.storage instanceof MMKV) {
+      return this.storage.addOnValueChangedListener(listener);
+    }
+    return undefined;
+  }
+
+  /**
    * Gets the singleton instance of StorageWrapper.
    * @returns The StorageWrapper instance.
    */
