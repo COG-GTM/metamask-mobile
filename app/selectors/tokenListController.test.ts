@@ -73,6 +73,21 @@ describe('selectERC20TokensByChain', () => {
     expect(second).toBe(first);
   });
 
+  it('returns the previous reference when only other controller fields change', () => {
+    const tokensChainsCache = buildCache();
+    const first = selectERC20TokensByChain(
+      buildState({ tokensChainsCache, preventPollingOnNetworkRestart: false }),
+    );
+    const second = selectERC20TokensByChain(
+      buildState({
+        tokensChainsCache: cloneDeep(tokensChainsCache),
+        preventPollingOnNetworkRestart: true,
+      }),
+    );
+
+    expect(second).toBe(first);
+  });
+
   it('returns the new cache when the token registry changes', () => {
     const tokensChainsCache = buildCache();
     selectERC20TokensByChain(buildState({ tokensChainsCache }));
