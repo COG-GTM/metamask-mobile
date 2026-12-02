@@ -1,6 +1,3 @@
-/* eslint-disable arrow-body-style, @typescript-eslint/no-unused-vars, react/react-in-jsx-scope, @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires, @typescript-eslint/no-shadow */
-// Jest setup migrated from JS as-is; mock factories rely on CommonJS requires and
-// unused-arg signatures, so these TS-only lint rules are disabled for this file.
 import { NativeModules } from 'react-native';
 import mockRNAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock';
 import mockClipboard from '@react-native-clipboard/clipboard/jest/clipboard-mock.js';

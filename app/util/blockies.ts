@@ -1,6 +1,3 @@
-/* eslint-disable prefer-rest-params, @typescript-eslint/no-array-constructor, no-new-object, no-var, @typescript-eslint/no-shadow, eqeqeq, @typescript-eslint/prefer-for-of, @typescript-eslint/no-use-before-define, @typescript-eslint/no-unused-vars */
-// Vendored blockies/PNG implementation migrated from JS without logic changes;
-// TS-only lint rules for its legacy style are disabled to keep runtime identical.
 /**
  * A handy class to calculate color values.
  *
