@@ -128,11 +128,12 @@ const createStyles = (colors: Colors) =>
     },
   });
 
-interface CurrentPageInformation {
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- a type alias is assignable to Record<string, unknown>, an interface is not
+type CurrentPageInformation = {
   url: string;
   icon?: string;
   title?: string;
-}
+};
 
 interface SignatureRequestProps extends IWithMetricsAwarenessProps {
   /**

@@ -66,19 +66,21 @@ const createStyles = (colors: Colors) =>
 
 type TypedSignVersion = keyof typeof typedSign;
 
-interface TypedSignMessageParams {
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- a type alias is assignable to Record<string, unknown>, an interface is not
+type TypedSignMessageParams = {
   metamaskId: string;
   from?: string;
   origin?: string;
   version?: string;
   data?: unknown;
-}
+};
 
-interface CurrentPageInformation {
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- a type alias is assignable to Record<string, unknown>, an interface is not
+type CurrentPageInformation = {
   url: string;
   icon?: string;
   title?: string;
-}
+};
 
 interface TypedSignOwnProps {
   /**
