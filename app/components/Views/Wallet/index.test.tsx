@@ -1,7 +1,11 @@
 import React from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import Wallet from './';
-import { renderScreen } from '../../../util/test/renderWithProvider';
+import renderWithProvider, {
+  renderScreen,
+} from '../../../util/test/renderWithProvider';
+import { createStackNavigator } from '@react-navigation/stack';
+import { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { act, screen } from '@testing-library/react-native';
 import ScrollableTabView from 'react-native-scrollable-tab-view';
 import Routes from '../../../constants/navigation/Routes';
@@ -362,6 +366,34 @@ describe('Wallet', () => {
       expect(walletSubscription?.remove).not.toHaveBeenCalled();
       unmount();
       expect(walletSubscription?.remove).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-checks when the wallet regains navigation focus', () => {
+      const Stack = createStackNavigator();
+      let walletNavigation: NavigationProp<ParamListBase> | undefined;
+      const WalletHost = (props: {
+        navigation: NavigationProp<ParamListBase>;
+      }) => {
+        walletNavigation = props.navigation;
+        //@ts-expect-error we are ignoring the navigation params on purpose
+        return <Wallet {...props} />;
+      };
+      const OtherScreen = () => null;
+
+      renderWithProvider(
+        <Stack.Navigator>
+          <Stack.Screen name={Routes.WALLET_VIEW} component={WalletHost} />
+          <Stack.Screen name="OtherScreen" component={OtherScreen} />
+        </Stack.Navigator>,
+        { state: mockInitialState },
+      );
+      expect(isDeviceNotificationEnabledSpy).toHaveBeenCalledTimes(1);
+
+      act(() => walletNavigation?.navigate('OtherScreen'));
+      expect(isDeviceNotificationEnabledSpy).toHaveBeenCalledTimes(1);
+
+      act(() => walletNavigation?.goBack());
+      expect(isDeviceNotificationEnabledSpy).toHaveBeenCalledTimes(2);
     });
   });
 });

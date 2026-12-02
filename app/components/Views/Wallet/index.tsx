@@ -71,6 +71,7 @@ import {
 import {
   NavigationProp,
   ParamListBase,
+  useFocusEffect,
   useNavigation,
 } from '@react-navigation/native';
 import {
@@ -416,22 +417,28 @@ const Wallet = ({
     handleNetworkFilter();
   }, [chainId, handleNetworkFilter]);
 
+  const checkIfNotificationsAreEnabled = useCallback(async () => {
+    await NotificationsService.isDeviceNotificationEnabled();
+  }, []);
+
   /**
-   * Check to see if notifications are enabled on mount and whenever the app
-   * returns to the foreground (permission can only change in OS settings)
+   * Check to see if notifications are enabled whenever the wallet gains focus
+   * or the app returns to the foreground, instead of on every render
    */
+  useFocusEffect(
+    useCallback(() => {
+      checkIfNotificationsAreEnabled();
+    }, [checkIfNotificationsAreEnabled]),
+  );
+
   useEffect(() => {
-    async function checkIfNotificationsAreEnabled() {
-      await NotificationsService.isDeviceNotificationEnabled();
-    }
-    checkIfNotificationsAreEnabled();
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         checkIfNotificationsAreEnabled();
       }
     });
     return () => subscription.remove();
-  }, []);
+  }, [checkIfNotificationsAreEnabled]);
 
   /**
    * Check to see if we need to show What's New modal
