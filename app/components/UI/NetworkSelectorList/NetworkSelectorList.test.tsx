@@ -9,7 +9,7 @@ jest.mock('react-native/Libraries/Linking/Linking', () => ({
 // Third party dependencies.
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 
 // Internal dependencies
@@ -109,5 +109,63 @@ describe('NetworkSelectorList', () => {
       'network-2',
       'Polygon',
     );
+  });
+
+  it('virtualizes rows instead of eagerly rendering every network', () => {
+    const manyNetworks = Array.from({ length: 50 }, (_, index) => ({
+      id: `network-${index}`,
+      name: `Network ${index}`,
+      imageSource: { uri: `https://example.com/${index}.png` },
+      isSelected: false,
+      rpcUrl: `https://rpc-${index}.example.com`,
+    }));
+    const { getByText, queryByText, UNSAFE_getByType } = renderWithProvider(
+      <NetworkSelectorList
+        networks={manyNetworks}
+        onSelectNetwork={mockOnSelectNetwork}
+      />,
+    );
+
+    expect(UNSAFE_getByType(FlatList).props.initialNumToRender).not.toBe(999);
+    expect(getByText('Network 0')).toBeTruthy();
+    expect(queryByText('Network 49')).toBeNull();
+  });
+
+  it('auto-scrolls to the selected network offset on content size change', () => {
+    const scrollToOffsetSpy = jest
+      .spyOn(FlatList.prototype, 'scrollToOffset')
+      .mockImplementation(() => undefined);
+    const { UNSAFE_getByType } = renderWithProvider(
+      <NetworkSelectorList
+        networks={mockNetworks}
+        onSelectNetwork={mockOnSelectNetwork}
+      />,
+    );
+
+    UNSAFE_getByType(FlatList).props.onContentSizeChange(0, 200);
+
+    expect(scrollToOffsetSpy).toHaveBeenCalledWith({
+      offset: 100,
+      animated: false,
+    });
+    scrollToOffsetSpy.mockRestore();
+  });
+
+  it('does not auto-scroll when isAutoScrollEnabled is false', () => {
+    const scrollToOffsetSpy = jest
+      .spyOn(FlatList.prototype, 'scrollToOffset')
+      .mockImplementation(() => undefined);
+    const { UNSAFE_getByType } = renderWithProvider(
+      <NetworkSelectorList
+        networks={mockNetworks}
+        onSelectNetwork={mockOnSelectNetwork}
+        isAutoScrollEnabled={false}
+      />,
+    );
+
+    UNSAFE_getByType(FlatList).props.onContentSizeChange(0, 200);
+
+    expect(scrollToOffsetSpy).not.toHaveBeenCalled();
+    scrollToOffsetSpy.mockRestore();
   });
 });
