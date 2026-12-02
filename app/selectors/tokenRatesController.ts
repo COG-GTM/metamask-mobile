@@ -67,9 +67,10 @@ const hasSamePrices = (
 
 /**
  * Creates a projector that strips marketData down to `{ price }` per token
- * while reusing the previous output for chains whose prices did not change,
- * so a price poll only allocates for the chains it actually changed and
- * returns the previous reference when no price changed at all.
+ * while reusing the previous per-chain output for chains whose prices did not
+ * change, so a price poll only allocates for the chains it actually changed.
+ * The top-level object is still new on every recompute so subscribers render
+ * exactly as often as before.
  * @returns projector from marketData to price-only market data
  */
 export const createTokenMarketPriceDataProjector = () => {
@@ -78,7 +79,6 @@ export const createTokenMarketPriceDataProjector = () => {
 
   return (marketData: TokenMarketData): TokenMarketPriceData => {
     const chainIds = Object.keys(marketData ?? {}) as Hex[];
-    let isUnchanged = chainIds.length === Object.keys(previousPriceData).length;
 
     const nextPriceData = {} as TokenMarketPriceData;
     for (const chainId of chainIds) {
@@ -92,7 +92,6 @@ export const createTokenMarketPriceDataProjector = () => {
       if (canReuse) {
         nextPriceData[chainId] = previousChainPriceData;
       } else {
-        isUnchanged = false;
         nextPriceData[chainId] = mapValues(chainMarketData, (tokenInfo) => ({
           price: tokenInfo?.price,
         }));
@@ -100,10 +99,8 @@ export const createTokenMarketPriceDataProjector = () => {
     }
 
     previousMarketData = marketData;
-    if (!isUnchanged) {
-      previousPriceData = nextPriceData;
-    }
-    return previousPriceData;
+    previousPriceData = nextPriceData;
+    return nextPriceData;
   };
 };
 

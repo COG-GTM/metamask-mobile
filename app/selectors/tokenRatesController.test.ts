@@ -178,7 +178,11 @@ describe('createTokenMarketPriceDataProjector', () => {
       '0x89': { '0xc': details(3) },
     };
 
-    expect(project(second)).toBe(firstResult);
+    const secondResult = project(second);
+    expect(secondResult).not.toBe(firstResult);
+    expect(secondResult).toStrictEqual(firstResult);
+    expect(secondResult['0x1']).toBe(firstResult['0x1']);
+    expect(secondResult['0x89']).toBe(firstResult['0x89']);
   });
 
   it('rebuilds a chain when a token is added or removed', () => {
@@ -263,7 +267,7 @@ describe('selectTokenMarketPriceData memoization', () => {
       },
     } as unknown as RootState);
 
-  it('returns the same reference when only non-price fields change', () => {
+  it('returns a new top-level object but reuses chain objects when only non-price fields change', () => {
     const first = selectTokenMarketPriceData(
       stateWith({
         '0x5': { '0x1': { price: 1, marketCap: 1 } as MarketDataDetails },
@@ -274,7 +278,9 @@ describe('selectTokenMarketPriceData memoization', () => {
         '0x5': { '0x1': { price: 1, marketCap: 2 } as MarketDataDetails },
       }),
     );
-    expect(second).toBe(first);
+    expect(second).not.toBe(first);
+    expect(second).toStrictEqual(first);
+    expect(second['0x5']).toBe(first['0x5']);
   });
 
   it('returns a new reference when a price changes', () => {
