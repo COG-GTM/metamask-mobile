@@ -154,8 +154,7 @@ export const waitForUserLoggedIn = async ({
     return true;
   }
 
-  const state = store.getState();
-  let isLoggedIn = state.user.userLoggedIn ?? false;
+  let isLoggedIn = store.getState().user.userLoggedIn ?? false;
 
   DevLogger.log(
     `wait:: waitForUserLoggedIn[${context}] isLoggedIn: ${isLoggedIn}`,
@@ -167,7 +166,7 @@ export const waitForUserLoggedIn = async ({
         `[wait.util] [${context}] Waiting for userLoggedIn... attempt ${i}`,
       );
     }
-    isLoggedIn = state.user.userLoggedIn ?? false;
+    isLoggedIn = store.getState().user.userLoggedIn ?? false;
     i += 1;
   }
 
