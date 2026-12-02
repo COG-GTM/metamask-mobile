@@ -4,6 +4,7 @@ import { RootState } from '../../reducers';
 import {
   selectedAccountNativeTokenCachedBalanceByChainId,
   selectAccountTokensAcrossChains,
+  selectAccountTokensAcrossChainsForAddress,
   selectNativeEvmAsset,
   selectStakedEvmAsset,
   selectEvmTokens,
@@ -219,6 +220,141 @@ describe('Multichain Selectors', () => {
       const polygonTokens = result['0x89'];
       expect(polygonTokens.length).toBeGreaterThan(0);
       expect(polygonTokens.some((token) => token.symbol === 'POL')).toBe(true);
+    });
+
+    const withAllTokens = (
+      state: RootState,
+      allTokens: Record<string, unknown>,
+    ): RootState =>
+      ({
+        ...state,
+        engine: {
+          ...state.engine,
+          backgroundState: {
+            ...state.engine.backgroundState,
+            TokensController: {
+              ...state.engine.backgroundState.TokensController,
+              allTokens,
+            },
+          },
+        },
+      } as unknown as RootState);
+    const selectedAllTokens =
+      mockState.engine.backgroundState.TokensController.allTokens;
+    const otherAccountToken = {
+      address: '0xOtherToken',
+      symbol: 'OTH',
+      decimals: 18,
+    };
+
+    it('does not recompute when unrelated state changes', () => {
+      const first = selectAccountTokensAcrossChains(mockState);
+      const recomputations = selectAccountTokensAcrossChains.recomputations();
+
+      const unrelatedUpdate = {
+        ...mockState,
+        settings: { ...mockState.settings, unrelated: true },
+        engine: {
+          ...mockState.engine,
+          backgroundState: { ...mockState.engine.backgroundState },
+        },
+      } as unknown as RootState;
+
+      expect(selectAccountTokensAcrossChains(unrelatedUpdate)).toBe(first);
+      expect(selectAccountTokensAcrossChains.recomputations()).toBe(
+        recomputations,
+      );
+    });
+
+    it('does not recompute when only another account tokens change', () => {
+      const first = selectAccountTokensAcrossChains(mockState);
+      const firstForAddress = selectAccountTokensAcrossChainsForAddress(
+        mockState,
+        '0xAddress1',
+      );
+      const recomputations = selectAccountTokensAcrossChains.recomputations();
+      const forAddressRecomputations =
+        selectAccountTokensAcrossChainsForAddress.recomputations();
+
+      const otherAccountUpdate = withAllTokens(mockState, {
+        ...selectedAllTokens,
+        '0x1': {
+          ...selectedAllTokens['0x1'],
+          '0xAddress2': [otherAccountToken],
+        },
+        '0x89': { '0xAddress2': [otherAccountToken] },
+      });
+
+      expect(selectAccountTokensAcrossChains(otherAccountUpdate)).toBe(first);
+      expect(
+        selectAccountTokensAcrossChainsForAddress(
+          otherAccountUpdate,
+          '0xAddress1',
+        ),
+      ).toBe(firstForAddress);
+      expect(selectAccountTokensAcrossChains.recomputations()).toBe(
+        recomputations,
+      );
+      expect(selectAccountTokensAcrossChainsForAddress.recomputations()).toBe(
+        forAddressRecomputations,
+      );
+    });
+
+    it('recomputes when the selected account tokens change', () => {
+      const first = selectAccountTokensAcrossChains(mockState);
+      const newToken = { address: '0xNew', symbol: 'NEW', decimals: 18 };
+      const updated = withAllTokens(mockState, {
+        ...selectedAllTokens,
+        '0x89': { '0xAddress1': [newToken] },
+      });
+
+      const result = selectAccountTokensAcrossChains(updated);
+      expect(result).not.toBe(first);
+      expect(result['0x89'].some((token) => token.symbol === 'NEW')).toBe(true);
+      expect(
+        selectAccountTokensAcrossChainsForAddress(updated, '0xAddress1'),
+      ).toBe(result);
+    });
+
+    it('returns only the requested address tokens', () => {
+      const state = withAllTokens(mockState, {
+        ...selectedAllTokens,
+        '0x1': {
+          ...selectedAllTokens['0x1'],
+          '0xAddress2': [otherAccountToken],
+        },
+      });
+
+      const forAddress1 = selectAccountTokensAcrossChainsForAddress(
+        state,
+        '0xAddress1',
+      );
+      const forAddress2 = selectAccountTokensAcrossChainsForAddress(
+        state,
+        '0xAddress2',
+      );
+
+      expect(forAddress1['0x1'].map((token) => token.symbol)).toEqual([
+        'Ethereum',
+        'Ethereum',
+        'TK1',
+      ]);
+      expect(forAddress2['0x1'].map((token) => token.symbol)).toEqual([
+        'Ethereum',
+        'OTH',
+      ]);
+      expect(forAddress2['0x1'][1]).toEqual({
+        ...otherAccountToken,
+        token: undefined,
+        chainId: '0x1',
+        isETH: false,
+        isNative: false,
+        balanceFiat: '',
+        isStaked: false,
+      });
+      expect(
+        selectAccountTokensAcrossChainsForAddress(state, undefined),
+      ).toEqual({});
     });
   });
 
