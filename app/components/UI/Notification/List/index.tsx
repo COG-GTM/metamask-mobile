@@ -102,7 +102,7 @@ export function useNotificationOnClick(
   return onNotificationClick;
 }
 
-export function NotificationsListItem(props: NotificationsListItemProps) {
+function NotificationsListItemComponent(props: NotificationsListItemProps) {
   const onNotificationClick = useNotificationOnClick(props);
 
   const menuItemState = useMemo(() => {
@@ -134,29 +134,47 @@ export function NotificationsListItem(props: NotificationsListItemProps) {
   );
 }
 
+export const NotificationsListItem = React.memo(NotificationsListItemComponent);
+
+const notificationKeyExtractor = (item: INotification) => item.id;
+
 function useNotificationListProps(props: {
   navigation: NavigationProp<ParamListBase>;
 }) {
   const { styles } = useStyles();
   const { listNotifications, isLoading } = useListNotifications();
+  const { navigation } = props;
+
+  const renderItem = useCallback(
+    ({ item }: { item: INotification }) => (
+      <NotificationsListItem notification={item} navigation={navigation} />
+    ),
+    [navigation],
+  );
+
+  const onRefresh = useCallback(
+    async () => await listNotifications(),
+    [listNotifications],
+  );
+
+  const listEmptyComponent = useMemo(
+    () => (
+      <Empty
+        testID={NotificationsViewSelectorsIDs.NO_NOTIFICATIONS_CONTAINER}
+      />
+    ),
+    [],
+  );
+
   const getListProps = useCallback(
     (data: INotification[], tabLabel?: string) => {
       const listProps: FlatListProps<INotification> = {
-        keyExtractor: (item: INotification) => item.id,
+        keyExtractor: notificationKeyExtractor,
         data,
-        ListEmptyComponent: (
-          <Empty
-            testID={NotificationsViewSelectorsIDs.NO_NOTIFICATIONS_CONTAINER}
-          />
-        ),
+        ListEmptyComponent: listEmptyComponent,
         contentContainerStyle: styles.list,
-        renderItem: ({ item }: { item: INotification }) => (
-          <NotificationsListItem
-            notification={item}
-            navigation={props.navigation}
-          />
-        ),
-        onRefresh: async () => await listNotifications(),
+        renderItem,
+        onRefresh,
         refreshing: isLoading,
         initialNumToRender: 10,
         maxToRenderPerBatch: 2,
@@ -165,7 +183,7 @@ function useNotificationListProps(props: {
 
       return { ...listProps, tabLabel: tabLabel ?? '' };
     },
-    [isLoading, listNotifications, props.navigation, styles.list],
+    [isLoading, listEmptyComponent, onRefresh, renderItem, styles.list],
   );
 
   return getListProps;
