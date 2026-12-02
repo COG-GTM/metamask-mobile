@@ -49,6 +49,13 @@ type ChainMarketData = TokenMarketData[Hex];
 type ChainMarketPriceData = Record<Hex, { price: number }>;
 type TokenMarketPriceData = Record<Hex, ChainMarketPriceData>;
 
+/**
+ * Checks whether a chain's previous price-only projection can be reused:
+ * both must have exactly the same token addresses and the same price per token.
+ * @param chainMarketData - current market data for one chain
+ * @param chainPriceData - previous `{ price }` projection for the same chain
+ * @returns true when the projection would be identical to `chainPriceData`
+ */
 const hasSamePrices = (
   chainMarketData: ChainMarketData,
   chainPriceData: ChainMarketPriceData,
