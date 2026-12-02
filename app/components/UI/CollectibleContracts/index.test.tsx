@@ -243,6 +243,131 @@ describe('CollectibleContracts', () => {
     spyOnUpdateNftMetadata.mockRestore();
   });
 
+  it('refetches NFT metadata on pull-to-refresh but not on re-renders when the owned NFT set is unchanged', async () => {
+    const collectibleData = [
+      {
+        address: '0x72b1FDb6443338A158DeC2FbF411B71aeB157A42',
+        name: 'MyToken',
+        symbol: 'MTK',
+      },
+    ];
+    const nftItemData = [
+      {
+        address: '0x72b1FDb6443338A158DeC2FbF411B71aeB157A42',
+        favorite: false,
+        image: 'https://api.pudgypenguins.io/lil/image/11222',
+        isCurrentlyOwned: true,
+        name: 'Lil Pudgy #113',
+        standard: 'ERC721',
+        tokenId: '113',
+        chainId: 1,
+      },
+      {
+        address: '0x72b1FDb6443338A158DeC2FbF411B71aeB157A42',
+        favorite: false,
+        image: 'https://api.pudgypenguins.io/lil/image/11223',
+        isCurrentlyOwned: false,
+        name: 'Lil Pudgy #114',
+        standard: 'ERC721',
+        tokenId: '114',
+        chainId: 1,
+      },
+    ];
+    const mockState: DeepPartial<RootState> = {
+      collectibles: {
+        favorites: {},
+      },
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          NetworkController: {
+            ...mockNetworkState({
+              chainId: CHAIN_IDS.MAINNET,
+              id: 'mainnet',
+              nickname: 'Ethereum Mainnet',
+              ticker: 'ETH',
+            }),
+          },
+          PreferencesController: {
+            displayNftMedia: true,
+            useNftDetection: false,
+          } as unknown as PreferencesState,
+          AccountsController: MOCK_ACCOUNTS_CONTROLLER_STATE,
+        },
+      },
+    };
+
+    const collectiblesByChain = { '0x1': nftItemData } as unknown as ReturnType<
+      typeof allSelectors.multichainCollectiblesSelector
+    >;
+    const contractsByChain = { '0x1': collectibleData };
+    const spyOnCollectibles = jest
+      .spyOn(allSelectors, 'multichainCollectiblesSelector')
+      .mockReturnValue(collectiblesByChain);
+    const spyOnContracts = jest
+      .spyOn(allSelectors, 'multichainCollectibleContractsSelector')
+      .mockReturnValue(contractsByChain);
+    const spyOnUpdateNftMetadata = jest
+      .spyOn(Engine.context.NftController, 'updateNftMetadata')
+      .mockImplementation(async () => undefined);
+
+    const RerenderableCollectibleContracts =
+      CollectibleContracts as unknown as React.ComponentType<{
+        rerenderCount?: number;
+      }>;
+    const { rerender, getByTestId } = renderWithProvider(
+      <RerenderableCollectibleContracts />,
+      {
+        state: mockState,
+      },
+    );
+
+    await waitFor(() => {
+      expect(spyOnUpdateNftMetadata).toHaveBeenCalledTimes(1);
+    });
+    expect(spyOnUpdateNftMetadata).toHaveBeenCalledWith({
+      nfts: [nftItemData[0]],
+      userAddress: expect.any(String),
+    });
+
+    for (let i = 0; i < 3; i++) {
+      // A new prop forces the connected component to re-render with the same store data.
+      rerender(<RerenderableCollectibleContracts rerenderCount={i} />);
+    }
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(spyOnUpdateNftMetadata).toHaveBeenCalledTimes(1);
+
+    const spyOnDetectNfts = jest
+      .spyOn(Engine.context.NftDetectionController, 'detectNfts')
+      .mockImplementation(async () => undefined);
+    const spyOnCheckOwnership = jest
+      .spyOn(
+        Engine.context.NftController,
+        'checkAndUpdateAllNftsOwnershipStatus',
+      )
+      .mockImplementation(async () => undefined);
+    const { refreshControl } = getByTestId('refreshControl').props;
+    await act(async () => {
+      await refreshControl.props.onRefresh();
+    });
+    await waitFor(() => {
+      expect(spyOnUpdateNftMetadata).toHaveBeenCalledTimes(2);
+    });
+    expect(spyOnUpdateNftMetadata).toHaveBeenLastCalledWith({
+      nfts: [nftItemData[0]],
+      userAddress: expect.any(String),
+    });
+
+    spyOnCollectibles.mockRestore();
+    spyOnContracts.mockRestore();
+    spyOnUpdateNftMetadata.mockRestore();
+    spyOnDetectNfts.mockRestore();
+    spyOnCheckOwnership.mockRestore();
+  });
+
   it('UI refresh changes NFT image when metadata image changes - detection enabled', async () => {
     const collectibleData = [
       {
