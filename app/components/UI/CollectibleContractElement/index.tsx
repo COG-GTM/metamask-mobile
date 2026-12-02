@@ -114,8 +114,8 @@ const createStyles = (colors: Colors, brandColors: Theme['brandColors']) =>
 
 const splitIntoSubArrays = <T,>(array: T[], count: number) => {
   const newArray: T[][] = [];
-  while (array.length > 0) {
-    newArray.push(array.splice(0, count));
+  for (let i = 0; i < array.length; i += count) {
+    newArray.push(array.slice(i, i + count));
   }
   return newArray;
 };

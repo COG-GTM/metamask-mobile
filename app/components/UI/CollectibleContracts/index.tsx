@@ -24,8 +24,11 @@ import {
 } from '../../../reducers/collectibles';
 import { removeFavoriteCollectible } from '../../../actions/collectibles';
 import AppConstants from '../../../core/AppConstants';
-import { toLowerCaseEquals } from '../../../util/general';
-import { compareTokenIds } from '../../../util/tokens';
+import {
+  buildOwnedCollectibleIndex,
+  findOwnedCollectible,
+  getContractCollectibles,
+} from './collectibleIndex';
 import CollectibleDetectionModal from '../CollectibleDetectionModal';
 import { useTheme } from '../../../util/theme';
 import type { Colors } from '../../../util/theme/models';
@@ -184,6 +187,9 @@ const debouncedNavigation = debounce(
  * View that renders a list of CollectibleContract
  * ERC-721 and ERC-1155
  */
+const keyExtractor = (_: NftContract, index: number) => index.toString();
+const FAVORITES_ASSET = { name: 'Favorites', favorites: true };
+
 const CollectibleContracts = ({
   selectedAddress,
   chainId,
@@ -218,6 +224,15 @@ const CollectibleContracts = ({
 
   const collectibles = filteredCollectibles.filter(
     (singleCollectible) => singleCollectible.isCurrentlyOwned === true,
+  );
+
+  // refreshGeneration hands rows new arrays after pull-to-refresh so failed
+  // NFT images retry, as they did before rows were memoized.
+  const [refreshGeneration, setRefreshGeneration] = useState(0);
+  const ownedCollectibleIndex = useMemo(
+    () => buildOwnedCollectibleIndex(filteredCollectibles),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filteredCollectibles, refreshGeneration],
   );
 
   const { colors } = useTheme();
@@ -373,9 +388,10 @@ const CollectibleContracts = ({
   );
 
   const renderCollectibleContract = useCallback(
-    (item: NftContract, index: number) => {
-      const contractCollectibles = collectibles?.filter((collectible) =>
-        toLowerCaseEquals(collectible.address, item.address),
+    ({ item, index }: { item: NftContract; index: number }) => {
+      const contractCollectibles = getContractCollectibles(
+        ownedCollectibleIndex,
+        item.address,
       );
       return (
         <CollectibleContractElement
@@ -387,29 +403,31 @@ const CollectibleContracts = ({
         />
       );
     },
-    [collectibles, onItemPress],
+    [ownedCollectibleIndex, onItemPress],
+  );
+
+  const ownedFavoriteCollectibles = useMemo(
+    () =>
+      favoriteCollectibles.map((collectible) =>
+        findOwnedCollectible(ownedCollectibleIndex, collectible),
+      ),
+    [favoriteCollectibles, ownedCollectibleIndex],
   );
 
   const renderFavoriteCollectibles = useCallback(() => {
-    const filteredCollectibles = favoriteCollectibles.map((collectible) =>
-      collectibles.find(
-        ({ tokenId, address }) =>
-          compareTokenIds(collectible.tokenId, tokenId) &&
-          collectible.address === address,
-      ),
-    );
+    const filteredCollectibles = ownedFavoriteCollectibles;
     return (
       Boolean(filteredCollectibles.length) && (
         <CollectibleContractElement
           onPress={onItemPress}
-          asset={{ name: 'Favorites', favorites: true }}
+          asset={FAVORITES_ASSET}
           key={'Favorites'}
           contractCollectibles={filteredCollectibles as Nft[]}
           collectiblesVisible
         />
       )
     );
-  }, [favoriteCollectibles, collectibles, onItemPress]);
+  }, [ownedFavoriteCollectibles, onItemPress]);
 
   const getNftDetectionAnalyticsParams = useCallback((nft: Nft) => {
     try {
@@ -442,6 +460,7 @@ const CollectibleContracts = ({
       ];
       await Promise.allSettled(actions);
       setRefreshing(false);
+      setRefreshGeneration((generation) => generation + 1);
 
       // Get updated state after refresh
       const newNfts = cloneDeep(
@@ -512,8 +531,8 @@ const CollectibleContracts = ({
           </>
         }
         data={filteredCollectibleContracts}
-        renderItem={({ item, index }) => renderCollectibleContract(item, index)}
-        keyExtractor={(_, index) => index.toString()}
+        renderItem={renderCollectibleContract}
+        keyExtractor={keyExtractor}
         testID={RefreshTestId}
         refreshControl={
           <RefreshControl
