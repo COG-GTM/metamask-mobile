@@ -134,7 +134,7 @@ describe('Asset transaction normalization', () => {
       });
   });
 
-  it('does not re-normalize transactions on currency-only updates', () => {
+  it('does not re-normalize transactions on currency and exchange-rate updates', () => {
     const { store } = renderAsset([buildTx('a', 2, '0xa')]);
     expect(lastTransactionsProps().transactions).toHaveLength(1);
     const normalizationsAfterMount =
@@ -143,9 +143,17 @@ describe('Asset transaction normalization', () => {
     updateControllerState(store, 'CurrencyRateController', {
       ...backgroundState.CurrencyRateController,
       currentCurrency: 'eur',
+      currencyRates: {
+        ETH: {
+          conversionDate: 1,
+          conversionRate: 1234,
+          usdConversionRate: null,
+        },
+      },
     });
 
     expect(lastTransactionsProps().currentCurrency).toBe('eur');
+    expect(lastTransactionsProps().conversionRate).toBe(1234);
     expect(sortTransactions).toHaveBeenCalledTimes(normalizationsAfterMount);
     expect(lastTransactionsProps().transactions).toHaveLength(1);
   });
