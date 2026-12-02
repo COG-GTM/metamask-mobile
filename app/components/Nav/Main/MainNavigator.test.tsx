@@ -5,6 +5,7 @@ import renderWithProvider from '../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import { getPermittedAccountsByHostname } from '../../../core/Permissions';
 import MainNavigator from './MainNavigator';
+import { setActiveTab } from '../../../actions/browser';
 
 const mockTrackEvent = jest.fn();
 const mockAddProperties = jest.fn();
@@ -126,6 +127,30 @@ describe('MainNavigator HomeTabs', () => {
         active_connected_dapp: ['0xabc'],
         number_of_open_tabs: 2,
       }),
+    );
+  });
+
+  it('reads the browser state at tap time, not at mount', () => {
+    const { getByTestId, store } = renderWithProvider(
+      <View>
+        <MainNavigator />
+      </View>,
+      { state: initialState },
+    );
+
+    act(() => {
+      store.dispatch(setActiveTab(1));
+    });
+    mockGetPermittedAccountsByHostname.mockReturnValueOnce(['0xdef']);
+
+    fireEvent.press(getByTestId('tab-bar-item-Browser'));
+
+    expect(mockGetPermittedAccountsByHostname).toHaveBeenCalledTimes(1);
+    expect(mockGetPermittedAccountsByHostname.mock.calls[0][1]).toBe(
+      'other.io',
+    );
+    expect(mockAddProperties).toHaveBeenCalledWith(
+      expect.objectContaining({ active_connected_dapp: ['0xdef'] }),
     );
   });
 });
