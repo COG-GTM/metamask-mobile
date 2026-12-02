@@ -117,7 +117,7 @@ class NotificationManager {
   _transactionSpeedupListener;
 
   /**
-   * SmartTransactionsController:smartTransaction listeners keyed by watched transaction id
+   * Sets of SmartTransactionsController:smartTransaction listeners keyed by watched transaction id
    */
   _smartTransactionListeners = new Map();
 
@@ -131,12 +131,14 @@ class NotificationManager {
   };
 
   _removeListeners = (transactionId) => {
-    const smartTransactionListener =
+    const smartTransactionListeners =
       this._smartTransactionListeners.get(transactionId);
-    if (smartTransactionListener) {
-      Engine.controllerMessenger.tryUnsubscribe(
-        'SmartTransactionsController:smartTransaction',
-        smartTransactionListener,
+    if (smartTransactionListeners) {
+      smartTransactionListeners.forEach((listener) =>
+        Engine.controllerMessenger.tryUnsubscribe(
+          'SmartTransactionsController:smartTransaction',
+          listener,
+        ),
       );
       this._smartTransactionListeners.delete(transactionId);
     }
@@ -410,10 +412,8 @@ class NotificationManager {
         'SmartTransactionsController:smartTransaction',
         smartTransactionListener,
       );
-      if (
-        this._smartTransactionListeners.get(transaction.id) ===
-        smartTransactionListener
-      ) {
+      const listeners = this._smartTransactionListeners.get(transaction.id);
+      if (listeners?.delete(smartTransactionListener) && !listeners.size) {
         this._smartTransactionListeners.delete(transaction.id);
       }
       if (smartTransaction.status !== SmartTransactionStatuses.CANCELLED) {
@@ -438,10 +438,12 @@ class NotificationManager {
       'SmartTransactionsController:smartTransaction',
       smartTransactionListener,
     );
-    this._smartTransactionListeners.set(
-      transaction.id,
-      smartTransactionListener,
-    );
+    if (!this._smartTransactionListeners.has(transaction.id)) {
+      this._smartTransactionListeners.set(transaction.id, new Set());
+    }
+    this._smartTransactionListeners
+      .get(transaction.id)
+      .add(smartTransactionListener);
   }
 
   /**

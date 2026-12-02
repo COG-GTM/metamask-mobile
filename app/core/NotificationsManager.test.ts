@@ -334,9 +334,34 @@ describe('NotificationManager', () => {
           silent: false,
         });
 
-        expect(notificationManager._smartTransactionListeners.get('0x123')).toBe(
-          getSmartTransactionListener(),
+        expect(notificationManager._smartTransactionListeners.get('0x123')).toEqual(
+          new Set([getSmartTransactionListener()]),
         );
+      });
+
+      it('unsubscribes every listener when the same transaction is watched more than once', () => {
+        const transaction = {
+          id: '0x123',
+          txParams: { nonce: '0x1' },
+          silent: false,
+        };
+        notificationManager.watchSubmittedTransaction(transaction);
+        notificationManager.watchSubmittedTransaction(transaction);
+        const firstListener = getSmartTransactionListener(0);
+        const secondListener = getSmartTransactionListener(1);
+        expect(firstListener).not.toBe(secondListener);
+
+        notificationManager._removeListeners('0x123');
+
+        expect(mockControllerMessenger.tryUnsubscribe).toHaveBeenCalledWith(
+          'SmartTransactionsController:smartTransaction',
+          firstListener,
+        );
+        expect(mockControllerMessenger.tryUnsubscribe).toHaveBeenCalledWith(
+          'SmartTransactionsController:smartTransaction',
+          secondListener,
+        );
+        expect(notificationManager._smartTransactionListeners.size).toBe(0);
       });
 
       it('unsubscribes the smart transaction listener when _removeListeners is called for the transaction', () => {
