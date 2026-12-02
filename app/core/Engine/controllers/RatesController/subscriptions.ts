@@ -19,6 +19,13 @@ type CurrencyRateControllerMessenger = RestrictedMessenger<
 // Two RatesController poll intervals (180 s each); fresher rates mean its own polling is working.
 export const RATES_STALE_AFTER_MS = 2 * 180_000;
 
+/**
+ * Checks whether RatesController fetched any rate within the last
+ * {@link RATES_STALE_AFTER_MS}, using the newest `conversionDate` across all
+ * tracked cryptocurrencies (all are refreshed together by one fetch).
+ * @param ratesController - The RatesController instance to inspect
+ * @returns `true` if the newest rate is younger than `RATES_STALE_AFTER_MS`
+ */
 const hasFreshRates = (ratesController: RatesController): boolean => {
   const latest = Math.max(
     0,
