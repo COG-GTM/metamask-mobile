@@ -416,7 +416,7 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
       accounts,
     } = this.props;
 
-    const fromAccount = accounts[safeToChecksumAddress(from)];
+    const fromAccount = accounts[safeToChecksumAddress(from) as string];
 
     const weiBalance = hexToBN(fromAccount.balance);
     const totalTransactionValue = hexToBN(total);
@@ -444,7 +444,7 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
       gasDataEIP1559,
       gasDataLegacy,
       gasEstimateType,
-      showCustomNonce,
+      showCustomNonce: showCustomNonce as boolean,
       transaction,
     });
   };
@@ -863,9 +863,10 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
           <AddNickname
             closeModal={this.toggleModal}
             address={address}
+            // @ts-expect-error -- savedContactListToArray is not an AddNickname prop; kept as in the JS implementation
             savedContactListToArray={savedContactListToArray}
             addressNickname={addressNickname}
-            providerType={providerType}
+            providerType={providerType as string}
             providerChainId={chainId}
             providerRpcTarget={providerRpcTarget}
             networkConfigurations={networkConfigurations}
@@ -873,7 +874,7 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
         ) : this.state.isBlockExplorerVisible && !isNonEvmChainId(chainId) ? (
           <ShowBlockExplorer
             setIsBlockExplorerVisible={this.setIsBlockExplorerVisible}
-            type={providerType}
+            type={providerType as string}
             address={transaction.to}
             headerWrapperStyle={styles.headerWrapper}
             headerTextStyle={styles.headerText}
@@ -896,7 +897,7 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
                   onCancel={this.onCancel}
                   onConfirm={this.onConfirm}
                   over={over}
-                  gasSelected={gasSelected}
+                  gasSelected={gasSelected as string | undefined}
                   onSetAnalyticsParams={this.setAnalyticsParams}
                   gasEstimateType={gasEstimateType}
                   onUpdatingValuesStart={this.onUpdatingValuesStart}
@@ -919,10 +920,17 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
                       ? savedContactList[0].nickname
                       : ''
                   }
+                  // @ts-expect-error -- chainId is not an ApproveTransactionReview prop; kept as in the JS implementation
                   chainId={chainId}
                   updateTokenAllowanceState={this.updateTokenAllowanceState}
-                  tokenAllowanceState={tokenAllowanceState}
-                  updateTransactionState={this.updateTransactionState}
+                  tokenAllowanceState={
+                    tokenAllowanceState as React.ComponentProps<
+                      typeof ApproveTransactionReview
+                    >['tokenAllowanceState']
+                  }
+                  updateTransactionState={
+                    this.updateTransactionState as (gas: unknown) => void
+                  }
                   legacyGasObject={this.state.legacyGasObject}
                   eip1559GasObject={this.state.eip1559GasObject}
                   isGasEstimateStatusIn={isGasEstimateStatusIn}
@@ -936,6 +944,7 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
               (gasEstimateType === GAS_ESTIMATE_TYPES.FEE_MARKET ? (
                 <EditGasFee1559
                   selectedGasValue={gasSelected}
+                  // @ts-expect-error -- initialSuggestedGasLimit is not an EditGasFee1559 prop; kept as in the JS implementation
                   initialSuggestedGasLimit={this.state.suggestedGasLimit}
                   gasOptions={gasFeeEstimates}
                   onChange={this.updateGasSelected}
@@ -951,6 +960,7 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
                   selectedGasObject={selectedGasObject}
                 />
               ) : (
+                // @ts-expect-error -- error and warning-related props are not passed, as in the JS implementation
                 <EditGasFeeLegacy
                   onCancel={this.cancelGasEdition}
                   onSave={this.saveGasEditionLegacy}

@@ -81,7 +81,7 @@ const navigationPropMock = {
   setOptions: jest.fn(),
   setParams: jest.fn(),
   navigate: jest.fn(),
-};
+} as unknown as React.ComponentProps<typeof Approve>['navigation'];
 const routeMock = {
   params: {},
 };
@@ -98,6 +98,7 @@ const renderComponent = ({ store }: { store: Store }) =>
                 <Approve
                   modalVisible
                   navigation={navigationPropMock}
+                  // @ts-expect-error -- route is passed as in the original test
                   route={routeMock}
                   hideModal={hideModalMock}
                 />

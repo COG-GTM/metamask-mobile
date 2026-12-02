@@ -1,8 +1,16 @@
 import React, { PureComponent } from 'react';
 import { Alert, AppState, View } from 'react-native';
-import PropTypes from 'prop-types';
 import { getApproveNavbar } from '../../../../../UI/Navbar';
-import { connect } from 'react-redux';
+import { connect, type ConnectedProps } from 'react-redux';
+import type { Dispatch } from 'redux';
+import type { AppStateStatus, NativeEventSubscription } from 'react-native';
+import type { NavigationProp, ParamListBase } from '@react-navigation/native';
+import type { TransactionMeta } from '@metamask/transaction-controller';
+import type { RootState } from '../../../../../../reducers';
+import type { JsonMap } from '../../../../../../core/Analytics/MetaMetrics.types';
+import type { IWithMetricsAwarenessProps } from '../../../../../../components/hooks/useMetrics/withMetricsAwareness.types';
+import type { Theme } from '../../../../../../util/theme/models';
+import type { TransactionObject } from '../../../../../../actions/transaction';
 import {
   safeToChecksumAddress,
   isHardwareAccount,
@@ -92,104 +100,83 @@ const REVIEW = 'review';
 /**
  * PureComponent that manages ERC20 approve from the dapp browser
  */
-class Approve extends PureComponent {
-  appStateListener;
+interface GasDataRecord {
+  totalHex?: string;
+  totalMaxHex?: string;
+  error?: string;
+  suggestedMaxFeePerGas?: string;
+  suggestedMaxPriorityFeePerGas?: string;
+  suggestedGasLimit?: string;
+  legacyGasLimit?: string;
+  suggestedGasPrice?: string;
+  [key: string]: unknown;
+}
 
-  #transactionFinishedSubscription;
+interface ApproveOwnProps {
+  /**
+   * Whether the modal is visible
+   */
+  modalVisible?: boolean;
+  /**
+   * Hides or shows the modal
+   */
+  hideModal: () => void;
+  /**
+   * Object that represents the navigator
+   */
+  navigation: NavigationProp<ParamListBase>;
+}
 
-  static navigationOptions = ({ navigation }) =>
+type ApproveProps = ApproveOwnProps &
+  IWithMetricsAwarenessProps &
+  ConnectedProps<typeof connector>;
+
+interface ApproveState {
+  approved: boolean;
+  gasError?: string;
+  ready: boolean;
+  mode: string;
+  over: boolean;
+  analyticsParams: Record<string, unknown>;
+  gasSelected: string | null;
+  gasSelectedTemp: string | null;
+  transactionConfirmed: boolean;
+  shouldAddNickname: boolean;
+  shouldVerifyContractDetails: boolean;
+  suggestedGasLimit?: string;
+  eip1559GasObject: GasDataRecord;
+  eip1559GasTransaction: GasDataRecord;
+  legacyGasObject: GasDataRecord;
+  legacyGasTransaction: GasDataRecord;
+  isBlockExplorerVisible: boolean;
+  address: string;
+  tokenAllowanceState?: unknown;
+  isGasEstimateStatusIn: boolean;
+  isChangeInSimulationModalOpen: boolean;
+  pollToken?: string;
+  stopUpdateGas?: boolean;
+  advancedGasInserted?: boolean;
+  animateOnChange?: boolean;
+  isAnimating?: boolean;
+  transactionHandled?: boolean;
+}
+
+class Approve extends PureComponent<ApproveProps, ApproveState> {
+  appStateListener: NativeEventSubscription | undefined;
+
+  #transactionFinishedSubscription:
+    | ((transactionMeta: TransactionMeta) => void)
+    | undefined;
+
+  static navigationOptions = ({
+    navigation,
+  }: {
+    navigation: NavigationProp<ParamListBase>;
+  }) =>
+    // @ts-expect-error -- navigation is passed as in the JS implementation
     getApproveNavbar('approve.title', navigation);
 
-  static propTypes = {
-    /**
-     * List of accounts from the AccountTrackerController
-     */
-    accounts: PropTypes.object,
-    /**
-     * Transaction state
-     */
-    transaction: PropTypes.object.isRequired,
-    /**
-     * Action that sets transaction attributes from object to a transaction
-     */
-    setTransactionObject: PropTypes.func.isRequired,
-    /**
-     * List of transactions
-     */
-    transactions: PropTypes.array,
-    /**
-     * A string representing the network name
-     */
-    providerType: PropTypes.string,
-    /**
-     * Whether the modal is visible
-     */
-    modalVisible: PropTypes.bool,
-    /**
-    /* Hide modal visible or not
-    */
-    hideModal: PropTypes.func,
-    /**
-     * Current selected ticker
-     */
-    ticker: PropTypes.string,
-    /**
-     * Gas fee estimates returned by the gas fee controller
-     */
-    gasFeeEstimates: PropTypes.object,
-    /**
-     * Estimate type returned by the gas fee controller, can be market-fee, legacy or eth_gasPrice
-     */
-    gasEstimateType: PropTypes.string,
-    /**
-     * ETH or fiat, depending on user setting
-     */
-    primaryCurrency: PropTypes.string,
-    /**
-     * A string representing the network chainId
-     */
-    chainId: PropTypes.string,
-    /**
-     * ID of the global network client
-     */
-    networkClientId: PropTypes.string,
-    /**
-     * An object of all saved addresses
-     */
-    addressBook: PropTypes.object,
-    networkConfigurations: PropTypes.object,
-    providerRpcTarget: PropTypes.string,
-    /**
-     * Set transaction nonce
-     */
-    setNonce: PropTypes.func,
-    /**
-     * Set proposed nonce (from network)
-     */
-    setProposedNonce: PropTypes.func,
-    /**
-     * Indicates whether custom nonce should be shown in transaction editor
-     */
-    showCustomNonce: PropTypes.bool,
-    /**
-     * Object that represents the navigator
-     */
-    navigation: PropTypes.object,
-    /**
-     * Metrics injected by withMetricsAwareness HOC
-     */
-    metrics: PropTypes.object,
-    /**
-     * Boolean that indicates if smart transaction should be used
-     */
-    shouldUseSmartTransaction: PropTypes.bool,
-    /**
-     * Object containing simulation data
-     */
-    simulationData: PropTypes.object,
-  };
-
-  state = {
+  state: ApproveState = {
     approved: false,
     gasError: undefined,
     ready: false,
@@ -213,7 +200,10 @@ class Approve extends PureComponent {
     isChangeInSimulationModalOpen: false,
   };
 
-  computeGasEstimates = (overrideGasLimit, gasEstimateTypeChanged) => {
+  computeGasEstimates = (
+    overrideGasLimit: string | null,
+    gasEstimateTypeChanged: boolean | null,
+  ) => {
     const { transaction, gasEstimateType } = this.props;
 
     const gasSelected = gasEstimateTypeChanged
@@ -269,10 +259,10 @@ class Approve extends PureComponent {
   closeVerifyContractDetails = () =>
     this.setState({ shouldVerifyContractDetails: false });
 
-  toggleModal = (val) => {
+  toggleModal = (val?: string) => {
     this.setState({
       shouldAddNickname: !this.state.shouldAddNickname,
-      address: val,
+      address: val as string,
     });
   };
 
@@ -319,7 +309,7 @@ class Approve extends PureComponent {
     setTransactionObject({ gas: estimation.gas });
   };
 
-  componentDidUpdate = (prevProps) => {
+  componentDidUpdate = (prevProps: ApproveProps) => {
     const { transaction } = this.props;
 
     const gasEstimateTypeChanged =
@@ -336,6 +326,7 @@ class Approve extends PureComponent {
           !transaction.gas.eq(prevProps?.transaction?.gas) ||
           !this.state.ready)
       ) {
+        // @ts-expect-error -- called with an extra argument, as in the JS implementation
         this.computeGasEstimates(null, null, gasEstimateTypeChanged);
       }
     }
@@ -345,6 +336,7 @@ class Approve extends PureComponent {
     const { approved } = this.state;
     const { transaction } = this.props;
 
+    // @ts-expect-error -- pollToken argument is passed as in the JS implementation
     await stopGasPolling(this.state.pollToken);
 
     const isLedgerAccount = isHardwareAccount(transaction.from, [
@@ -370,7 +362,7 @@ class Approve extends PureComponent {
     }
   };
 
-  handleAppStateChange = (appState) => {
+  handleAppStateChange = (appState: AppStateStatus) => {
     if (appState !== 'active') {
       const { transaction } = this.props;
       Engine.rejectPendingApproval(
@@ -393,7 +385,10 @@ class Approve extends PureComponent {
     this.review();
   };
 
-  saveGasEditionLegacy = (legacyGasTransaction, legacyGasObject) => {
+  saveGasEditionLegacy = (
+    legacyGasTransaction: GasDataRecord,
+    legacyGasObject: GasDataRecord,
+  ) => {
     legacyGasTransaction.error = this.validateGas(
       legacyGasTransaction.totalHex,
     );
@@ -405,12 +400,15 @@ class Approve extends PureComponent {
     this.review();
   };
 
-  saveGasEdition = (eip1559GasTransaction, eip1559GasObject) => {
+  saveGasEdition = (
+    eip1559GasTransaction: GasDataRecord,
+    eip1559GasObject: GasDataRecord,
+  ) => {
     this.setState({ eip1559GasTransaction, eip1559GasObject });
     this.review();
   };
 
-  validateGas = (total) => {
+  validateGas = (total?: string) => {
     let error;
     const {
       ticker,
@@ -418,7 +416,7 @@ class Approve extends PureComponent {
       accounts,
     } = this.props;
 
-    const fromAccount = accounts[safeToChecksumAddress(from)];
+    const fromAccount = accounts[safeToChecksumAddress(from) as string];
 
     const weiBalance = hexToBN(fromAccount.balance);
     const totalTransactionValue = hexToBN(total);
@@ -446,7 +444,7 @@ class Approve extends PureComponent {
       gasDataEIP1559,
       gasDataLegacy,
       gasEstimateType,
-      showCustomNonce,
+      showCustomNonce: showCustomNonce as boolean,
       transaction,
     });
   };
@@ -466,9 +464,12 @@ class Approve extends PureComponent {
     }
   };
 
-  onLedgerConfirmation = (approve, transactionId, gaParams) => {
+  onLedgerConfirmation = (
+    approve: boolean,
+    transactionId: string,
+    gaParams: Record<string, unknown>,
+  ) => {
     const { metrics } = this.props;
-
     try {
       //manual cancel from UI when transaction is awaiting from ledger confirmation
       if (!approve) {
@@ -482,7 +483,7 @@ class Approve extends PureComponent {
         metrics.trackEvent(
           metrics
             .createEventBuilder(MetaMetricsEvents.APPROVAL_CANCELLED)
-            .addProperties(gaParams)
+            .addProperties(gaParams as JsonMap)
             .build(),
         );
 
@@ -497,7 +498,7 @@ class Approve extends PureComponent {
       metrics.trackEvent(
         metrics
           .createEventBuilder(MetaMetricsEvents.APPROVAL_COMPLETED)
-          .addProperties(gaParams)
+          .addProperties(gaParams as JsonMap)
           .build(),
       );
     }
@@ -511,7 +512,9 @@ class Approve extends PureComponent {
       metrics,
       chainId,
       shouldUseSmartTransaction,
-      simulationData: { isUpdatedAfterSecurityCheck } = {},
+      simulationData: { isUpdatedAfterSecurityCheck } = {} as NonNullable<
+        ApproveProps['simulationData']
+      >,
       navigation,
     } = this.props;
     const {
@@ -547,7 +550,9 @@ class Approve extends PureComponent {
     this.setState({ transactionConfirmed: true });
 
     try {
-      const transaction = this.prepareTransaction();
+      const transaction = this.prepareTransaction() as ReturnType<
+        typeof buildTransactionParams
+      > & { id: string };
       const isLedgerAccount = isHardwareAccount(transaction.from, [
         ExtendedKeyringTypes.ledger,
       ]);
@@ -567,7 +572,7 @@ class Approve extends PureComponent {
               });
             } else {
               Logger.error(
-                transactionMeta.error,
+                transactionMeta.error as Error,
                 'error while trying to finish a transaction (Approve)',
               );
             }
@@ -580,11 +585,12 @@ class Approve extends PureComponent {
       const updatedTx = {
         ...fullTx,
         txParams: {
-          ...fullTx.txParams,
+          ...(fullTx as TransactionMeta).txParams,
           ...transaction,
           chainId,
         },
       };
+      // @ts-expect-error -- called without the second argument, as in the JS implementation
       await updateTransaction(updatedTx);
       await KeyringController.resetQRKeyringState();
 
@@ -604,6 +610,7 @@ class Approve extends PureComponent {
                 transaction.id,
                 this.getAnalyticsParams(),
               ),
+            // @ts-expect-error -- type is not part of LedgerTransactionModalParams; kept as in the JS implementation
             type: 'signTransaction',
           }),
         );
@@ -625,15 +632,18 @@ class Approve extends PureComponent {
       );
     } catch (error) {
       if (
-        !error?.message.startsWith(KEYSTONE_TX_CANCELED) &&
-        !error?.message.startsWith(STX_NO_HASH_ERROR)
+        !(error as Error)?.message.startsWith(KEYSTONE_TX_CANCELED) &&
+        !(error as Error)?.message.startsWith(STX_NO_HASH_ERROR)
       ) {
         Alert.alert(
           strings('transactions.transaction_error'),
-          error && error.message,
+          (error && (error as Error).message) as string | undefined,
           [{ text: 'OK' }],
         );
-        Logger.error(error, 'error while trying to send transaction (Approve)');
+        Logger.error(
+          error as Error,
+          'error while trying to send transaction (Approve)',
+        );
         this.setState({ transactionHandled: true });
         this.props.hideModal();
       } else {
@@ -680,7 +690,7 @@ class Approve extends PureComponent {
     this.onModeChange(REVIEW);
   };
 
-  onModeChange = (mode) => {
+  onModeChange = (mode: string) => {
     const { metrics } = this.props;
     this.setState({ mode });
     if (mode === EDIT) {
@@ -694,7 +704,7 @@ class Approve extends PureComponent {
     }
   };
 
-  setAnalyticsParams = (analyticsParams) => {
+  setAnalyticsParams = (analyticsParams: Record<string, unknown>) => {
     this.setState({ analyticsParams });
   };
 
@@ -715,7 +725,7 @@ class Approve extends PureComponent {
     }
   };
 
-  updateGasSelected = (selected) => {
+  updateGasSelected = (selected: string | null) => {
     this.setState({
       stopUpdateGas: !selected,
       gasSelectedTemp: selected,
@@ -730,7 +740,7 @@ class Approve extends PureComponent {
     this.setState({ isAnimating: false });
   };
 
-  updateTransactionState = (gas) => {
+  updateTransactionState = (gas: GasDataRecord) => {
     const gasError = this.validateGas(gas.totalMaxHex || gas.totalHex);
 
     this.setState({
@@ -747,12 +757,12 @@ class Approve extends PureComponent {
     });
   };
 
-  updateTokenAllowanceState = (value) => {
+  updateTokenAllowanceState = (value: unknown) => {
     this.setState({ tokenAllowanceState: value });
   };
 
   render = () => {
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const styles = createStyles(colors);
 
     const {
@@ -790,10 +800,14 @@ class Approve extends PureComponent {
     const selectedGasObject = {
       suggestedMaxFeePerGas:
         eip1559GasObject.suggestedMaxFeePerGas ||
-        gasFeeEstimates[gasSelected]?.suggestedMaxFeePerGas,
+        (gasFeeEstimates as Record<string, GasDataRecord | undefined>)[
+          gasSelected as string
+        ]?.suggestedMaxFeePerGas,
       suggestedMaxPriorityFeePerGas:
         eip1559GasObject.suggestedMaxPriorityFeePerGas ||
-        gasFeeEstimates[gasSelected]?.suggestedMaxPriorityFeePerGas,
+        (gasFeeEstimates as Record<string, GasDataRecord | undefined>)[
+          gasSelected as string
+        ]?.suggestedMaxPriorityFeePerGas,
       suggestedGasLimit:
         eip1559GasObject.suggestedGasLimit ||
         eip1559GasTransaction.suggestedGasLimit,
@@ -849,9 +863,10 @@ class Approve extends PureComponent {
           <AddNickname
             closeModal={this.toggleModal}
             address={address}
+            // @ts-expect-error -- savedContactListToArray is not an AddNickname prop; kept as in the JS implementation
             savedContactListToArray={savedContactListToArray}
             addressNickname={addressNickname}
-            providerType={providerType}
+            providerType={providerType as string}
             providerChainId={chainId}
             providerRpcTarget={providerRpcTarget}
             networkConfigurations={networkConfigurations}
@@ -859,7 +874,7 @@ class Approve extends PureComponent {
         ) : this.state.isBlockExplorerVisible && !isNonEvmChainId(chainId) ? (
           <ShowBlockExplorer
             setIsBlockExplorerVisible={this.setIsBlockExplorerVisible}
-            type={providerType}
+            type={providerType as string}
             address={transaction.to}
             headerWrapperStyle={styles.headerWrapper}
             headerTextStyle={styles.headerText}
@@ -882,7 +897,7 @@ class Approve extends PureComponent {
                   onCancel={this.onCancel}
                   onConfirm={this.onConfirm}
                   over={over}
-                  gasSelected={gasSelected}
+                  gasSelected={gasSelected as string | undefined}
                   onSetAnalyticsParams={this.setAnalyticsParams}
                   gasEstimateType={gasEstimateType}
                   onUpdatingValuesStart={this.onUpdatingValuesStart}
@@ -905,10 +920,17 @@ class Approve extends PureComponent {
                       ? savedContactList[0].nickname
                       : ''
                   }
+                  // @ts-expect-error -- chainId is not an ApproveTransactionReview prop; kept as in the JS implementation
                   chainId={chainId}
                   updateTokenAllowanceState={this.updateTokenAllowanceState}
-                  tokenAllowanceState={tokenAllowanceState}
-                  updateTransactionState={this.updateTransactionState}
+                  tokenAllowanceState={
+                    tokenAllowanceState as React.ComponentProps<
+                      typeof ApproveTransactionReview
+                    >['tokenAllowanceState']
+                  }
+                  updateTransactionState={
+                    this.updateTransactionState as (gas: unknown) => void
+                  }
                   legacyGasObject={this.state.legacyGasObject}
                   eip1559GasObject={this.state.eip1559GasObject}
                   isGasEstimateStatusIn={isGasEstimateStatusIn}
@@ -922,6 +944,7 @@ class Approve extends PureComponent {
               (gasEstimateType === GAS_ESTIMATE_TYPES.FEE_MARKET ? (
                 <EditGasFee1559
                   selectedGasValue={gasSelected}
+                  // @ts-expect-error -- initialSuggestedGasLimit is not an EditGasFee1559 prop; kept as in the JS implementation
                   initialSuggestedGasLimit={this.state.suggestedGasLimit}
                   gasOptions={gasFeeEstimates}
                   onChange={this.updateGasSelected}
@@ -937,6 +960,7 @@ class Approve extends PureComponent {
                   selectedGasObject={selectedGasObject}
                 />
               ) : (
+                // @ts-expect-error -- error and warning-related props are not passed, as in the JS implementation
                 <EditGasFeeLegacy
                   onCancel={this.cancelGasEdition}
                   onSave={this.saveGasEditionLegacy}
@@ -960,7 +984,7 @@ class Approve extends PureComponent {
   };
 }
 
-const mapStateToProps = (state) => {
+const mapStateToProps = (state: RootState) => {
   const transaction = getNormalizedTxState(state);
   const chainId = transaction?.chainId;
   const networkClientId = transaction?.networkId;
@@ -989,16 +1013,20 @@ const mapStateToProps = (state) => {
   };
 };
 
-const mapDispatchToProps = (dispatch) => ({
-  setTransactionObject: (transaction) =>
+const mapDispatchToProps = (dispatch: Dispatch) => ({
+  setTransactionObject: (transaction: TransactionObject) =>
     dispatch(setTransactionObject(transaction)),
-  setNonce: (nonce) => dispatch(setNonce(nonce)),
-  setProposedNonce: (nonce) => dispatch(setProposedNonce(nonce)),
+  setNonce: (nonce: number) => dispatch(setNonce(nonce)),
+  setProposedNonce: (nonce: number) => dispatch(setProposedNonce(nonce)),
 });
 
 Approve.contextType = ThemeContext;
 
-export default connect(
-  mapStateToProps,
-  mapDispatchToProps,
-)(withMetricsAwareness(Approve));
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export default connector(
+  withMetricsAwareness(
+    // withMetricsAwareness only declares the injected `metrics` prop and forwards the rest untyped
+    Approve as unknown as React.ComponentType<IWithMetricsAwarenessProps>,
+  ) as unknown as React.ComponentType<ApproveOwnProps>,
+);
