@@ -127,6 +127,22 @@ describe('setupCurrencyRateSync', () => {
     );
   });
 
+  it('retries a failed currency switch on the next update', async () => {
+    const { ratesController, publish } = setup('usd');
+    ratesController.setFiatCurrency.mockRejectedValueOnce(new Error('network'));
+
+    publish(buildCurrencyRateState({ currentCurrency: 'eur' }));
+    await new Promise(process.nextTick);
+    publish(buildCurrencyRateState({ currentCurrency: 'eur' }));
+    await new Promise(process.nextTick);
+    publish(buildCurrencyRateState({ currentCurrency: 'eur' }));
+
+    expect(ratesController.setFiatCurrency.mock.calls).toEqual([
+      ['eur'],
+      ['eur'],
+    ]);
+  });
+
   it('refreshes when currentCurrency is unchanged but rates are stale', () => {
     const now = 10 * RATES_STALE_AFTER_MS;
     const restoreClock = withClock(now);

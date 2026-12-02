@@ -48,7 +48,8 @@ export const setupCurrencyRateSync = (
   controllerMessenger: CurrencyRateControllerMessenger,
   ratesController: RatesController,
 ): void => {
-  let requestedFiatCurrency = ratesController.state.fiatCurrency;
+  let requestedFiatCurrency: string | undefined =
+    ratesController.state.fiatCurrency;
   controllerMessenger.subscribe(
     'CurrencyRateController:stateChange',
     ({ currentCurrency }: CurrencyRateState) => {
@@ -61,6 +62,10 @@ export const setupCurrencyRateSync = (
       }
       requestedFiatCurrency = currentCurrency;
       ratesController.setFiatCurrency(currentCurrency).catch((error) => {
+        // Retry on the next update; the rates may still be in the old currency.
+        if (requestedFiatCurrency === currentCurrency) {
+          requestedFiatCurrency = undefined;
+        }
         Logger.error(
           error as Error,
           'RatesController: Failed to sync fiat currency with CurrencyRateController',
