@@ -1,11 +1,17 @@
 import React from 'react';
-import AdvancedSettings from './';
+import AdvancedSettingsConnected from './';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { fireEvent } from '@testing-library/react-native';
 import { strings } from '../../../../../locales/i18n';
 import Engine from '../../../../core/Engine';
 import { backgroundState } from '../../../../util/test/initial-root-state';
 import Device from '../../../../util/device';
+
+// Fixtures render the component without all of its required props, as in the JS tests
+const AdvancedSettings =
+  AdvancedSettingsConnected as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 
 const originalFetch = global.fetch;
 

@@ -1,7 +1,12 @@
 import React from 'react';
 import { screen, render } from '@testing-library/react-native';
-import AddBookmark from './';
+import AddBookmarkComponent from './';
 import { ThemeContext } from '../../../util/theme';
+
+// fixtures only provide the navigation/route members exercised by these tests
+const AddBookmark = AddBookmarkComponent as unknown as React.ComponentType<
+  Record<string, unknown>
+>;
 
 const mockTheme = {
   colors: {

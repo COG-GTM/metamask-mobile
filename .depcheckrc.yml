@@ -12,6 +12,8 @@ ignores:
   - '@sentry/react'
   # This is used on the patch for TokenRatesController of Assets controllers, for we to be able to use the last version of it
   - cockatiel
+  # No longer imported since MediaPlayer's ViewPropTypes were replaced with TS types; removing the package is left to a dependency cleanup
+  - 'deprecated-react-native-prop-types'
 
   # Note: Everything below this line should be removed after investigation
   # TODO: Investigate each dependency to see whether it's used

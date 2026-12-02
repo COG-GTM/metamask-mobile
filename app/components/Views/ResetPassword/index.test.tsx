@@ -1,9 +1,15 @@
 import React from 'react';
 import { shallow } from 'enzyme';
-import ChoosePassword from './';
+import ChoosePasswordConnected from './';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import { backgroundState } from '../../../util/test/initial-root-state';
+
+// Fixtures render the component without its required props, as in the JS tests
+const ChoosePassword =
+  ChoosePasswordConnected as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 
 const mockStore = configureMockStore();
 const initialState = {
