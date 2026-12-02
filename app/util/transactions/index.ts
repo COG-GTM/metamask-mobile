@@ -214,6 +214,10 @@ const smartContractAddressCache = new Map<
   SmartContractAddressCacheEntry
 >();
 
+/**
+ * Clears the transaction-labelling smart-contract lookup cache. Intended for
+ * tests that need deterministic `eth_getCode` call counts.
+ */
 export function resetSmartContractAddressCache(): void {
   smartContractAddressCache.clear();
 }
