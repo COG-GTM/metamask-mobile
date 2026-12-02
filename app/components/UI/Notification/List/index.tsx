@@ -136,6 +136,12 @@ function NotificationsListItemComponent(props: NotificationsListItemProps) {
 
 export const NotificationsListItem = React.memo(NotificationsListItemComponent);
 
+/**
+ * Stable FlatList key extractor for notification rows.
+ *
+ * @param item - The notification rendered by the row.
+ * @returns The notification id.
+ */
 const notificationKeyExtractor = (item: INotification) => item.id;
 
 function useNotificationListProps(props: {
