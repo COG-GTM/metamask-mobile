@@ -186,7 +186,7 @@ function setSecurityAlertResponse(
 ) {
   if (isTransactionRequest(request)) {
     store.dispatch(
-      setTransactionSecurityAlertResponse(transactionId as string, response),
+      setTransactionSecurityAlertResponse(transactionId, response),
     );
 
     if (updateControllerState) {
