@@ -271,6 +271,15 @@ const selectAllTokensForAddress = createSelector(
   },
 );
 
+/**
+ * Builds the native and non-native token list per EVM chain for one address.
+ *
+ * @param tokensForAddress - The address's non-native tokens keyed by chainId.
+ * @param networkConfigurations - EVM network configurations keyed by chainId.
+ * @param nativeTokens - The address's native tokens keyed by chainId.
+ * @param address - The account address; returns `{}` when undefined.
+ * @returns Tokens keyed by chainId, native tokens first.
+ */
 const buildAccountTokensAcrossChains = (
   tokensForAddress: AddressTokensByChain,
   networkConfigurations: ReturnType<
@@ -321,26 +330,31 @@ export const selectAccountTokensAcrossChainsForAddress =
     buildAccountTokensAcrossChains,
   );
 
+/**
+ * Selects the raw address of the selected internal account.
+ *
+ * @param state - The root state.
+ * @returns The selected account address, or undefined.
+ */
 const selectSelectedAccountAddress = (state: RootState) =>
   selectSelectedInternalAccount(state)?.address;
 
 /**
  * Get the tokens for the selected account across all chains.
  *
+ * Delegates to `selectAccountTokensAcrossChainsForAddress` so callers reading
+ * the same address (e.g. Bridge) share its cached result.
+ *
  * @param {RootState} state - The root state.
  * @returns {TokensByChain} The tokens for the selected account across all chains.
  */
-export const selectAccountTokensAcrossChains = createDeepEqualSelector(
+export const selectAccountTokensAcrossChains = createSelector(
   (state: RootState) =>
-    selectAllTokensForAddress(state, selectSelectedAccountAddress(state)),
-  selectEvmNetworkConfigurationsByChainId,
-  (state: RootState) =>
-    selectNativeTokensAcrossChainsForAddress(
+    selectAccountTokensAcrossChainsForAddress(
       state,
       selectSelectedAccountAddress(state),
     ),
-  selectSelectedAccountAddress,
-  buildAccountTokensAcrossChains,
+  (tokensByChain) => tokensByChain,
 );
 
 export const selectNativeEvmAsset = createDeepEqualSelector(

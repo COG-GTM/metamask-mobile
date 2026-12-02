@@ -313,7 +313,7 @@ describe('Multichain Selectors', () => {
       expect(result['0x89'].some((token) => token.symbol === 'NEW')).toBe(true);
       expect(
         selectAccountTokensAcrossChainsForAddress(updated, '0xAddress1'),
-      ).toEqual(result);
+      ).toBe(result);
     });
 
     it('returns only the requested address tokens', () => {
