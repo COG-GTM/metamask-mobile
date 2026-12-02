@@ -446,6 +446,14 @@ class DrawerView extends PureComponent {
      * Selected multichain chainId
      */
     chainId: PropTypes.string,
+    /**
+     * Whether the drawer panel is on screen. While hidden only the modals are rendered.
+     */
+    isVisible: PropTypes.bool,
+  };
+
+  static defaultProps = {
+    isVisible: true,
   };
 
   state = {
@@ -500,6 +508,15 @@ class DrawerView extends PureComponent {
         </Text>
       </View>
     ) : null;
+  }
+
+  updateCurrentBalance() {
+    const fiatBalance = Engine.getTotalEvmFiatAccountBalance();
+    const totalFiatBalance = fiatBalance.ethFiat + fiatBalance.tokenFiat;
+    if (totalFiatBalance !== Number(this.previousBalance)) {
+      this.previousBalance = this.currentBalance;
+    }
+    this.currentBalance = totalFiatBalance;
   }
 
   async componentDidUpdate() {
@@ -990,6 +1007,26 @@ class DrawerView extends PureComponent {
     safePromiseHandler(toggleInfoNetworkModal(), 100);
   };
 
+  renderInfoNetworkModal = () => {
+    const { infoNetworkModalVisible, navigation } = this.props;
+    const colors = this.context.colors || mockTheme.colors;
+
+    return (
+      <Modal
+        isVisible={infoNetworkModalVisible}
+        onBackdropPress={navigation.goBack}
+        onBackButtonPress={navigation.goBack}
+        onSwipeComplete={navigation.goBack}
+        swipeDirection={'down'}
+        propagateSwipe
+        backdropColor={colors.overlay.default}
+        backdropOpacity={1}
+      >
+        <NetworkInfo onClose={this.onInfoNetworksModalClose} />
+      </Modal>
+    );
+  };
+
   renderProtectModal = () => {
     const colors = this.context.colors || mockTheme.colors;
     const styles = createStyles(colors);
@@ -1044,9 +1081,28 @@ class DrawerView extends PureComponent {
       currentRoute,
       navigation,
       infoNetworkModalVisible,
+      isVisible,
+      passwordSet,
     } = this.props;
     const colors = this.context.colors || mockTheme.colors;
     const styles = createStyles(colors);
+
+    // componentDidUpdate reads currentBalance only when passwordSet && !seedphraseBackedUp
+    const needsBalanceForProtectCheck = passwordSet && !seedphraseBackedUp;
+    if (!isVisible) {
+      if (needsBalanceForProtectCheck) {
+        this.updateCurrentBalance();
+      }
+      return (
+        <View style={styles.wrapper} testID={'drawer-screen'}>
+          {/* Placeholder for the ScrollView so the modals keep their position and are not remounted */}
+          {null}
+          {this.renderInfoNetworkModal()}
+          {this.renderProtectModal()}
+        </View>
+      );
+    }
+
     const {
       account: { name: nameFromState, ens: ensFromState },
     } = this.state;
@@ -1063,12 +1119,7 @@ class DrawerView extends PureComponent {
       (accounts[this.selectedChecksummedAddress] &&
         renderFromWei(accounts[this.selectedChecksummedAddress].balance)) ||
       0;
-    const fiatBalance = Engine.getTotalEvmFiatAccountBalance();
-    const totalFiatBalance = fiatBalance.ethFiat + fiatBalance.tokenFiat;
-    if (totalFiatBalance !== Number(this.previousBalance)) {
-      this.previousBalance = this.currentBalance;
-    }
-    this.currentBalance = totalFiatBalance;
+    this.updateCurrentBalance();
     const fiatBalanceStr = renderFiat(this.currentBalance, currentCurrency);
     const accountName = isDefaultAccountName(name) && ens ? ens : name;
 
@@ -1239,19 +1290,7 @@ class DrawerView extends PureComponent {
           </View>
         </ScrollView>
 
-        <Modal
-          isVisible={infoNetworkModalVisible}
-          onBackdropPress={navigation.goBack}
-          onBackButtonPress={navigation.goBack}
-          onSwipeComplete={navigation.goBack}
-          swipeDirection={'down'}
-          propagateSwipe
-          backdropColor={colors.overlay.default}
-          backdropOpacity={1}
-        >
-          <NetworkInfo onClose={this.onInfoNetworksModalClose} />
-        </Modal>
-
+        {this.renderInfoNetworkModal()}
         {this.renderProtectModal()}
       </View>
     );
