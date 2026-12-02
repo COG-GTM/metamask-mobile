@@ -105,7 +105,6 @@ const NetworkSelectorList = ({
       data={networks}
       keyExtractor={getKeyExtractor}
       renderItem={renderNetworkItem}
-      initialNumToRender={999}
       {...props}
     />
   );
