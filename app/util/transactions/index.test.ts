@@ -39,6 +39,12 @@ import {
   TOKEN_METHOD_APPROVE,
   getTransactionReviewActionKey,
   getTransactionById,
+  isSmartContractAddress,
+  resetSmartContractAddressCache,
+  SEND_ETHER_ACTION_KEY,
+  SMART_CONTRACT_INTERACTION_ACTION_KEY,
+  SMART_CONTRACT_ADDRESS_CACHE_TTL_MS,
+  SMART_CONTRACT_ADDRESS_CACHE_MAX_ENTRIES,
 } from '.';
 import Engine from '../../core/Engine';
 import { strings } from '../../../locales/i18n';
@@ -434,6 +440,7 @@ describe('Transactions utils :: getMethodData', () => {
 
 describe('Transactions utils :: getActionKey', () => {
   beforeEach(() => {
+    resetSmartContractAddressCache();
     jest
       .spyOn(swapsUtils, 'getSwapsContractAddress')
       .mockImplementation(() => 'SWAPS_CONTRACT_ADDRESS');
@@ -1123,6 +1130,152 @@ describe('Transactions utils :: getTransactionActionKey', () => {
     const actionKey = await getTransactionActionKey(transaction, chainId);
 
     expect(actionKey).toBe(type);
+  });
+});
+
+describe('Transactions utils :: getTransactionActionKey smart contract lookup cache', () => {
+  const CONTRACT_ADDRESS = '0x1f9840a85d5af5bf1d1762f925bdaddc4201f984';
+  const EOA_ADDRESS = MOCK_ADDRESS3;
+  const plainSend = (to: string, extra: Record<string, unknown> = {}) => ({
+    txParams: { from: MOCK_ADDRESS1, to, data: '0x' },
+    ...extra,
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetSmartContractAddressCache();
+    jest
+      .spyOn(swapsUtils, 'getSwapsContractAddress')
+      .mockImplementation(() => 'SWAPS_CONTRACT_ADDRESS');
+  });
+
+  it('issues one getCode for repeated and concurrent rows to the same address', async () => {
+    const querySpy = spyOnQueryMethod('0x6080');
+
+    const concurrent = await Promise.all([
+      getTransactionActionKey(plainSend(CONTRACT_ADDRESS), MOCK_CHAIN_ID),
+      getTransactionActionKey(plainSend(CONTRACT_ADDRESS), MOCK_CHAIN_ID),
+      getTransactionActionKey(
+        plainSend(CONTRACT_ADDRESS.toUpperCase().replace('0X', '0x')),
+        MOCK_CHAIN_ID,
+      ),
+    ]);
+    const later = await getTransactionActionKey(
+      plainSend(CONTRACT_ADDRESS),
+      MOCK_CHAIN_ID,
+    );
+
+    expect([...concurrent, later]).toEqual(
+      Array(4).fill(SMART_CONTRACT_INTERACTION_ACTION_KEY),
+    );
+    expect(querySpy).toHaveBeenCalledTimes(1);
+    expect(querySpy).toHaveBeenCalledWith(expect.anything(), 'getCode', [
+      UNI_ADDRESS,
+    ]);
+  });
+
+  it('caches EOA (no code) results too', async () => {
+    const querySpy = spyOnQueryMethod('0x');
+
+    for (let i = 0; i < 5; i++) {
+      expect(
+        await getTransactionActionKey(plainSend(EOA_ADDRESS), MOCK_CHAIN_ID),
+      ).toBe(SEND_ETHER_ACTION_KEY);
+    }
+    expect(querySpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('keys the cache by chain and network client', async () => {
+    const querySpy = spyOnQueryMethod('0x');
+
+    await getTransactionActionKey(plainSend(EOA_ADDRESS), '0x1');
+    await getTransactionActionKey(plainSend(EOA_ADDRESS), '0x89');
+    await getTransactionActionKey(
+      plainSend(EOA_ADDRESS, { networkClientId: 'other-client' }),
+      '0x1',
+    );
+    await getTransactionActionKey(plainSend(EOA_ADDRESS), '0x1');
+
+    expect(querySpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not query when toSmartContract is already set', async () => {
+    const querySpy = spyOnQueryMethod('0x6080');
+
+    expect(
+      await getTransactionActionKey(
+        plainSend(CONTRACT_ADDRESS, { toSmartContract: false }),
+        MOCK_CHAIN_ID,
+      ),
+    ).toBe(SEND_ETHER_ACTION_KEY);
+    expect(querySpy).not.toHaveBeenCalled();
+  });
+
+  it('re-queries after the TTL expires', async () => {
+    jest.useFakeTimers({ now: 1_000 });
+    const querySpy = spyOnQueryMethod('0x');
+
+    await getTransactionActionKey(plainSend(EOA_ADDRESS), MOCK_CHAIN_ID);
+    jest.setSystemTime(1_000 + SMART_CONTRACT_ADDRESS_CACHE_TTL_MS - 1);
+    await getTransactionActionKey(plainSend(EOA_ADDRESS), MOCK_CHAIN_ID);
+    expect(querySpy).toHaveBeenCalledTimes(1);
+
+    querySpy.mockImplementation(() => Promise.resolve('0x6080'));
+    jest.setSystemTime(1_000 + SMART_CONTRACT_ADDRESS_CACHE_TTL_MS);
+    expect(
+      await getTransactionActionKey(plainSend(EOA_ADDRESS), MOCK_CHAIN_ID),
+    ).toBe(SMART_CONTRACT_INTERACTION_ACTION_KEY);
+    expect(querySpy).toHaveBeenCalledTimes(2);
+    jest.useRealTimers();
+  });
+
+  it('does not cache failed lookups', async () => {
+    const querySpy = jest
+      .spyOn(controllerUtilsModule, 'query')
+      .mockImplementationOnce(() => Promise.reject(new Error('rpc down')))
+      .mockImplementation(() => Promise.resolve('0x6080'));
+
+    await expect(
+      getTransactionActionKey(plainSend(CONTRACT_ADDRESS), MOCK_CHAIN_ID),
+    ).rejects.toThrow('rpc down');
+    expect(
+      await getTransactionActionKey(plainSend(CONTRACT_ADDRESS), MOCK_CHAIN_ID),
+    ).toBe(SMART_CONTRACT_INTERACTION_ACTION_KEY);
+    expect(querySpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('evicts the oldest entry when full', async () => {
+    const querySpy = spyOnQueryMethod('0x');
+    const addressAt = (i: number) => `0x${i.toString(16).padStart(40, '0')}`;
+
+    for (let i = 1; i <= SMART_CONTRACT_ADDRESS_CACHE_MAX_ENTRIES + 1; i++) {
+      await getTransactionActionKey(plainSend(addressAt(i)), MOCK_CHAIN_ID);
+    }
+    expect(querySpy).toHaveBeenCalledTimes(
+      SMART_CONTRACT_ADDRESS_CACHE_MAX_ENTRIES + 1,
+    );
+
+    await getTransactionActionKey(
+      plainSend(addressAt(SMART_CONTRACT_ADDRESS_CACHE_MAX_ENTRIES + 1)),
+      MOCK_CHAIN_ID,
+    );
+    expect(querySpy).toHaveBeenCalledTimes(
+      SMART_CONTRACT_ADDRESS_CACHE_MAX_ENTRIES + 1,
+    );
+
+    await getTransactionActionKey(plainSend(addressAt(1)), MOCK_CHAIN_ID);
+    expect(querySpy).toHaveBeenCalledTimes(
+      SMART_CONTRACT_ADDRESS_CACHE_MAX_ENTRIES + 2,
+    );
+  });
+
+  it('leaves isSmartContractAddress itself uncached for validation callers', async () => {
+    const querySpy = spyOnQueryMethod('0x6080');
+
+    await isSmartContractAddress(CONTRACT_ADDRESS, MOCK_CHAIN_ID);
+    await isSmartContractAddress(CONTRACT_ADDRESS, MOCK_CHAIN_ID);
+
+    expect(querySpy).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -198,6 +198,27 @@ class CollectibleAddresses {
 }
 
 /**
+ * How long a resolved smart-contract lookup made for transaction labelling is
+ * reused before `eth_getCode` is queried again.
+ */
+export const SMART_CONTRACT_ADDRESS_CACHE_TTL_MS = 5 * 60 * 1000;
+export const SMART_CONTRACT_ADDRESS_CACHE_MAX_ENTRIES = 1000;
+
+interface SmartContractAddressCacheEntry {
+  result: Promise<boolean>;
+  expiresAt: number;
+}
+
+const smartContractAddressCache = new Map<
+  string,
+  SmartContractAddressCacheEntry
+>();
+
+export function resetSmartContractAddressCache(): void {
+  smartContractAddressCache.clear();
+}
+
+/**
  * Object containing all known action keys, to be used in transaction review
  */
 const reviewActionKeys: Record<string, string> = {
@@ -513,6 +534,47 @@ export async function isSmartContractAddress(
 }
 
 /**
+ * Memoized `isSmartContractAddress` for labelling transactions (activity list,
+ * transaction review). Concurrent and repeated lookups of the same address on
+ * the same chain/network client share a single `eth_getCode` request for
+ * `SMART_CONTRACT_ADDRESS_CACHE_TTL_MS`. Failed lookups are not cached.
+ */
+async function isSmartContractAddressForActionKey(
+  address: string,
+  chainId: string,
+  networkClientId: string | undefined,
+): Promise<boolean> {
+  const key = `${chainId}:${networkClientId ?? ''}:${toChecksumAddress(
+    address,
+  )}`;
+  const now = Date.now();
+  const cached = smartContractAddressCache.get(key);
+  if (cached && cached.expiresAt > now) {
+    return cached.result;
+  }
+  smartContractAddressCache.delete(key);
+
+  const result = isSmartContractAddress(address, chainId, networkClientId);
+  const entry = {
+    result,
+    expiresAt: now + SMART_CONTRACT_ADDRESS_CACHE_TTL_MS,
+  };
+  if (
+    smartContractAddressCache.size >= SMART_CONTRACT_ADDRESS_CACHE_MAX_ENTRIES
+  ) {
+    const oldestKey = smartContractAddressCache.keys().next().value;
+    if (oldestKey !== undefined) smartContractAddressCache.delete(oldestKey);
+  }
+  smartContractAddressCache.set(key, entry);
+  result.catch(() => {
+    if (smartContractAddressCache.get(key) === entry) {
+      smartContractAddressCache.delete(key);
+    }
+  });
+  return result;
+}
+
+/**
  * Returns wether the given address is an ERC721 contract
  *
  * @param {string} address - Ethereum address
@@ -587,7 +649,7 @@ export async function getTransactionActionKey(
   const toSmartContract =
     transaction.toSmartContract !== undefined
       ? transaction.toSmartContract
-      : await isSmartContractAddress(to, chainId, networkClientId);
+      : await isSmartContractAddressForActionKey(to, chainId, networkClientId);
 
   if (toSmartContract) {
     return SMART_CONTRACT_INTERACTION_ACTION_KEY;
