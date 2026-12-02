@@ -127,7 +127,7 @@ interface SlippageSliderProps {
   /**
    * Function to format/compose the text in the tooltip
    */
-  formatTooltipText: (value: number) => string;
+  formatTooltipText: (value: number | undefined) => string;
   /**
    * Value that decides whether or not the slider is disabled
    */
@@ -319,7 +319,7 @@ const SlippageSlider = ({
           />
         </Svg>
         <Text style={styles.tooltipText}>
-          {formatTooltipText(displayValue as number)}
+          {formatTooltipText(displayValue)}
         </Text>
       </Animated.View>
       <Animated.View
