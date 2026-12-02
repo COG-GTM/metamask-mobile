@@ -90,7 +90,7 @@ const renderAsset = (transactions: unknown[]) => {
   pendingInteractions = [];
   const result = renderWithProvider(
     <Asset
-      navigation={{ setOptions: jest.fn() }}
+      navigation={{ setOptions: jest.fn() } as never}
       route={{
         params: {
           symbol: 'ETH',

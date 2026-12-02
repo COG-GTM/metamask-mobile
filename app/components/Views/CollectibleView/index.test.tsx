@@ -1,10 +1,16 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
-import CollectibleView from '.';
+import CollectibleViewComponent from '.';
 import configureMockStore from 'redux-mock-store';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import { ThemeContext, mockTheme } from '../../../util/theme';
+
+// fixtures only provide the navigation/route members exercised by these tests
+const CollectibleView =
+  CollectibleViewComponent as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 
 const initialState = {
   collectibles: {

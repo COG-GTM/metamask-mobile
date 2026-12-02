@@ -2,7 +2,13 @@ import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import configureStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
-import CollectibleContractElement from '.';
+import CollectibleContractElementComponent from '.';
+
+// fixtures use minimal collectible objects
+const CollectibleContractElement =
+  CollectibleContractElementComponent as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 import { ThemeContext, mockTheme } from '../../../util/theme';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
