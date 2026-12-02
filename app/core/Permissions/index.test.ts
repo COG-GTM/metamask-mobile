@@ -172,6 +172,53 @@ describe('Permission Utility Functions', () => {
       );
       expect(result).toEqual([]);
     });
+
+    it('only reads the caveat of the requested subject', () => {
+      const makeSubject = () => ({
+        permissions: {
+          [Caip25EndowmentPermissionName]: {
+            caveats: [
+              {
+                type: Caip25CaveatType,
+                value: { optionalScopes: {}, requiredScopes: {} },
+              },
+            ],
+          },
+        },
+      });
+      const subjects: Record<string, ReturnType<typeof makeSubject>> = {};
+      for (let i = 0; i < 50; i++) {
+        subjects[`dapp${i}.example`] = makeSubject();
+      }
+      const target = subjects['dapp7.example'];
+      mockListAccounts.mockReturnValue([
+        { address: '0x1', metadata: { lastSelected: 1 } },
+      ]);
+      (getEthAccounts as jest.Mock).mockReturnValue(['0x1']);
+
+      const result = getPermittedAccountsByHostname(
+        { subjects },
+        'dapp7.example',
+      );
+
+      expect(result).toEqual(['0x1']);
+      expect(getEthAccounts).toHaveBeenCalledTimes(1);
+      expect(getEthAccounts).toHaveBeenCalledWith(
+        target.permissions[Caip25EndowmentPermissionName].caveats[0].value,
+      );
+    });
+
+    it('returns an empty array for inherited object keys', () => {
+      const mockState = { subjects: {} };
+
+      expect(getPermittedAccountsByHostname(mockState, 'constructor')).toEqual(
+        [],
+      );
+      expect(getPermittedAccountsByHostname(mockState, '__proto__')).toEqual(
+        [],
+      );
+      expect(getEthAccounts).not.toHaveBeenCalled();
+    });
   });
 
   describe('getPermittedChainIdsByHostname', () => {
