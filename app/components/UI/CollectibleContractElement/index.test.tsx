@@ -2,7 +2,13 @@ import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import configureStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
-import CollectibleContractElement from '.';
+import CollectibleContractElementComponent from '.';
+
+// fixtures use minimal collectible objects
+const CollectibleContractElement =
+  CollectibleContractElementComponent as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 import { ThemeContext, mockTheme } from '../../../util/theme';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
@@ -128,17 +134,18 @@ describe('CollectibleContractElement', () => {
       { address: '0xdef', tokenId: '4', name: 'Collectible4' },
     ];
     const original = [...contractCollectibles];
+    const props = {
+      asset: { favorites: false, name: 'AssetName', address: '0xdef' },
+      contractCollectibles,
+      collectiblesVisible: true,
+      onPress: jest.fn(),
+      removeFavoriteCollectible: jest.fn(),
+    };
 
     const { getAllByTestId } = render(
       <Provider store={store}>
         <ThemeContext.Provider value={mockTheme}>
-          <CollectibleContractElement
-            asset={{ favorites: false, name: 'AssetName', address: '0xdef' }}
-            contractCollectibles={contractCollectibles}
-            collectiblesVisible
-            onPress={jest.fn()}
-            removeFavoriteCollectible={jest.fn()}
-          />
+          <CollectibleContractElement {...props} />
         </ThemeContext.Provider>
       </Provider>,
     );

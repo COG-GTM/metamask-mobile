@@ -1,5 +1,5 @@
 import React from 'react';
-import CollectibleContracts from './';
+import CollectibleContractsComponent from './';
 import CollectibleContractElement from '../CollectibleContractElement';
 import renderWithProvider, {
   DeepPartial,
@@ -16,6 +16,11 @@ import { MetricsEventBuilder } from '../../../core/Analytics/MetricsEventBuilder
 import * as allSelectors from '../../../reducers/collectibles/index';
 // eslint-disable-next-line import/no-namespace
 import * as networkSelectors from '../../../selectors/networkController';
+
+const CollectibleContracts =
+  CollectibleContractsComponent as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 
 jest.mock('../CollectibleContractElement', () => jest.fn(() => null));
 
