@@ -4,7 +4,7 @@ import type {
   RatesController,
 } from '@metamask/assets-controllers';
 import Logger from '../../../../util/Logger';
-import { setupCurrencyRateSync } from './subscriptions';
+import { RATES_STALE_AFTER_MS, setupCurrencyRateSync } from './subscriptions';
 
 jest.mock('../../../../util/Logger', () => ({
   error: jest.fn(),
@@ -24,7 +24,21 @@ const buildCurrencyRateState = (
   ...overrides,
 });
 
-const setup = (fiatCurrency = 'usd') => {
+// testSetup pins Date.now to 123; stale-rate tests need a clock past RATES_STALE_AFTER_MS.
+const withClock = (now: number) => {
+  const originalNow = Date.now;
+  Date.now = jest.fn(() => now);
+  return () => {
+    Date.now = originalNow;
+  };
+};
+
+const freshRates = () => ({
+  btc: { conversionDate: Date.now(), conversionRate: 1 },
+  sol: { conversionDate: Date.now(), conversionRate: 1 },
+});
+
+const setup = (fiatCurrency = 'usd', rates: object = freshRates()) => {
   const messenger = new Messenger<
     never,
     {
@@ -33,7 +47,7 @@ const setup = (fiatCurrency = 'usd') => {
     }
   >();
   const ratesController = {
-    state: { fiatCurrency },
+    state: { fiatCurrency, rates },
     setFiatCurrency: jest.fn(async (currency: string) => {
       ratesController.state.fiatCurrency = currency;
     }),
@@ -112,10 +126,52 @@ describe('setupCurrencyRateSync', () => {
       'RatesController: Failed to sync fiat currency with CurrencyRateController',
     );
   });
+
+  it('refreshes when currentCurrency is unchanged but rates are stale', () => {
+    const now = 10 * RATES_STALE_AFTER_MS;
+    const restoreClock = withClock(now);
+    const { ratesController, publish } = setup('usd', {
+      btc: {
+        conversionDate: now - RATES_STALE_AFTER_MS - 1,
+        conversionRate: 1,
+      },
+    });
+
+    publish(buildCurrencyRateState());
+    restoreClock();
+
+    expect(ratesController.setFiatCurrency).toHaveBeenCalledTimes(1);
+    expect(ratesController.setFiatCurrency).toHaveBeenCalledWith('usd');
+  });
+
+  it('syncs a switch back to the original currency before the first switch lands', async () => {
+    const { ratesController, publish } = setup('usd');
+    const pending: (() => void)[] = [];
+    ratesController.setFiatCurrency.mockImplementation(
+      (currency: string) =>
+        new Promise<void>((resolve) => {
+          pending.push(() => {
+            ratesController.state.fiatCurrency = currency;
+            resolve();
+          });
+        }),
+    );
+
+    publish(buildCurrencyRateState({ currentCurrency: 'eur' }));
+    publish(buildCurrencyRateState({ currentCurrency: 'usd' }));
+    pending.forEach((land) => land());
+    await Promise.resolve();
+
+    expect(ratesController.setFiatCurrency.mock.calls).toEqual([
+      ['eur'],
+      ['usd'],
+    ]);
+    expect(ratesController.state.fiatCurrency).toBe('usd');
+  });
 });
 
 describe('setupCurrencyRateSync with a real RatesController', () => {
-  const setupReal = () => {
+  const setupReal = (rates?: RatesController['state']['rates']) => {
     const { RatesController: RealRatesController } = jest.requireActual(
       '@metamask/assets-controllers',
     );
@@ -137,7 +193,13 @@ describe('setupCurrencyRateSync with a real RatesController', () => {
         allowedActions: [],
         allowedEvents: [],
       }),
-      state: { fiatCurrency: 'usd' },
+      state: {
+        fiatCurrency: 'usd',
+        rates: rates ?? {
+          btc: { conversionDate: Date.now(), conversionRate: 1 },
+          sol: { conversionDate: Date.now(), conversionRate: 1 },
+        },
+      },
       fetchMultiExchangeRate,
     });
     const ratesStateChange = jest.fn();
@@ -197,5 +259,23 @@ describe('setupCurrencyRateSync with a real RatesController', () => {
       expect.any(Array),
       undefined,
     );
+  });
+
+  it('refetches on CurrencyRateController updates while rates are stale (offline start)', async () => {
+    const restoreClock = withClock(10 * RATES_STALE_AFTER_MS);
+    const { ratesController, fetchMultiExchangeRate, publish } = setupReal({
+      btc: { conversionDate: 0, conversionRate: 0 },
+      sol: { conversionDate: 0, conversionRate: 0 },
+    });
+
+    publish(buildCurrencyRateState());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    publish(buildCurrencyRateState());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    restoreClock();
+
+    expect(fetchMultiExchangeRate).toHaveBeenCalledTimes(1);
+    expect(ratesController.state.rates.btc.conversionDate).toBeGreaterThan(0);
   });
 });
