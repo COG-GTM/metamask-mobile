@@ -22,9 +22,14 @@ import {
   getPermittedAccounts,
 } from '../Permissions';
 import {
+  RPC_METHOD_MIDDLEWARE_HANDLED_METHODS,
   getRpcMethodMiddleware,
   getRpcMethodMiddlewareHooks,
 } from './RPCMethodMiddleware';
+// eslint-disable-next-line import/no-nodejs-modules
+import { readFileSync } from 'fs';
+// eslint-disable-next-line import/no-nodejs-modules
+import { join } from 'path';
 import {
   Caveat,
   CaveatSpecificationConstraint,
@@ -411,6 +416,96 @@ describe('getRpcMethodMiddleware', () => {
 
     assertIsJsonRpcSuccess(response);
     expect(response.result).toBe('success');
+  });
+
+  describe('handled method gate', () => {
+    /**
+     * Reads the top-level keys of the `rpcMethods` object literal from source.
+     * Handles plain, quoted, shorthand and method-declaration keys.
+     *
+     * @returns The handler keys in source order.
+     */
+    const getRpcMethodsTableKeys = () => {
+      const source = readFileSync(
+        join(__dirname, 'RPCMethodMiddleware.ts'),
+        'utf8',
+      );
+      const start = source.indexOf('const rpcMethods: any = {');
+      const end = source.indexOf('\n      };\n', start);
+      return Array.from(
+        source.slice(start, end).matchAll(/^ {8}(?:async\s+)?(['"]?)([A-Za-z0-9_$]+)\1\s*[:(,]/gmu),
+        ([, , key]) => key,
+      );
+    };
+
+    it('lists exactly the methods implemented by the rpcMethods table', () => {
+      const tableKeys = getRpcMethodsTableKeys();
+
+      expect(tableKeys.length).toBeGreaterThan(0);
+      expect([...RPC_METHOD_MIDDLEWARE_HANDLED_METHODS].sort()).toStrictEqual(
+        [...tableKeys].sort(),
+      );
+    });
+
+    it.each([
+      ['eth_call', [{ to: addressMock }], [{ to: addressMock }, 'latest']],
+      ['eth_getBalance', [addressMock], [addressMock, 'latest']],
+      ['eth_getStorageAt', [addressMock, '0x0'], [addressMock, '0x0', 'latest']],
+      ['eth_blockNumber', [], []],
+    ])(
+      'passes %s through to the next middleware with normalized params',
+      async (method, params, expectedParams) => {
+        const engine = new JsonRpcEngine();
+        engine.push(getRpcMethodMiddleware(getMinimalOptions()));
+        const nextMiddleware = jest
+          .fn()
+          .mockImplementation((req, res, _next, end) => {
+            res.result = req.params;
+            end();
+          });
+        engine.push(nextMiddleware);
+
+        const response = await engine.handle({
+          jsonrpc,
+          id: 1,
+          method,
+          params,
+        });
+
+        assertIsJsonRpcSuccess(response);
+        expect(nextMiddleware).toHaveBeenCalledTimes(1);
+        expect(response.result).toStrictEqual(expectedParams);
+        expect(mockValidateOriginThrottling).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not fall through for a handled read method', async () => {
+      const engine = new JsonRpcEngine();
+      engine.push(getRpcMethodMiddleware(getMinimalOptions()));
+      const nextMiddleware = jest.fn();
+      engine.push(nextMiddleware);
+
+      const response = await engine.handle({
+        jsonrpc,
+        id: 1,
+        method: 'eth_hashrate',
+      });
+
+      assertIsJsonRpcSuccess(response);
+      expect(response.result).toBe('0x00');
+      expect(nextMiddleware).not.toHaveBeenCalled();
+    });
+
+    it('keeps the legacy lookup for keys inherited from Object.prototype', async () => {
+      const engine = new JsonRpcEngine();
+      engine.push(getRpcMethodMiddleware(getMinimalOptions()));
+      const nextMiddleware = jest.fn();
+      engine.push(nextMiddleware);
+
+      await engine.handle({ jsonrpc, id: 1, method: 'valueOf' });
+
+      expect(nextMiddleware).not.toHaveBeenCalled();
+    });
   });
 
   describe('with permission middleware before', () => {

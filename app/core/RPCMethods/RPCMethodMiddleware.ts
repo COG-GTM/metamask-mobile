@@ -365,6 +365,60 @@ export const getRpcMethodMiddlewareHooks = (origin: string) => ({
 });
 
 /**
+ * RPC methods implemented by the `rpcMethods` table in
+ * {@link getRpcMethodMiddleware}. Every other method is passed to the next
+ * middleware without building the per-request handler table.
+ * Must be kept in sync with the keys of `rpcMethods`.
+ */
+export const RPC_METHOD_MIDDLEWARE_HANDLED_METHODS: ReadonlySet<string> =
+  new Set([
+    'wallet_revokePermissions',
+    'wallet_getPermissions',
+    'wallet_requestPermissions',
+    'eth_getTransactionByHash',
+    'eth_getTransactionByBlockHashAndIndex',
+    'eth_getTransactionByBlockNumberAndIndex',
+    'eth_chainId',
+    'eth_hashrate',
+    'eth_mining',
+    'net_listening',
+    'net_version',
+    'eth_requestAccounts',
+    'eth_coinbase',
+    'parity_defaultAccount',
+    'eth_sendTransaction',
+    'personal_sign',
+    'personal_ecRecover',
+    'parity_checkRequest',
+    'eth_signTypedData',
+    'eth_signTypedData_v3',
+    'eth_signTypedData_v4',
+    'web3_clientVersion',
+    'wallet_scanQRCode',
+    'wallet_watchAsset',
+    'metamask_removeFavorite',
+    'metamask_showTutorial',
+    'metamask_showAutocomplete',
+    'metamask_injectHomepageScripts',
+    'metamask_getProviderState',
+    'metamask_logWeb3ShimUsage',
+    'wallet_addEthereumChain',
+    'wallet_switchEthereumChain',
+  ]);
+
+/**
+ * Whether `method` may resolve to a handler in the `rpcMethods` table.
+ * `rpcMethods[method]` is also truthy for keys inherited from
+ * Object.prototype, so those keep reaching the legacy lookup.
+ *
+ * @param method - The JSON-RPC request method.
+ * @returns False only when the table cannot handle the method.
+ */
+const mayHaveRpcMethodHandler = (method: unknown) =>
+  RPC_METHOD_MIDDLEWARE_HANDLED_METHODS.has(method as string) ||
+  (typeof method === 'string' && method in Object.prototype);
+
+/**
  * Handle RPC methods called by dapps
  */
 export const getRpcMethodMiddleware = ({
@@ -406,6 +460,19 @@ export const getRpcMethodMiddleware = ({
   return mergeMiddleware([
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     createAsyncMiddleware(async (req: any, res: any, next: any) => {
+      const blockRefIndex = blockTagParamIndex(req);
+      if (blockRefIndex) {
+        const blockRef = req.params?.[blockRefIndex];
+        // omitted blockRef implies "latest"
+        if (blockRef === undefined) {
+          req.params[blockRefIndex] = 'latest';
+        }
+      }
+
+      if (!mayHaveRpcMethodHandler(req.method)) {
+        return next();
+      }
+
       // Used by eth_accounts and eth_coinbase RPCs.
       const getEthAccounts = async () => {
         const accounts = getPermittedAccounts(origin);
@@ -1006,15 +1073,6 @@ export const getRpcMethodMiddleware = ({
           });
         },
       };
-
-      const blockRefIndex = blockTagParamIndex(req);
-      if (blockRefIndex) {
-        const blockRef = req.params?.[blockRefIndex];
-        // omitted blockRef implies "latest"
-        if (blockRef === undefined) {
-          req.params[blockRefIndex] = 'latest';
-        }
-      }
 
       if (!rpcMethods[req.method]) {
         return next();
