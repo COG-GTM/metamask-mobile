@@ -1,7 +1,8 @@
 import React from 'react';
+import { AppState, AppStateStatus } from 'react-native';
 import Wallet from './';
 import { renderScreen } from '../../../util/test/renderWithProvider';
-import { screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import ScrollableTabView from 'react-native-scrollable-tab-view';
 import Routes from '../../../constants/navigation/Routes';
 import { backgroundState } from '../../../util/test/initial-root-state';
@@ -9,6 +10,7 @@ import { MOCK_ACCOUNTS_CONTROLLER_STATE } from '../../../util/test/accountsContr
 import { WalletViewSelectorsIDs } from '../../../../e2e/selectors/wallet/WalletView.selectors';
 import Engine from '../../../core/Engine';
 import { useSelector } from 'react-redux';
+import NotificationsService from '../../../util/notifications/services/NotificationService';
 
 const MOCK_ADDRESS = '0xc4955c0d639d99699bfd7ec54d9fafee40e4d272';
 
@@ -266,5 +268,100 @@ describe('Wallet', () => {
     //@ts-expect-error we are ignoring the navigation params on purpose
     const wrapper = render(Wallet);
     expect(wrapper.toJSON()).toMatchSnapshot();
+  });
+
+  describe('device notification permission check', () => {
+    interface ChangeSubscription {
+      handler: (state: AppStateStatus) => void;
+      remove: jest.Mock;
+    }
+    let isDeviceNotificationEnabledSpy: jest.SpyInstance;
+    let addEventListenerSpy: jest.SpyInstance;
+    let changeSubscriptions: ChangeSubscription[];
+
+    const emitAppState = (state: AppStateStatus) =>
+      act(() => {
+        changeSubscriptions.forEach(({ handler }) => handler(state));
+      });
+
+    const findWalletSubscription = () =>
+      changeSubscriptions.find(({ handler }) => {
+        const callsBefore = isDeviceNotificationEnabledSpy.mock.calls.length;
+        act(() => handler('active'));
+        return isDeviceNotificationEnabledSpy.mock.calls.length > callsBefore;
+      });
+
+    beforeEach(() => {
+      changeSubscriptions = [];
+      isDeviceNotificationEnabledSpy = jest
+        .spyOn(NotificationsService, 'isDeviceNotificationEnabled')
+        .mockResolvedValue(true);
+      addEventListenerSpy = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockImplementation((type, handler) => {
+          const subscription = {
+            handler: handler as (state: AppStateStatus) => void,
+            remove: jest.fn(),
+          };
+          if (type === 'change') {
+            changeSubscriptions.push(subscription);
+          }
+          return subscription as unknown as ReturnType<
+            typeof AppState.addEventListener
+          >;
+        });
+    });
+
+    afterEach(() => {
+      isDeviceNotificationEnabledSpy.mockRestore();
+      addEventListenerSpy.mockRestore();
+    });
+
+    it('checks once on mount and not again on re-render', () => {
+      let forceRerender: () => void = () => undefined;
+      const WalletHost = (props: Record<string, unknown>) => {
+        const [renderCount, setRenderCount] = React.useState(0);
+        forceRerender = () => setRenderCount((count) => count + 1);
+        //@ts-expect-error extra prop only forces the connected Wallet to re-render
+        return <Wallet {...props} rerenderToken={renderCount} />;
+      };
+
+      render(WalletHost);
+      expect(isDeviceNotificationEnabledSpy).toHaveBeenCalledTimes(1);
+
+      const walletSelectorCallsBefore =
+        jest.mocked(useSelector).mock.calls.length;
+      act(() => forceRerender());
+      act(() => forceRerender());
+      expect(jest.mocked(useSelector).mock.calls.length).toBeGreaterThan(
+        walletSelectorCallsBefore,
+      );
+
+      expect(isDeviceNotificationEnabledSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-checks only when the app returns to the foreground', () => {
+      //@ts-expect-error we are ignoring the navigation params on purpose
+      render(Wallet);
+      expect(isDeviceNotificationEnabledSpy).toHaveBeenCalledTimes(1);
+
+      emitAppState('background');
+      emitAppState('inactive');
+      expect(isDeviceNotificationEnabledSpy).toHaveBeenCalledTimes(1);
+
+      emitAppState('active');
+      expect(isDeviceNotificationEnabledSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('removes the AppState listener on unmount', () => {
+      //@ts-expect-error we are ignoring the navigation params on purpose
+      const { unmount } = render(Wallet);
+      const walletSubscription = findWalletSubscription();
+
+      expect(walletSubscription).toBeDefined();
+      expect(walletSubscription?.remove).not.toHaveBeenCalled();
+      unmount();
+      expect(walletSubscription?.remove).toHaveBeenCalledTimes(1);
+    });
   });
 });

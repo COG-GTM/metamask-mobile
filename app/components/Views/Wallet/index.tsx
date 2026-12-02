@@ -11,6 +11,7 @@ import {
   View,
   TextStyle,
   Linking,
+  AppState,
 } from 'react-native';
 import type { Theme } from '@metamask/design-tokens';
 import { connect, useSelector } from 'react-redux';
@@ -416,14 +417,21 @@ const Wallet = ({
   }, [chainId, handleNetworkFilter]);
 
   /**
-   * Check to see if notifications are enabled
+   * Check to see if notifications are enabled on mount and whenever the app
+   * returns to the foreground (permission can only change in OS settings)
    */
   useEffect(() => {
     async function checkIfNotificationsAreEnabled() {
       await NotificationsService.isDeviceNotificationEnabled();
     }
     checkIfNotificationsAreEnabled();
-  });
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        checkIfNotificationsAreEnabled();
+      }
+    });
+    return () => subscription.remove();
+  }, []);
 
   /**
    * Check to see if we need to show What's New modal
