@@ -8,7 +8,7 @@ import convert from '@metamask/ethjs-unit';
 import { add0x, remove0x, type Hex } from '@metamask/utils';
 import numberToBN from 'number-to-bn';
 import BigNumber from 'bignumber.js';
-import type BNJS from 'bn.js';
+import type { BN as BNJS } from 'ethereumjs-util';
 
 import currencySymbols from '../currency-symbols.json';
 import { isZero } from '../lodash';
