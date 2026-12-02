@@ -1,13 +1,29 @@
 import AppConstants from '../../core/AppConstants';
 import { toLowerCaseEquals } from '../../util/general';
 
+interface LegacyToken {
+  symbol: string;
+  address: string;
+}
+
+interface MigrationState {
+  engine: {
+    backgroundState: {
+      TokensController: {
+        tokens: LegacyToken[];
+      };
+    };
+  };
+}
+
 /**
  * MakerDAO DAI => SAI
  *
  **/
-export default function migrate(state) {
+export default function migrate(persistedState: unknown) {
+  const state = persistedState as MigrationState;
   const tokens = state.engine.backgroundState.TokensController.tokens;
-  const migratedTokens = [];
+  const migratedTokens: LegacyToken[] = [];
   tokens.forEach((token) => {
     if (
       token.symbol === 'DAI' &&

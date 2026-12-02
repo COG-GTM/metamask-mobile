@@ -1,12 +1,45 @@
 import { NetworkType } from '@metamask/controller-utils';
 
+interface LegacyTransactionMeta {
+  chainId?: string;
+  transactionHash?: string;
+  origin?: string;
+  time?: number;
+  transaction?: unknown;
+  rawTransaction?: string;
+}
+
+interface LegacyNetworkConfiguration {
+  chainId?: string;
+  rpcUrl?: string;
+}
+
+interface MigrationState {
+  engine: {
+    backgroundState: {
+      TransactionController: {
+        transactions?: LegacyTransactionMeta[];
+        submitHistory?: unknown[];
+      };
+      NetworkController?: {
+        providerConfig?: {
+          chainId?: string;
+          type?: string;
+        };
+        networkConfigurations?: Record<string, LegacyNetworkConfiguration>;
+      };
+    };
+  };
+}
+
 /**
  * Populate the submitHistory in the TransactionController using any
  * transaction metadata entries that have a rawTransaction value.
- * @param {any} state - Redux state
+ * @param persistedState - Redux state
  * @returns
  */
-export default function migrate(state) {
+export default function migrate(persistedState: unknown) {
+  const state = persistedState as MigrationState;
   const backgroundState = state.engine.backgroundState;
 
   const transactionControllerState = backgroundState.TransactionController;
