@@ -234,11 +234,11 @@ describe('Permission Utility Functions', () => {
                     value: {
                       optionalScopes: {
                         'eip155:1': {
-                          accounts: [],
+                          accounts: []
                         },
                         'eip155:2': {
-                          accounts: [],
-                        },
+                          accounts: []
+                        }
                       },
                       requiredScopes: {},
                     },
@@ -256,8 +256,8 @@ describe('Permission Utility Functions', () => {
                     value: {
                       optionalScopes: {
                         'eip155:3': {
-                          accounts: [],
-                        },
+                          accounts: []
+                        }
                       },
                       requiredScopes: {},
                     },
@@ -279,7 +279,7 @@ describe('Permission Utility Functions', () => {
           return ['0x1', '0x2'];
         }
         return ['0x3'];
-      });
+          });
 
       const result = getPermittedChainIdsByHostname(
         mockState,
@@ -299,9 +299,9 @@ describe('Permission Utility Functions', () => {
                     type: Caip25CaveatType,
                     value: {
                       optionalScopes: {
-                        wallet: {
-                          accounts: [],
-                        },
+                        'wallet': {
+                          accounts: []
+                        }
                       },
                       requiredScopes: {},
                     },
@@ -313,6 +313,7 @@ describe('Permission Utility Functions', () => {
         },
       };
 
+
       (getPermittedEthChainIds as jest.Mock).mockImplementation((value) => {
         if (
           value ===
@@ -322,7 +323,7 @@ describe('Permission Utility Functions', () => {
         ) {
           return [];
         }
-      });
+          });
 
       const result = getPermittedChainIdsByHostname(
         mockState,
@@ -782,9 +783,7 @@ describe('Permission Utility Functions', () => {
       // Mock getCaip25Caveat to return undefined
       mockGetCaveat.mockReturnValue(undefined);
 
-      expect(() =>
-        updatePermittedChains('https://example.com', ['0x1']),
-      ).toThrow(
+      expect(() => updatePermittedChains('https://example.com', ['0x1'])).toThrow(
         'Cannot add chain permissions for origin "https://example.com": no permission currently exists for this origin.',
       );
     });
