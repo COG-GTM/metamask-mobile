@@ -12,16 +12,6 @@ const getInterfaces = (state: RootState) =>
   state?.engine?.backgroundState?.SnapInterfaceController.interfaces;
 
 /**
- * Input selector providing a way to pass a Snap interface ID as an argument.
- *
- * @param _state - Redux state object.
- * @param interfaceId - ID of a Snap interface.
- * @returns ID of a Snap Interface that can be used as input selector.
- */
-const selectInterfaceId = (_state: RootState, interfaceId: string) =>
-  interfaceId;
-
-/**
  * Get a memoized version of the Snap interfaces.
  */
 export const getMemoizedInterfaces = createDeepEqualSelector(
@@ -30,17 +20,27 @@ export const getMemoizedInterfaces = createDeepEqualSelector(
 );
 
 /**
+ * Input selector returning the raw Snap interface with a given ID.
+ *
+ * @param state - Redux state object.
+ * @param interfaceId - ID of a Snap interface.
+ * @returns the Snap interface, without memoization.
+ */
+const selectInterfaceById = (state: RootState, interfaceId: string) =>
+  getInterfaces(state)[interfaceId];
+
+/**
  * Get a Snap Interface with a given ID.
+ *
+ * Deep-compares only the selected interface, so the returned reference stays
+ * stable while its content is unchanged, even when other interfaces change.
  */
 export const getInterface = createDeepEqualSelector(
-  [getMemoizedInterfaces, selectInterfaceId],
-  (interfaces, id) => interfaces[id],
+  selectInterfaceById,
+  (snapInterface) => snapInterface,
 );
 
 /**
  * Get a memoized version of a Snap interface with a given ID
  */
-export const getMemoizedInterface = createDeepEqualSelector(
-  getInterface,
-  (snapInterface) => snapInterface,
-);
+export const getMemoizedInterface = getInterface;
