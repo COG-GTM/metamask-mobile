@@ -22,6 +22,7 @@ import { selectShouldUseSmartTransaction } from '../../../selectors/smartTransac
 import { useSwapsSmartTransaction } from './utils/useSwapsSmartTransaction';
 import { query } from '@metamask/controller-utils';
 import { TransactionStatus } from '@metamask/transaction-controller';
+import useModalHandler from '../../Base/hooks/useModalHandler';
 
 jest.mock('../../../util/networks/global-network', () => ({
   ...jest.requireActual('../../../util/networks/global-network'),
@@ -87,6 +88,7 @@ jest.mock('../../../core/Engine', () => ({
     },
     GasFeeController: {
       getGasFeeEstimatesAndStartPolling: jest.fn(),
+      stopPolling: jest.fn(),
     },
     TokensController: {
       addToken: jest.fn(),
@@ -104,6 +106,14 @@ jest.mock('../../../components/UI/Fox', () => ({
   __esModule: true,
   default: () => null,
 }));
+
+jest.mock('../../Base/hooks/useModalHandler', () => {
+  const actual = jest.requireActual('../../Base/hooks/useModalHandler');
+  return {
+    __esModule: true,
+    default: jest.fn(actual.default),
+  };
+});
 
 jest.mock('./components/LoadingAnimation', () => ({
   __esModule: true,
@@ -329,6 +339,72 @@ describe('QuotesView', () => {
     expect(
       wrapper.findByTestId(SwapsViewSelectors.QUOTE_SUMMARY),
     ).toBeDefined();
+  });
+
+  it('does not re-render the whole view on every countdown tick', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
+    try {
+      const useModalHandlerMock = jest.mocked(useModalHandler);
+      const wrapper = render(QuotesView, mockInitialState);
+      // Let the first ticks settle (initial isInFetch transition)
+      await act(async () => {
+        jest.advanceTimersByTime(2000);
+      });
+      const callsAfterSettle = useModalHandlerMock.mock.calls.length;
+
+      for (let tick = 0; tick < 5; tick++) {
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+      }
+
+      expect(useModalHandlerMock.mock.calls.length).toBe(callsAfterSettle);
+      // Mock state is not polling, so the countdown placeholder is shown
+      expect(wrapper.getByText('...')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('advances the visible countdown without re-rendering the whole view while polling', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
+    try {
+      const now = Date.now();
+      const pollingState = merge({}, mockInitialState, {
+        engine: {
+          backgroundState: {
+            SwapsController: {
+              isInPolling: true,
+              pollingCyclesLeft: 2,
+              quotesLastFetched: now,
+              quoteRefreshSeconds: 30,
+            },
+          },
+        },
+      });
+      const useModalHandlerMock = jest.mocked(useModalHandler);
+      const wrapper = render(QuotesView, pollingState);
+      await act(async () => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(wrapper.getByText('0:29')).toBeTruthy();
+      const callsAfterSettle = useModalHandlerMock.mock.calls.length;
+
+      for (let tick = 0; tick < 5; tick++) {
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+      }
+
+      expect(wrapper.getByText('0:24')).toBeTruthy();
+      expect(useModalHandlerMock.mock.calls.length).toBe(callsAfterSettle);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   describe('should use TransactionController estimations for EIP1559 networks', () => {

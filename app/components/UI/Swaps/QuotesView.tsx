@@ -1,13 +1,7 @@
 /* eslint-disable @typescript-eslint/no-shadow, @typescript-eslint/no-unused-vars -- kept unchanged from the JS implementation */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Eth from '@metamask/ethjs-query';
-import {
-  View,
-  StyleSheet,
-  ActivityIndicator,
-  TouchableOpacity,
-  Linking,
-} from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Linking } from 'react-native';
 import { connect, ConnectedProps, useSelector } from 'react-redux';
 import IonicIcon from 'react-native-vector-icons/Ionicons';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -73,6 +67,9 @@ import LoadingAnimation from './components/LoadingAnimation';
 import TokenIcon from './components/TokenIcon';
 import QuotesSummary from './components/QuotesSummary';
 import QuotesModal from './components/QuotesModal';
+import QuotesCountdown, {
+  useQuotesCountdownTimer,
+} from './components/QuotesCountdown';
 import Ratio from './components/Ratio';
 import ActionAlert from './components/ActionAlert';
 import ApprovalTransactionEditionModal from './components/ApprovalTransactionEditionModal';
@@ -497,7 +494,6 @@ function SwapsQuotesView({
   const [firstLoadTime, setFirstLoadTime] = useState(Date.now());
   const [isFirstLoad, setIsFirstLoad] = useState(true);
   const [shouldFinishFirstLoad, setShouldFinishFirstLoad] = useState(false);
-  const [remainingTime, setRemainingTime] = useState(POLLING_INTERVAL);
 
   const [allQuotesFetchTime, setAllQuotesFetchTime] = useState<number | null>(
     null,
@@ -1705,47 +1701,32 @@ function SwapsQuotesView({
   /* selectedQuoteId effect: when topAggId changes make it selected by default */
   useEffect(() => setSelectedQuoteId(topAggId), [topAggId]);
 
-  /* IsInFetch effect: hide every modal, handle countdown */
-  useEffect(() => {
-    const tick = setInterval(() => {
-      const newRemainingTime =
-        // @ts-expect-error values may be null, as in the JS implementation
-        quotesLastFetched + quoteRefreshSeconds * 1000 - Date.now() + 1000;
-      // If newRemainingTime > remainingTime means that a new set of quotes were fetched
-      if (newRemainingTime > remainingTime) {
-        hideFeeModal();
-        hideQuotesModal();
-        hidePriceDifferenceModal();
-        hidePriceImpactModal();
-        onCancelEditQuoteTransactions();
-        hideEditingGas();
-      }
-
-      // If newRemainingTime < 0 means that quotes are still being fetched
-      // then we show a loader
-      if (!isInFetch && newRemainingTime < 0) {
-        setIsInFetch(true);
-      } else if (isInFetch && newRemainingTime > 0) {
-        setIsInFetch(false);
-      }
-
-      setRemainingTime(newRemainingTime);
-    }, 1000);
-    return () => {
-      clearInterval(tick);
-    };
+  /* Called by the countdown timer when a new set of quotes was fetched: hide every modal */
+  const onQuotesRefreshed = useCallback(() => {
+    hideFeeModal();
+    hideQuotesModal();
+    hidePriceDifferenceModal();
+    hidePriceImpactModal();
+    onCancelEditQuoteTransactions();
+    hideEditingGas();
   }, [
     hideFeeModal,
     hideEditingGas,
     hideQuotesModal,
     onCancelEditQuoteTransactions,
-    isInFetch,
-    quotesLastFetched,
-    quoteRefreshSeconds,
-    remainingTime,
     hidePriceDifferenceModal,
     hidePriceImpactModal,
   ]);
+
+  /* Countdown: handle isInFetch and new quotes without re-rendering every tick */
+  const countdownTimer = useQuotesCountdownTimer({
+    initialRemainingTime: POLLING_INTERVAL,
+    quotesLastFetched,
+    quoteRefreshSeconds,
+    isInFetch,
+    onQuotesRefreshed,
+    onInFetchChange: setIsInFetch,
+  });
 
   /* errorKey effect: hide every modal */
   useEffect(() => {
@@ -2164,44 +2145,15 @@ function SwapsQuotesView({
               </ActionAlert>
             </View>
           )}
-        {isInPolling && (
-          <TouchableOpacity
-            onPress={toggleUpdateModal}
-            disabled={disabledView}
-            style={[styles.timerWrapper, disabledView && styles.disabled]}
-          >
-            {isInFetch ? (
-              <>
-                <ActivityIndicator size="small" />
-                <Text style={styles.fetchingText}>
-                  {' '}
-                  {strings('swaps.fetching_new_quotes')}
-                </Text>
-              </>
-            ) : (
-              <Text primary>
-                {pollingCyclesLeft > 0
-                  ? strings('swaps.new_quotes_in')
-                  : strings('swaps.quotes_expire_in')}{' '}
-                <Text
-                  bold
-                  primary
-                  style={[
-                    styles.timer,
-                    remainingTime < 30000 && styles.timerHiglight,
-                  ]}
-                >
-                  {new Date(remainingTime).toISOString().substr(15, 4)}
-                </Text>
-              </Text>
-            )}
-          </TouchableOpacity>
-        )}
-        {!isInPolling && (
-          <View style={[styles.timerWrapper, disabledView && styles.disabled]}>
-            <Text>...</Text>
-          </View>
-        )}
+        <QuotesCountdown
+          timer={countdownTimer}
+          pollingCyclesLeft={pollingCyclesLeft}
+          isInPolling={isInPolling}
+          isInFetch={isInFetch}
+          disabled={disabledView}
+          styles={styles}
+          onPress={toggleUpdateModal}
+        />
       </View>
 
       <View
