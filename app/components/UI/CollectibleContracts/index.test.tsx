@@ -1,6 +1,12 @@
 import React from 'react';
 import { shallow } from 'enzyme';
-import CollectibleContracts from './';
+import CollectibleContractsComponent from './';
+
+// fixtures render without navigation, as before
+const CollectibleContracts =
+  CollectibleContractsComponent as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import { backgroundState } from '../../../util/test/initial-root-state';
