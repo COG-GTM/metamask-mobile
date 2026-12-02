@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - fix(bridge): show "Auto" slippage for Solana swaps
+- perf: reuse unchanged per-chain price projections in selectTokenMarketPriceData ([#2446](https://github.com/COG-GTM/metamask-mobile/pull/2446))
 
 ### Added
 
