@@ -197,6 +197,7 @@ class Asset extends PureComponent {
   txs = [];
   txsPending = [];
   isNormalizing = false;
+  lastNormalizationInputs = undefined;
   chainId = '';
   filter = undefined;
   navSymbol = undefined;
@@ -298,10 +299,37 @@ class Asset extends PureComponent {
         this.props.selectedInternalAccount?.address
     ) {
       this.showLoaderAndNormalize();
-    } else {
+    } else if (this.haveNormalizationInputsChanged()) {
       this.normalizeTransactions();
     }
   }
+
+  getNormalizationInputs = () => {
+    const {
+      transactions,
+      chainId,
+      selectedInternalAccount,
+      tokens,
+      swapsTransactions,
+    } = this.props;
+    const { networkId } = store.getState().inpageProvider;
+    return [
+      transactions,
+      chainId,
+      selectedInternalAccount,
+      tokens,
+      swapsTransactions,
+      networkId,
+    ];
+  };
+
+  haveNormalizationInputsChanged = () => {
+    const previousInputs = this.lastNormalizationInputs;
+    if (!previousInputs) return true;
+    return this.getNormalizationInputs().some(
+      (input, index) => input !== previousInputs[index],
+    );
+  };
 
   showLoaderAndNormalize() {
     this.setState({ loading: true }, () => {
@@ -383,6 +411,7 @@ class Asset extends PureComponent {
 
   normalizeTransactions() {
     if (this.isNormalizing) return;
+    this.lastNormalizationInputs = this.getNormalizationInputs();
     let accountAddedTimeInsertPointFound = false;
     const { selectedInternalAccount } = this.props;
     const addedAccountTime = selectedInternalAccount?.metadata.importTime;
@@ -395,10 +424,12 @@ class Asset extends PureComponent {
 
     const { chainId, transactions } = this.props;
     if (transactions.length) {
-      const sortedTransactions = sortTransactions(transactions).filter(
-        (tx, index, self) =>
-          self.findIndex((_tx) => _tx.id === tx.id) === index,
-      );
+      const seenTxIds = new Set();
+      const sortedTransactions = sortTransactions(transactions).filter((tx) => {
+        if (seenTxIds.has(tx.id)) return false;
+        seenTxIds.add(tx.id);
+        return true;
+      });
       const filteredTransactions = sortedTransactions.filter((tx) => {
         const filterResult = this.filter(tx);
         if (filterResult) {
