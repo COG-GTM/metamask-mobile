@@ -8,6 +8,8 @@ import * as Reanimated from 'react-native-reanimated';
 
 const mockDrawerView = jest.fn();
 let mockDeferTimings = false;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let mockGestureHandlers: Record<string, (...args: any[]) => void> = {};
 const mockPendingTimingCallbacks: ((finished?: boolean) => void)[] = [];
 
 jest.mock('../DrawerView', () => {
@@ -46,6 +48,18 @@ describe('Drawer', () => {
           callback?.(true);
         }
         return toValue;
+      });
+    // The reanimated mock returns a fresh shared value on every render
+    jest
+      .spyOn(Reanimated, 'useSharedValue')
+      .mockImplementation(
+        (init) => React.useRef({ value: init }).current as never,
+      );
+    jest
+      .spyOn(Reanimated, 'useAnimatedGestureHandler')
+      .mockImplementation((handlers) => {
+        mockGestureHandlers = handlers as typeof mockGestureHandlers;
+        return handlers as never;
       });
   });
 
@@ -99,5 +113,33 @@ describe('Drawer', () => {
     act(() => staleDismissCallback?.(true));
 
     expect(lastIsVisible()).toBe(true);
+  });
+
+  it('keeps DrawerView visible when a pan that started mid-dismissal drags it back', () => {
+    const ref = renderDrawer();
+    act(() => ref.current?.showDrawer());
+    mockDeferTimings = true;
+
+    act(() => ref.current?.dismissDrawer());
+    const dismissCallback = mockPendingTimingCallbacks.pop();
+    const ctx = { startX: 0 };
+    act(() => mockGestureHandlers.onStart({}, ctx));
+    act(() => dismissCallback?.(true));
+    act(() => mockGestureHandlers.onActive({ translationX: 100 }, ctx));
+
+    expect(lastIsVisible()).toBe(true);
+  });
+
+  it('hides DrawerView after a pan swipes the drawer away', () => {
+    const ref = renderDrawer();
+    act(() => ref.current?.showDrawer());
+
+    const ctx = { startX: 0 };
+    act(() => mockGestureHandlers.onStart({}, ctx));
+    act(() =>
+      mockGestureHandlers.onEnd({ translationX: -300, velocityX: -5000 }, ctx),
+    );
+
+    expect(lastIsVisible()).toBe(false);
   });
 });

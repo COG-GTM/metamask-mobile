@@ -118,12 +118,19 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
   const hiddenOffset = useSharedValue(-screenWidth);
   const visibleXOffset = useSharedValue(0);
   const visibilityGeneration = useSharedValue(0);
+  const markDrawerVisible = useCallback(() => {
+    visibilityGenerationRef.current += 1;
+    visibilityGeneration.value = visibilityGenerationRef.current;
+    setIsDrawerVisible(true);
+  }, []);
   const gestureHandler = useAnimatedGestureHandler<
     PanGestureHandlerGestureEvent,
     { startX: number }
   >({
     onStart: (_, ctx) => {
       ctx.startX = currentXOffset.value;
+      // A pan that starts mid-dismissal can drag the drawer back on screen
+      runOnJS(markDrawerVisible)();
     },
     onActive: (event, ctx) => {
       const { translationX } = event;
@@ -190,9 +197,7 @@ const Drawer = forwardRef<DrawerRef, Props>((props, ref) => {
 
   // Show overlay
   const showDrawer = useCallback(() => {
-    visibilityGenerationRef.current += 1;
-    visibilityGeneration.value = visibilityGenerationRef.current;
-    setIsDrawerVisible(true);
+    markDrawerVisible();
     currentXOffset.value = withTiming(visibleXOffset.value, {
       duration: INITIAL_RENDER_ANIMATION_DURATION,
     });
