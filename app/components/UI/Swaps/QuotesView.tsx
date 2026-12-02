@@ -76,7 +76,7 @@ import QuotesModal from './components/QuotesModal';
 import Ratio from './components/Ratio';
 import ActionAlert from './components/ActionAlert';
 import ApprovalTransactionEditionModal from './components/ApprovalTransactionEditionModal';
-import GasEditModal from './components/GasEditModal';
+import GasEditModal, { type SwapsGasUpdate } from './components/GasEditModal';
 import InfoModal from './components/InfoModal';
 import useModalHandler from '../../Base/hooks/useModalHandler';
 import useBalance from './utils/useBalance';
@@ -385,13 +385,7 @@ type QuotesViewQuote = Omit<
   };
 };
 
-interface CustomGasEstimate {
-  selected?: string;
-  gasPrice?: string;
-  maxFeePerGas?: string;
-  maxPriorityFeePerGas?: string;
-  estimatedBaseFee?: string;
-}
+type CustomGasEstimate = SwapsGasUpdate;
 
 type QuotesViewNavigationParams = ReturnType<
   typeof getQuotesNavigationsParams
@@ -530,7 +524,9 @@ function SwapsQuotesView({
 
   const [customGasEstimate, setCustomGasEstimate] =
     useState<CustomGasEstimate | null>(null);
-  const [customGasLimit, setCustomGasLimit] = useState<string | null>(null);
+  const [customGasLimit, setCustomGasLimit] = useState<string | number | null>(
+    null,
+  );
 
   // TODO: use this variable in the future when calculating savings
   const [isSaving] = useState(false);
@@ -832,7 +828,10 @@ function SwapsQuotesView({
   ] = useModalHandler(false);
 
   const handleGasFeeUpdate = useCallback(
-    (changedGasEstimate: CustomGasEstimate, changedGasLimit: string) => {
+    (
+      changedGasEstimate: CustomGasEstimate,
+      changedGasLimit?: string | number,
+    ) => {
       const { SwapsController } = Engine.context;
       setCustomGasEstimate(changedGasEstimate);
       // @ts-expect-error the gas estimate is passed, as in the JS implementation
@@ -856,7 +855,7 @@ function SwapsQuotesView({
           ? weiToFiat(
               toWei(
                 swapsUtils.calcTokenAmount(
-                  new BigNumber(changedGasLimit, 10).times(
+                  new BigNumber(changedGasLimit as BigNumber.Value, 10).times(
                     decGWEIToHexWEI(changedGasEstimate.gasPrice),
                     16,
                   ),
@@ -2704,7 +2703,6 @@ function SwapsQuotesView({
         gasFeeEstimates={gasFeeEstimates}
         defaultGasFeeOptionFeeMarket={DEFAULT_GAS_FEE_OPTION_FEE_MARKET}
         defaultGasFeeOptionFeeLegacy={DEFAULT_GAS_FEE_OPTION_LEGACY}
-        // @ts-expect-error the callback is passed, as in the JS implementation
         onGasUpdate={handleGasFeeUpdate}
         dismiss={hideEditingGas}
         customGasFee={usedCustomGas}

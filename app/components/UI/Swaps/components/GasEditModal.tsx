@@ -52,6 +52,14 @@ const RECOMMENDED = GAS_OPTIONS.HIGH;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type GasFeeEstimates = Record<string, any>;
 
+export interface SwapsGasUpdate {
+  selected?: string | null;
+  gasPrice?: string;
+  maxFeePerGas?: string;
+  maxPriorityFeePerGas?: string;
+  estimatedBaseFee?: string;
+}
+
 interface CustomGasFee {
   selected?: string | null;
   [key: string]: unknown;
@@ -88,7 +96,10 @@ interface OwnProps {
    * Function that handles user saving the gas editors
    * It is called with arguments (customGas, )
    */
-  onGasUpdate: (customGas: unknown, customGasLimit?: unknown) => void;
+  onGasUpdate: (
+    customGas: SwapsGasUpdate,
+    customGasLimit?: string | number,
+  ) => void;
   /**
    * usedCustomGas from Swaps Controller
    */
