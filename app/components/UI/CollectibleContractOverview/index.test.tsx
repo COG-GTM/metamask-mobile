@@ -9,6 +9,8 @@ import { mockNetworkState } from '../../../util/test/network';
 import { fireEvent, render } from '@testing-library/react-native';
 import { TokenOverviewSelectorsIDs } from '../../../../e2e/selectors/wallet/TokenOverview.selectors';
 import { ThemeContext, mockTheme } from '../../../util/theme';
+import type { ParamListBase } from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
 
 const mockStore = configureMockStore();
 
@@ -104,7 +106,9 @@ describe('CollectibleContractOverview', () => {
               address: '0x72b1FDb6443338A158DeC2FbF411B71123456789',
               totalSupply: 1,
             }}
-            navigation={navigationMock}
+            navigation={
+              navigationMock as unknown as StackNavigationProp<ParamListBase>
+            }
           />
         </ThemeContext.Provider>
       </Provider>,
@@ -130,7 +134,9 @@ describe('CollectibleContractOverview', () => {
               address: '0x72b1FDb644338A158DeC2FbF411B71123456789',
               totalSupply: 1,
             }}
-            navigation={navigationMock}
+            navigation={
+              navigationMock as unknown as StackNavigationProp<ParamListBase>
+            }
           />
         </ThemeContext.Provider>
       </Provider>,

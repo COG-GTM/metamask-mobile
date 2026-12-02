@@ -1,11 +1,23 @@
+import type { TransactionMeta } from '@metamask/transaction-controller';
 import React from 'react';
 import { query } from '@metamask/controller-utils';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import TransactionDetails from './';
+
+// Tests render the component with only the props they exercise
+const TransactionDetailsUnderTest =
+  TransactionDetails as unknown as React.ComponentType<
+    Partial<React.ComponentProps<typeof TransactionDetails>>
+  >;
 import { backgroundState } from '../../../../util/test/initial-root-state';
 import { MOCK_ACCOUNTS_CONTROLLER_STATE } from '../../../../util/test/accountsControllerTestUtils';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
-import { createStackNavigator } from '@react-navigation/stack';
+import {
+  createStackNavigator,
+  StackNavigationProp,
+} from '@react-navigation/stack';
+import type { ParamListBase } from '@react-navigation/native';
+import type { Hex } from '@metamask/utils';
 import { mockNetworkState } from '../../../../util/test/network';
 import type { NetworkState } from '@metamask/network-controller';
 
@@ -79,7 +91,7 @@ jest.mock('@metamask/controller-utils', () => ({
 const navigationMock = {
   navigate: jest.fn(),
   push: jest.fn(),
-};
+} as unknown as StackNavigationProp<ParamListBase>;
 
 const renderComponent = ({
   state = {},
@@ -101,16 +113,18 @@ const renderComponent = ({
     <Stack.Navigator>
       <Stack.Screen name="Amount" options={{}}>
         {() => (
-          <TransactionDetails
-            transactionObject={{
-              networkID: '1',
-              status,
-              transaction: {
-                nonce: '',
-              },
-              chainId: networkId,
-              ...(txParams ? { txParams } : {}),
-            }}
+          <TransactionDetailsUnderTest
+            transactionObject={
+              {
+                networkID: '1',
+                status,
+                transaction: {
+                  nonce: '',
+                },
+                chainId: networkId,
+                ...(txParams ? { txParams } : {}),
+              } as unknown as TransactionMeta
+            }
             transactionDetails={{
               renderFrom: '0x0',
               renderTo: networkId,
@@ -125,7 +139,7 @@ const renderComponent = ({
               ...(hash ? { hash } : {}),
             }}
             navigation={navigationMock}
-            chainId={networkId}
+            chainId={networkId as Hex}
           />
         )}
       </Stack.Screen>
