@@ -159,6 +159,7 @@ const debouncedNavigation = debounce((navigation, collectible) => {
  * ERC-721 and ERC-1155
  */
 const keyExtractor = (_, index) => index.toString();
+const FAVORITES_ASSET = { name: 'Favorites', favorites: true };
 
 const CollectibleContracts = ({
   selectedAddress,
@@ -379,7 +380,7 @@ const CollectibleContracts = ({
       Boolean(filteredCollectibles.length) && (
         <CollectibleContractElement
           onPress={onItemPress}
-          asset={{ name: 'Favorites', favorites: true }}
+          asset={FAVORITES_ASSET}
           key={'Favorites'}
           contractCollectibles={filteredCollectibles}
           collectiblesVisible
