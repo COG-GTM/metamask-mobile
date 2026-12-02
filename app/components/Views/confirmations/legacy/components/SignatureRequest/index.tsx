@@ -128,11 +128,11 @@ const createStyles = (colors: Colors) =>
     },
   });
 
-interface CurrentPageInformation {
+type CurrentPageInformation = {
   url: string;
   icon?: string;
   title?: string;
-}
+};
 
 interface SignatureRequestProps extends IWithMetricsAwarenessProps {
   /**
@@ -332,7 +332,7 @@ class SignatureRequest extends PureComponent<SignatureRequestProps> {
     const { securityAlertResponse, fromAddress } = this.props;
     let expandedHeight;
     const styles = this.getStyles();
-    const isLedgerAccount = isHardwareAccount(fromAddress, [
+    const isLedgerAccount = isHardwareAccount(fromAddress as string, [
       ExtendedKeyringTypes.ledger,
     ]);
 
@@ -389,11 +389,11 @@ class SignatureRequest extends PureComponent<SignatureRequestProps> {
     return (
       <View style={[styles.root]}>
         <QRSigningDetails
-          QRState={QRState}
+          QRState={QRState as IQRState}
           showCancelButton
           showHint={false}
           bypassAndroidCameraAccessCheck={false}
-          fromAddress={fromAddress}
+          fromAddress={fromAddress as string}
         />
       </View>
     );
