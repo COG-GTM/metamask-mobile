@@ -1,5 +1,10 @@
 import React from 'react';
-import Collectibles from './';
+import CollectiblesComponent from './';
+
+// rendered without props, as before the TS migration
+const Collectibles = CollectiblesComponent as unknown as React.ComponentType<
+  Record<string, unknown>
+>;
 import renderWithProvider from '../../../util/test/renderWithProvider';
 
 describe('Collectibles', () => {
