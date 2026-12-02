@@ -58,6 +58,7 @@ import {
   endTrace,
   TraceName,
   TraceOperation,
+  TraceContext,
 } from '../../../util/trace';
 import TextField, {
   TextFieldSize,
@@ -96,13 +97,16 @@ import FOX_LOGO from '../../../images/branding/fox.png';
  */
 const Login: React.FC = () => {
   const fieldRef = useRef<TextInput>(null);
-  const parentSpanRef = useRef(
-    trace({
+  const parentSpanRef = useRef<TraceContext>();
+  const hasStartedParentSpanRef = useRef(false);
+  if (!hasStartedParentSpanRef.current) {
+    hasStartedParentSpanRef.current = true;
+    parentSpanRef.current = trace({
       name: TraceName.Login,
       op: TraceOperation.Login,
       tags: getTraceTags(store.getState()),
-    }),
-  );
+    });
+  }
   const [password, setPassword] = useState('');
   const [biometryType, setBiometryType] = useState<
     BIOMETRY_TYPE | AUTHENTICATION_TYPE | string | null
