@@ -590,6 +590,32 @@ describe('Smart Transactions utils', () => {
       expect(handler).toHaveBeenCalledTimes(1);
     });
 
+    it('still resolves after the timeout when subscriptions are cleared during the wait', async () => {
+      jest.useFakeTimers();
+      try {
+        const messenger = new Messenger<
+          never,
+          SmartTransactionConfirmationDoneEvent
+        >();
+        (
+          smartTransactionsController.getSmartTransactionByMinedTxHash as jest.Mock
+        ).mockReturnValue(undefined);
+
+        const resultPromise = getSmartTransactionMetricsProperties(
+          smartTransactionsController,
+          { hash: '0x123' } as TransactionMeta,
+          true,
+          messenger as unknown as BaseControllerMessenger,
+        );
+        messenger.clearSubscriptions();
+        jest.advanceTimersByTime(10000);
+
+        await expect(resultPromise).resolves.toEqual({});
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('returns empty object if smartTransaction is not found and waitForSmartTransaction is false', async () => {
       const transactionMeta = { hash: '0x123' } as TransactionMeta;
       (
@@ -650,15 +676,13 @@ describe('Smart Transactions utils', () => {
     it('returns the token fee when the full path exists', () => {
       const mockQuote = {
         tradeTxFees: {
-          fees: [
-            {
-              tokenFees: ['mockTokenFee'],
-            },
-          ],
+          fees: [{
+            tokenFees: ['mockTokenFee'],
+          }],
           cancelFees: {},
           feeEstimate: '0x0',
           gasLimit: '0x0',
-          gasUsed: '0x0',
+          gasUsed: '0x0'
         },
         approvalTxFees: null,
       } as unknown as GasIncludedQuote;
@@ -683,7 +707,7 @@ describe('Smart Transactions utils', () => {
           cancelFees: {},
           feeEstimate: '0x0',
           gasLimit: '0x0',
-          gasUsed: '0x0',
+          gasUsed: '0x0'
         },
         approvalTxFees: null,
       } as unknown as GasIncludedQuote;
@@ -723,21 +747,19 @@ describe('Smart Transactions utils', () => {
     it('returns transaction fees when gas is included and token fee exists', () => {
       const mockQuote = {
         tradeTxFees: {
-          fees: [
-            {
-              tokenFees: ['mockTokenFee'],
-            },
-          ],
+          fees: [{
+            tokenFees: ['mockTokenFee'],
+          }],
           cancelFees: {},
           feeEstimate: '0x0',
           gasLimit: '0x0',
-          gasUsed: '0x0',
+          gasUsed: '0x0'
         },
         approvalTxFees: {
           cancelFees: {},
           feeEstimate: '0x0',
           gasLimit: '0x0',
-          gasUsed: '0x0',
+          gasUsed: '0x0'
         },
         isGasIncludedTrade: true,
       } as unknown as GasIncludedQuote;
@@ -752,15 +774,13 @@ describe('Smart Transactions utils', () => {
     it('returns undefined when gas is not included', () => {
       const mockQuote = {
         tradeTxFees: {
-          fees: [
-            {
-              tokenFees: ['mockTokenFee'],
-            },
-          ],
+          fees: [{
+            tokenFees: ['mockTokenFee'],
+          }],
           cancelFees: {},
           feeEstimate: '0x0',
           gasLimit: '0x0',
-          gasUsed: '0x0',
+          gasUsed: '0x0'
         },
         approvalTxFees: null,
         isGasIncludedTrade: false,
@@ -777,7 +797,7 @@ describe('Smart Transactions utils', () => {
           cancelFees: {},
           feeEstimate: '0x0',
           gasLimit: '0x0',
-          gasUsed: '0x0',
+          gasUsed: '0x0'
         },
         approvalTxFees: null,
         isGasIncludedTrade: true,
@@ -802,25 +822,19 @@ describe('Smart Transactions utils', () => {
 
     it('returns true for Infura URLs in production', () => {
       isProductionMock.mockReturnValue(true);
-      const result = getIsAllowedRpcUrlForSmartTransactions(
-        'https://mainnet.infura.io/v3/abc123',
-      );
+      const result = getIsAllowedRpcUrlForSmartTransactions('https://mainnet.infura.io/v3/abc123');
       expect(result).toBe(true);
     });
 
     it('returns true for Binance URLs in production', () => {
       isProductionMock.mockReturnValue(true);
-      const result = getIsAllowedRpcUrlForSmartTransactions(
-        'https://bsc-dataseed.binance.org/',
-      );
+      const result = getIsAllowedRpcUrlForSmartTransactions('https://bsc-dataseed.binance.org/');
       expect(result).toBe(true);
     });
 
     it('returns false for other URLs in production', () => {
       isProductionMock.mockReturnValue(true);
-      const result = getIsAllowedRpcUrlForSmartTransactions(
-        'https://example.com/rpc',
-      );
+      const result = getIsAllowedRpcUrlForSmartTransactions('https://example.com/rpc');
       expect(result).toBe(false);
     });
 
@@ -832,9 +846,7 @@ describe('Smart Transactions utils', () => {
 
     it('returns true for any URL in non-production environments', () => {
       isProductionMock.mockReturnValue(false);
-      const result = getIsAllowedRpcUrlForSmartTransactions(
-        'https://example.com/rpc',
-      );
+      const result = getIsAllowedRpcUrlForSmartTransactions('https://example.com/rpc');
       expect(result).toBe(true);
     });
 
