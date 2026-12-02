@@ -15,6 +15,13 @@ type NativeSymbolByChainId = Map<number, string | undefined>;
 
 let nativeSymbolsRequest: Promise<NativeSymbolByChainId> | undefined;
 
+/**
+ * Reduces the chains.json response to a chainId -> native symbol map.
+ * The first entry for a chainId wins, matching the previous `Array.find` lookup.
+ * @param data - Parsed chains.json response body.
+ * @returns Map of chainId to native currency symbol.
+ * @throws If the response is not an array.
+ */
 function toNativeSymbolByChainId(data: unknown): NativeSymbolByChainId {
   if (!Array.isArray(data)) {
     throw new Error('Unexpected chains list response');
@@ -48,6 +55,10 @@ function getNativeSymbolsByChainId(): Promise<NativeSymbolByChainId> {
   return nativeSymbolsRequest;
 }
 
+/**
+ * Clears the shared chains.json request so the next caller fetches again.
+ * Intended for test setup.
+ */
 export function resetSafeChainsListCache(): void {
   nativeSymbolsRequest = undefined;
 }
