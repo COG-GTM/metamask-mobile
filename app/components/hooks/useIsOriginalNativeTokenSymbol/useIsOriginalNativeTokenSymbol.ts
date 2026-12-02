@@ -6,6 +6,52 @@ import axios from 'axios';
 
 const CHAIN_ID_NETWORK_URL = 'https://chainid.network/chains.json';
 
+interface SafeChain {
+  chainId: number;
+  nativeCurrency?: { symbol?: string };
+}
+
+type NativeSymbolByChainId = Map<number, string | undefined>;
+
+let nativeSymbolsRequest: Promise<NativeSymbolByChainId> | undefined;
+
+function toNativeSymbolByChainId(data: unknown): NativeSymbolByChainId {
+  if (!Array.isArray(data)) {
+    throw new Error('Unexpected chains list response');
+  }
+  const symbols: NativeSymbolByChainId = new Map();
+  for (const chain of data as SafeChain[]) {
+    if (!symbols.has(chain?.chainId)) {
+      symbols.set(chain?.chainId, chain?.nativeCurrency?.symbol);
+    }
+  }
+  return symbols;
+}
+
+/**
+ * Fetches chains.json once and shares the in-flight/resolved result across
+ * every hook instance (one per token row). Only chainId -> native symbol is
+ * retained. Failed requests are not cached so the next caller retries.
+ */
+function getNativeSymbolsByChainId(): Promise<NativeSymbolByChainId> {
+  if (!nativeSymbolsRequest) {
+    const request = Promise.resolve()
+      .then(() => axios.get(CHAIN_ID_NETWORK_URL))
+      .then(({ data }) => toNativeSymbolByChainId(data));
+    nativeSymbolsRequest = request;
+    request.catch(() => {
+      if (nativeSymbolsRequest === request) {
+        nativeSymbolsRequest = undefined;
+      }
+    });
+  }
+  return nativeSymbolsRequest;
+}
+
+export function resetSafeChainsListCache(): void {
+  nativeSymbolsRequest = undefined;
+}
+
 /**
  * Hook that check if the used symbol match with the original symbol of given network
  * @returns Boolean indicating if the native symbol is correct
@@ -14,7 +60,7 @@ const CHAIN_ID_NETWORK_URL = 'https://chainid.network/chains.json';
 function useIsOriginalNativeTokenSymbol(
   chainId: string,
   ticker: string | undefined,
-  type: string,
+  _type: string,
 ): boolean {
   const [isOriginalNativeSymbol, setIsOriginalNativeSymbol] =
     useState<boolean>(false);
@@ -24,17 +70,24 @@ function useIsOriginalNativeTokenSymbol(
   );
 
   useEffect(() => {
+    let cancelled = false;
+    const setResult = (value: boolean) => {
+      if (!cancelled) {
+        setIsOriginalNativeSymbol(value);
+      }
+    };
+
     async function getNativeTokenSymbol(networkId: string) {
       try {
         // Skip if the network doesn't have symbol
         if (!ticker) {
-          setIsOriginalNativeSymbol(true);
+          setResult(true);
           return;
         }
 
         // Skip network safety checks and warning tooltip if privacy toggle is off.
         if (!useSafeChainsListValidation) {
-          setIsOriginalNativeSymbol(true);
+          setResult(true);
           return;
         }
 
@@ -42,37 +95,28 @@ function useIsOriginalNativeTokenSymbol(
         const mappedCurrencySymbol = CURRENCY_SYMBOL_BY_CHAIN_ID[networkId];
 
         if (mappedCurrencySymbol) {
-          setIsOriginalNativeSymbol(
+          setResult(
             mappedCurrencySymbol?.toLowerCase() === ticker?.toLowerCase(),
           );
           return;
         }
 
         // check safety network using a third part
-        const { data: safeChainsList } = await axios.get(CHAIN_ID_NETWORK_URL);
+        const nativeSymbols = await getNativeSymbolsByChainId();
 
-        const matchedChain = safeChainsList.find(
-          (network: { chainId: number }) =>
-            network.chainId === parseInt(networkId),
-        );
-
-        const symbol = matchedChain?.nativeCurrency?.symbol ?? null;
-        setIsOriginalNativeSymbol(
-          symbol?.toLowerCase() === ticker?.toLowerCase(),
-        );
+        const symbol = nativeSymbols.get(parseInt(networkId)) ?? null;
+        setResult(symbol?.toLowerCase() === ticker?.toLowerCase());
         return;
       } catch (err) {
-        setIsOriginalNativeSymbol(false);
+        setResult(false);
       }
     }
     getNativeTokenSymbol(chainId);
-  }, [
-    isOriginalNativeSymbol,
-    chainId,
-    ticker,
-    type,
-    useSafeChainsListValidation,
-  ]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [chainId, ticker, useSafeChainsListValidation]);
 
   return isOriginalNativeSymbol;
 }

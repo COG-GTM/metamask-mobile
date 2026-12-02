@@ -1,6 +1,8 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
-import useIsOriginalNativeTokenSymbol from './useIsOriginalNativeTokenSymbol';
+import useIsOriginalNativeTokenSymbol, {
+  resetSafeChainsListCache,
+} from './useIsOriginalNativeTokenSymbol';
 import { backgroundState } from '../../../../app/util/test/initial-root-state';
 import axios from 'axios';
 
@@ -10,7 +12,12 @@ jest.mock('react-redux', () => ({
 }));
 
 describe('useIsOriginalNativeTokenSymbol', () => {
+  beforeEach(() => {
+    resetSafeChainsListCache();
+  });
+
   afterEach(() => {
+    jest.restoreAllMocks();
     jest.clearAllMocks();
   });
 
@@ -314,5 +321,126 @@ describe('useIsOriginalNativeTokenSymbol', () => {
     expect(result.result.current).toBe(true);
     // expect that the chainlist API was not called
     expect(spyFetch).not.toHaveBeenCalled();
+  });
+
+  describe('shared chains list request', () => {
+    const flushPromises = () =>
+      new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    const enableSafeChainsValidation = () =>
+      mockSelectorState({
+        engine: {
+          backgroundState: {
+            ...backgroundState,
+            PreferencesController: {
+              useSafeChainsListValidation: true,
+            },
+          },
+        },
+      });
+
+    const filChainsList = [
+      { chainId: 314, nativeCurrency: { symbol: 'FIL' } },
+      { chainId: 314, nativeCurrency: { symbol: 'NOT_FIRST' } },
+    ];
+
+    it('fetches chains.json once for many concurrently mounted rows', async () => {
+      enableSafeChainsValidation();
+      const spyFetch = jest
+        .spyOn(axios, 'get')
+        .mockImplementation(() => Promise.resolve({ data: filChainsList }));
+
+      const rows = Array.from({ length: 20 }, () =>
+        renderHook(() =>
+          useIsOriginalNativeTokenSymbol('314', 'FIL', 'mainnet'),
+        ),
+      );
+      await act(flushPromises);
+
+      rows.forEach(({ result }) => expect(result.current).toBe(true));
+      expect(spyFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refetch after its own result changes or on later mounts', async () => {
+      enableSafeChainsValidation();
+      const spyFetch = jest
+        .spyOn(axios, 'get')
+        .mockImplementation(() => Promise.resolve({ data: filChainsList }));
+
+      const first = renderHook(() =>
+        useIsOriginalNativeTokenSymbol('314', 'FIL', 'mainnet'),
+      );
+      await act(flushPromises);
+      expect(first.result.current).toBe(true);
+
+      const second = renderHook(() =>
+        useIsOriginalNativeTokenSymbol('314', 'fil', 'mainnet'),
+      );
+      await act(flushPromises);
+      expect(second.result.current).toBe(true);
+      expect(spyFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses the first matching chain entry like Array.find', async () => {
+      enableSafeChainsValidation();
+      jest
+        .spyOn(axios, 'get')
+        .mockImplementation(() => Promise.resolve({ data: filChainsList }));
+
+      // TODO: Replace "any" with type
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let result: any;
+      await act(async () => {
+        result = renderHook(() =>
+          useIsOriginalNativeTokenSymbol('314', 'NOT_FIRST', 'mainnet'),
+        );
+      });
+      expect(result.result.current).toBe(false);
+    });
+
+    it('does not cache a failed request', async () => {
+      enableSafeChainsValidation();
+      const spyFetch = jest
+        .spyOn(axios, 'get')
+        .mockImplementationOnce(() => Promise.reject(new Error('offline')))
+        .mockImplementationOnce(() => Promise.resolve({ data: 'not a list' }))
+        .mockImplementation(() => Promise.resolve({ data: filChainsList }));
+
+      for (const expected of [false, false, true]) {
+        const { result, unmount } = renderHook(() =>
+          useIsOriginalNativeTokenSymbol('314', 'FIL', 'mainnet'),
+        );
+        await act(flushPromises);
+        expect(result.current).toBe(expected);
+        unmount();
+      }
+      expect(spyFetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('ignores a pending result after the chain changes', async () => {
+      enableSafeChainsValidation();
+      let resolveFetch: (value: { data: unknown }) => void = () => undefined;
+      jest.spyOn(axios, 'get').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveFetch = resolve;
+          }),
+      );
+
+      const { result, rerender } = renderHook(
+        ({ chainId, ticker }) =>
+          useIsOriginalNativeTokenSymbol(chainId, ticker, 'mainnet'),
+        { initialProps: { chainId: '314', ticker: 'FIL' } },
+      );
+      await act(async () => {
+        rerender({ chainId: '0x5', ticker: 'BTC' });
+      });
+      expect(result.current).toBe(false);
+
+      await act(async () => {
+        resolveFetch({ data: filChainsList });
+      });
+      expect(result.current).toBe(false);
+    });
   });
 });
