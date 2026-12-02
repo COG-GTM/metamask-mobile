@@ -173,6 +173,8 @@ describe('Asset transaction normalization', () => {
 
   it('restores its account-import divider flags on currency-only updates', () => {
     const { store } = renderAsset([buildTx('a', 2, '0xa')]);
+    const normalizationsAfterMount =
+      jest.mocked(sortTransactions).mock.calls.length;
     const [tx] = lastTransactionsProps().transactions;
     expect(tx.insertImportTime).toBe(true);
 
@@ -183,6 +185,7 @@ describe('Asset transaction normalization', () => {
     });
 
     expect(tx.insertImportTime).toBe(true);
+    expect(sortTransactions).toHaveBeenCalledTimes(normalizationsAfterMount);
   });
 
   it('re-normalizes when the transactions change', () => {
