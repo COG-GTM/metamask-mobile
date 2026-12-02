@@ -10,7 +10,11 @@ jest.mock('../../TransactionElement/utils', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
-jest.mock('../BaseNotification', () => () => null);
+const mockBaseNotification = jest.fn();
+jest.mock('../BaseNotification', () => (props: unknown) => {
+  mockBaseNotification(props);
+  return null;
+});
 jest.mock('react-native-elevated-view', () => {
   const { View } = jest.requireActual('react-native');
   return View;
@@ -96,6 +100,7 @@ describe('TransactionNotification', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     mockDecodeTransaction.mockReset();
+    mockBaseNotification.mockReset();
     mockDecodeTransaction.mockResolvedValue([
       { notificationKey: 'sent', actionKey: 'Sent' },
       {},
@@ -155,6 +160,33 @@ describe('TransactionNotification', () => {
 
     expect(mockDecodeTransaction).toHaveBeenCalledTimes(2);
     expect(mockDecodeTransaction.mock.calls[1][0].tx).toBe(confirmedTx);
+  });
+
+  it('ignores a stale decode that resolves after a newer one', async () => {
+    let resolveFirstDecode: (value: unknown) => void = () => undefined;
+    mockDecodeTransaction
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirstDecode = resolve;
+          }),
+      )
+      .mockResolvedValueOnce([{ notificationKey: 'confirmed-title' }, {}]);
+
+    const { replaceState } = renderNotification(buildState([notifiedTx]));
+    await flush();
+
+    const confirmedTx = { ...notifiedTx, status: 'confirmed' };
+    await replaceState(buildState([confirmedTx]));
+    await flush();
+
+    await act(async () => {
+      resolveFirstDecode([{ notificationKey: 'stale-title' }, {}]);
+    });
+
+    const { calls } = mockBaseNotification.mock;
+    expect(mockDecodeTransaction).toHaveBeenCalledTimes(2);
+    expect(calls[calls.length - 1][0].data.title).toBe('confirmed-title');
   });
 
   it('re-decodes when smart transactions for the chain change', async () => {
