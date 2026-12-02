@@ -25,12 +25,13 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 const mockCancelQRSignRequest = jest.fn();
+const mockSubmitQRSignature = jest.fn();
 jest.mock('../../../core/Engine', () => ({
   context: {
     KeyringController: {
       cancelQRSignRequest: (...args: unknown[]) =>
         mockCancelQRSignRequest(...args),
-      submitQRSignature: jest.fn(),
+      submitQRSignature: (...args: unknown[]) => mockSubmitQRSignature(...args),
     },
   },
 }));
@@ -46,14 +47,33 @@ jest.mock('../../../components/hooks/useMetrics', () => ({
 }));
 
 jest.mock('./AnimatedQRCode', () => () => null);
-jest.mock('./AnimatedQRScanner', () => () => null);
+const mockScanCbor = Buffer.from('a1', 'hex');
+jest.mock('./AnimatedQRScanner', () => {
+  const { TouchableOpacity } = jest.requireActual('react-native');
+  return ({ onScanSuccess }: { onScanSuccess: (ur: unknown) => void }) => (
+    <TouchableOpacity
+      testID="mock-scan-success"
+      onPress={() => onScanSuccess({ cbor: mockScanCbor })}
+    />
+  );
+});
+
+const MOCK_REQUEST_ID = '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d';
+jest.mock('@keystonehq/bc-ur-registry-eth', () => ({
+  ETHSignature: {
+    fromCBOR: () => ({
+      getRequestId: () =>
+        Buffer.from(jest.requireActual('uuid').parse(MOCK_REQUEST_ID)),
+    }),
+  },
+}));
 jest.mock('../AccountInfoCard', () => () => null);
 
 const QRState = {
   sync: { reading: false },
   sign: {
     request: {
-      requestId: 'request-id',
+      requestId: MOCK_REQUEST_ID,
       payload: { type: 'eth-sign-request', cbor: 'a1' },
     },
   },
@@ -105,6 +125,12 @@ describe('QRSigningDetails beforeRemove listener', () => {
   });
 
   it('cancels the QR sign request and then dispatches the navigation action', async () => {
+    let resolveCancel: () => void = () => undefined;
+    mockCancelQRSignRequest.mockReturnValue(
+      new Promise<void>((resolve) => {
+        resolveCancel = resolve;
+      }),
+    );
     renderComponent();
 
     const event = fireBeforeRemove();
@@ -112,6 +138,12 @@ describe('QRSigningDetails beforeRemove listener', () => {
 
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(mockCancelQRSignRequest).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveCancel();
+    });
+
     expect(mockDispatch).toHaveBeenCalledWith(event.data.action);
   });
 
@@ -135,6 +167,27 @@ describe('QRSigningDetails beforeRemove listener', () => {
       fireEvent.press(getByText('Reject'));
     });
     mockCancelQRSignRequest.mockClear();
+
+    const event = fireBeforeRemove();
+    await act(async () => undefined);
+
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(mockCancelQRSignRequest).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
+  it('does not cancel or block navigation after the signature was submitted', async () => {
+    const { getByTestId } = renderComponent();
+
+    await act(async () => {
+      fireEvent.press(getByTestId('mock-scan-success'));
+    });
+
+    expect(mockSubmitQRSignature).toHaveBeenCalledWith(
+      MOCK_REQUEST_ID,
+      mockScanCbor.toString('hex'),
+    );
+    expect(mockListeners.size).toBe(1);
 
     const event = fireBeforeRemove();
     await act(async () => undefined);
