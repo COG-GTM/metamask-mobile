@@ -124,11 +124,15 @@ const mockRoute = {
   },
 };
 
+// fixtures only provide the navigation/route members exercised by these tests
+const PaymentRequestUnderTest =
+  PaymentRequest as unknown as React.ComponentType<Record<string, unknown>>;
+
 const renderComponent = (props = {}) =>
   render(
     <Provider store={store}>
       <ThemeContext.Provider value={mockTheme}>
-        <PaymentRequest
+        <PaymentRequestUnderTest
           navigation={mockNavigation}
           route={mockRoute}
           {...props}
