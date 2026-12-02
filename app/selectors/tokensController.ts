@@ -17,19 +17,11 @@ import { ChainId } from '@metamask/controller-utils';
 const selectTokensControllerState = (state: RootState) =>
   state?.engine?.backgroundState?.TokensController;
 
-export const selectTokens = createDeepEqualSelector(
-  selectTokensControllerState,
-  selectEvmChainId,
-  selectSelectedInternalAccountAddress,
-  (
-    tokensControllerState: TokensControllerState,
-    chainId: Hex,
-    selectedAddress: string | undefined,
-  ) =>
-    tokensControllerState?.allTokens[chainId]?.[selectedAddress as Hex] || [],
-);
-
-export const selectTokensByChainIdAndAddress = createDeepEqualSelector(
+/**
+ * Reference-equality selector for the selected account's tokens on the current chain.
+ * Keeps the deep-equal check in `selectTokens` off the rest of the TokensController state.
+ */
+const selectTokensForSelectedChainAndAddress = createSelector(
   selectTokensControllerState,
   selectEvmChainId,
   selectSelectedInternalAccountAddress,
@@ -38,6 +30,16 @@ export const selectTokensByChainIdAndAddress = createDeepEqualSelector(
     chainId: Hex,
     selectedAddress: string | undefined,
   ) => tokensControllerState?.allTokens[chainId]?.[selectedAddress as Hex],
+);
+
+export const selectTokens = createDeepEqualSelector(
+  selectTokensForSelectedChainAndAddress,
+  (tokens: Token[] | undefined) => tokens || [],
+);
+
+export const selectTokensByChainIdAndAddress = createDeepEqualSelector(
+  selectTokensForSelectedChainAndAddress,
+  (tokens: Token[] | undefined) => tokens,
 );
 
 export const selectTokensByAddress = createSelector(
@@ -82,10 +84,19 @@ export const selectDetectedTokens = createSelector(
     ],
 );
 
-export const selectAllTokens = createDeepEqualSelector(
+/**
+ * Reference-equality selector for `allTokens`.
+ * Keeps the deep-equal check in `selectAllTokens` off the rest of the TokensController state.
+ */
+const selectAllTokensRaw = createSelector(
   selectTokensControllerState,
   (tokensControllerState: TokensControllerState) =>
     tokensControllerState?.allTokens,
+);
+
+export const selectAllTokens = createDeepEqualSelector(
+  selectAllTokensRaw,
+  (allTokens: TokensControllerState['allTokens']) => allTokens,
 );
 
 export const getChainIdsToPoll = createDeepEqualSelector(
