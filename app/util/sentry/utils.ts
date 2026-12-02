@@ -16,6 +16,34 @@ import { getTraceTags } from './tags';
  */
 export const AllProperties = Symbol('*');
 
+interface MaskObject {
+  [key: string | symbol]: unknown;
+}
+
+interface SentryReport {
+  message?: string;
+  exception?: {
+    values: {
+      value?: string;
+      stacktrace: { frames?: { filename?: string }[] };
+    }[];
+  };
+  contexts?: {
+    device?: { timezone?: unknown; name?: unknown };
+    appState?: unknown;
+  };
+}
+
+interface SentryBreadcrumbLike {
+  data?: { url?: string; to?: string; from?: string };
+}
+
+interface TransactionEventLike {
+  transaction?: string;
+  tags?: unknown;
+  start_timestamp?: number;
+}
+
 // This describes the subset of background controller state attached to errors
 // sent to Sentry These properties have some potential to be useful for
 // debugging, and they do not contain any identifiable information.
@@ -274,7 +302,13 @@ const ERROR_URL_ALLOWLIST = [
  * @param options.sentryId - ID of captured exception
  * @param options.comments - User's feedback/comments
  */
-export const captureSentryFeedback = ({ sentryId, comments }) => {
+export const captureSentryFeedback = ({
+  sentryId,
+  comments,
+}: {
+  sentryId: string;
+  comments: string;
+}) => {
   const userFeedback = {
     event_id: sentryId,
     name: '',
@@ -284,11 +318,11 @@ export const captureSentryFeedback = ({ sentryId, comments }) => {
   Sentry.captureUserFeedback(userFeedback);
 };
 
-function getProtocolFromURL(url) {
+function getProtocolFromURL(url: string): string {
   return new URL(url).protocol;
 }
 
-function rewriteBreadcrumb(breadcrumb) {
+function rewriteBreadcrumb<T extends SentryBreadcrumbLike>(breadcrumb: T): T {
   if (breadcrumb.data?.url) {
     breadcrumb.data.url = getProtocolFromURL(breadcrumb.data.url);
   }
@@ -302,13 +336,17 @@ function rewriteBreadcrumb(breadcrumb) {
   return breadcrumb;
 }
 
-function rewriteErrorMessages(report, rewriteFn) {
+function rewriteErrorMessages(
+  report: SentryReport,
+  rewriteFn: (message: string) => string,
+): void {
   // rewrite top level message
   if (typeof report.message === 'string') {
     /** @todo parse and remove/replace URL(s) found in report.message  */
     report.message = rewriteFn(report.message);
   }
   // rewrite each exception message
+  // eslint-disable-next-line @typescript-eslint/prefer-optional-chain
   if (report.exception && report.exception.values) {
     report.exception.values.forEach((item) => {
       if (typeof item.value === 'string') {
@@ -318,7 +356,7 @@ function rewriteErrorMessages(report, rewriteFn) {
   }
 }
 
-function simplifyErrorMessages(report) {
+function simplifyErrorMessages(report: SentryReport): void {
   rewriteErrorMessages(report, (errorMessage) => {
     // simplify ethjs error messages
     let simplifiedErrorMessage = extractEthJsErrorMessage(errorMessage);
@@ -335,12 +373,14 @@ function simplifyErrorMessages(report) {
   });
 }
 
-function removeDeviceTimezone(report) {
+function removeDeviceTimezone(report: SentryReport): void {
+  // eslint-disable-next-line @typescript-eslint/prefer-optional-chain
   if (report.contexts && report.contexts.device)
     report.contexts.device.timezone = null;
 }
 
-function removeDeviceName(report) {
+function removeDeviceName(report: SentryReport): void {
+  // eslint-disable-next-line @typescript-eslint/prefer-optional-chain
   if (report.contexts && report.contexts.device)
     report.contexts.device.name = null;
 }
@@ -352,13 +392,15 @@ function removeDeviceName(report) {
  * since the 'context_line' is rather verbose.
  * @param {*} report - the error event
  */
-function removeSES(report) {
+function removeSES(report: SentryReport): void {
   const stacktraceFrames = report?.exception?.values[0]?.stacktrace?.frames;
   if (stacktraceFrames) {
     const filteredFrames = stacktraceFrames.filter(
       (frame) => frame.filename !== 'app:///ses.cjs',
     );
-    report.exception.values[0].stacktrace.frames = filteredFrames;
+    (
+      report.exception as NonNullable<SentryReport['exception']>
+    ).values[0].stacktrace.frames = filteredFrames;
   }
 }
 
@@ -380,7 +422,10 @@ function removeSES(report) {
  * @param {{[key: string]: object | boolean}} mask - The mask to apply to the object
  * @returns {object} - The masked object
  */
-export function maskObject(objectToMask, mask = {}) {
+export function maskObject(
+  objectToMask: unknown,
+  mask: MaskObject = {},
+): Record<string, unknown> {
   if (!objectToMask) return {};
 
   // Include both string and symbol keys.
@@ -389,57 +434,67 @@ export function maskObject(objectToMask, mask = {}) {
     ? mask[AllProperties]
     : undefined;
 
-  return Object.keys(objectToMask).reduce((maskedObject, key) => {
-    // Start with the AllProperties mask if available
-    let maskKey = allPropertiesMask;
+  return Object.keys(objectToMask as Record<string, unknown>).reduce(
+    (maskedObject: Record<string, unknown>, key) => {
+      // Start with the AllProperties mask if available
+      let maskKey = allPropertiesMask;
 
-    // If a key-specific mask exists, it overrides the AllProperties mask
-    if (mask[key] !== undefined && mask[key] !== AllProperties) {
-      maskKey = mask[key];
-    }
+      // If a key-specific mask exists, it overrides the AllProperties mask
+      if (mask[key] !== undefined && mask[key] !== AllProperties) {
+        maskKey = mask[key];
+      }
 
-    const shouldPrintValue = maskKey === true;
-    const shouldIterateSubMask =
-      Boolean(maskKey) &&
-      typeof maskKey === 'object' &&
-      maskKey !== AllProperties;
-    const shouldPrintType = maskKey === undefined || maskKey === false;
+      const shouldPrintValue = maskKey === true;
+      const shouldIterateSubMask =
+        Boolean(maskKey) &&
+        typeof maskKey === 'object' &&
+        (maskKey as unknown) !== AllProperties;
+      const shouldPrintType = maskKey === undefined || maskKey === false;
 
-    if (shouldPrintValue) {
-      maskedObject[key] = objectToMask[key];
-    } else if (shouldIterateSubMask) {
-      maskedObject[key] = maskObject(objectToMask[key], maskKey);
-    } else if (shouldPrintType) {
-      // For excluded fields, return their type or a placeholder
-      maskedObject[key] =
-        objectToMask[key] === null ? 'null' : typeof objectToMask[key];
-    }
+      if (shouldPrintValue) {
+        maskedObject[key] = (objectToMask as Record<string, unknown>)[key];
+      } else if (shouldIterateSubMask) {
+        maskedObject[key] = maskObject(
+          (objectToMask as Record<string, unknown>)[key],
+          maskKey as MaskObject,
+        );
+      } else if (shouldPrintType) {
+        // For excluded fields, return their type or a placeholder
+        maskedObject[key] =
+          (objectToMask as Record<string, unknown>)[key] === null
+            ? 'null'
+            : typeof (objectToMask as Record<string, unknown>)[key];
+      }
 
-    return maskedObject;
-  }, {});
+      return maskedObject;
+    },
+    {},
+  );
 }
 
-function rewriteReport(report) {
+function rewriteReport<T extends object>(report: T): T {
   try {
     // filter out SES from error stack trace
-    removeSES(report);
+    removeSES(report as SentryReport);
     // simplify certain complex error messages (e.g. Ethjs)
-    simplifyErrorMessages(report);
+    simplifyErrorMessages(report as SentryReport);
     // remove urls from error message
-    sanitizeUrlsFromErrorMessages(report);
+    sanitizeUrlsFromErrorMessages(report as SentryReport);
     // Remove evm addresses from error message.
     // Note that this is redundent with data scrubbing we do within our sentry dashboard,
     // but putting the code here as well gives public visibility to how we are handling
     // privacy with respect to sentry.
-    sanitizeAddressesFromErrorMessages(report);
+    sanitizeAddressesFromErrorMessages(report as SentryReport);
     // remove device timezone
-    removeDeviceTimezone(report);
+    removeDeviceTimezone(report as SentryReport);
     // remove device name
-    removeDeviceName(report);
+    removeDeviceName(report as SentryReport);
 
     const appState = store?.getState();
     const maskedState = maskObject(appState, sentryStateMask);
-    report.contexts.appState = maskedState;
+    (
+      (report as SentryReport).contexts as NonNullable<SentryReport['contexts']>
+    ).appState = maskedState;
   } catch (err) {
     console.error('ENTER ERROR OF REPORT ', err);
     throw err;
@@ -453,10 +508,12 @@ function rewriteReport(report) {
  * @param {*} event - to be logged
  * @returns {(event|null)}
  */
-export function excludeEvents(event) {
+export function excludeEvents<T extends TransactionEventLike>(
+  event: T | null,
+): T | null {
   // This is needed because store starts to initialise before performance observers completes to measure app start time
   if (event?.transaction === TraceName.UIStartup) {
-    event.tags = getTraceTags(store.getState());
+    (event as TransactionEventLike).tags = getTraceTags(store.getState());
 
     if (Device.isAndroid()) {
       const appLaunchTime = Performance.appLaunchTime;
@@ -480,7 +537,7 @@ export function excludeEvents(event) {
   return event;
 }
 
-function sanitizeUrlsFromErrorMessages(report) {
+function sanitizeUrlsFromErrorMessages(report: SentryReport): void {
   rewriteErrorMessages(report, (errorMessage) => {
     const urlsInMessage = errorMessage.match(regex.sanitizeUrl);
 
@@ -493,7 +550,7 @@ function sanitizeUrlsFromErrorMessages(report) {
   });
 }
 
-function sanitizeAddressesFromErrorMessages(report) {
+function sanitizeAddressesFromErrorMessages(report: SentryReport): void {
   rewriteErrorMessages(report, (errorMessage) => {
     const newErrorMessage = errorMessage.replace(
       regex.replaceNetworkErrorSentry,
@@ -503,6 +560,7 @@ function sanitizeAddressesFromErrorMessages(report) {
   });
 }
 
+/* eslint-disable jsdoc/check-indentation */
 /**
  * Derives the Sentry environment based on input parameters.
  * This function is similar to the environment logic used in MetaMask extension.
@@ -518,8 +576,9 @@ function sanitizeAddressesFromErrorMessages(report) {
  *
  * @returns {string} - "metamaskEnvironment-metamaskBuildType" or just "metamaskEnvironment" if the build type is "main".
  */
+/* eslint-enable jsdoc/check-indentation */
 export function deriveSentryEnvironment(
-  isDev,
+  isDev: boolean,
   metamaskEnvironment = 'local',
   metamaskBuildType = 'main',
 ) {

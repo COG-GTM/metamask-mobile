@@ -31,33 +31,69 @@ const BIG_NUMBER_WEI_MULTIPLIER = new BigNumber('1000000000000000000');
 const BIG_NUMBER_GWEI_MULTIPLIER = new BigNumber('1000000000');
 const BIG_NUMBER_ETH_MULTIPLIER = new BigNumber('1');
 
+export type NumericBase = 'hex' | 'dec' | 'BN';
+export type EthDenomination = 'WEI' | 'GWEI' | 'ETH';
+export type NumericValue = number | string | BN | BigNumber;
+
+/**
+ * Result type of a conversion, based on the requested `toNumericBase`.
+ */
+export type ConversionResult<T extends NumericBase | undefined> = T extends
+  | 'hex'
+  | 'dec'
+  ? string
+  : T extends 'BN'
+  ? BN
+  : BigNumber;
+
+export interface ConverterOptions<
+  T extends NumericBase | undefined = NumericBase | undefined,
+> {
+  fromNumericBase?: NumericBase;
+  fromDenomination?: EthDenomination;
+  fromCurrency?: string | null;
+  toNumericBase?: T;
+  toDenomination?: EthDenomination;
+  toCurrency?: string | null;
+  numberOfDecimals?: number;
+  conversionRate?: number | string | BigNumber | null;
+  invertConversionRate?: boolean;
+  roundDown?: number;
+}
+
+interface ConverterInput<T extends NumericBase | undefined>
+  extends ConverterOptions<T> {
+  value: NumericValue;
+}
+
 // Setter Maps
 const toBigNumber = {
-  hex: (n) => new BigNumber(stripHexPrefix(n), 16),
-  dec: (n) => new BigNumber(String(n), 10),
-  BN: (n) => new BigNumber(n.toString(16), 16),
+  hex: (n: NumericValue) => new BigNumber(stripHexPrefix(n as string), 16),
+  dec: (n: NumericValue) => new BigNumber(String(n), 10),
+  BN: (n: NumericValue) => new BigNumber(n.toString(16), 16),
 };
 const toNormalizedDenomination = {
-  WEI: (bigNumber) => bigNumber.div(BIG_NUMBER_WEI_MULTIPLIER),
-  GWEI: (bigNumber) => bigNumber.div(BIG_NUMBER_GWEI_MULTIPLIER),
-  ETH: (bigNumber) => bigNumber.div(BIG_NUMBER_ETH_MULTIPLIER),
+  WEI: (bigNumber: BigNumber) => bigNumber.div(BIG_NUMBER_WEI_MULTIPLIER),
+  GWEI: (bigNumber: BigNumber) => bigNumber.div(BIG_NUMBER_GWEI_MULTIPLIER),
+  ETH: (bigNumber: BigNumber) => bigNumber.div(BIG_NUMBER_ETH_MULTIPLIER),
 };
 const toSpecifiedDenomination = {
-  WEI: (bigNumber) =>
+  WEI: (bigNumber: BigNumber) =>
     bigNumber.times(BIG_NUMBER_WEI_MULTIPLIER).decimalPlaces(0),
-  GWEI: (bigNumber) =>
+  GWEI: (bigNumber: BigNumber) =>
     bigNumber.times(BIG_NUMBER_GWEI_MULTIPLIER).decimalPlaces(9),
-  ETH: (bigNumber) =>
+  ETH: (bigNumber: BigNumber) =>
     bigNumber.times(BIG_NUMBER_ETH_MULTIPLIER).decimalPlaces(9),
 };
 const baseChange = {
-  hex: (n) => n.toString(16),
-  dec: (n) => new BigNumber(n).toString(10),
-  BN: (n) => new BN(n.toString(16)),
+  hex: (n: BigNumber) => n.toString(16),
+  dec: (n: BigNumber) => new BigNumber(n).toString(10),
+  BN: (n: BigNumber) => new BN(n.toString(16)),
 };
 
 // Utility function for checking base types
-const isValidBase = (base) => Number.isInteger(base) && base > 1;
+const isValidBase = (base: unknown): base is number =>
+  Number.isInteger(base) && (base as number) > 1;
 
 /**
  * Defines the base type of numeric value
@@ -84,7 +120,7 @@ const isValidBase = (base) => Number.isInteger(base) && base > 1;
  * @param {boolean} [input.invertConversionRate]
  * @param {string} [input.roundDown]
  */
-const converter = ({
+const converter = <T extends NumericBase | undefined = undefined>({
   value,
   fromNumericBase,
   fromDenomination,
@@ -96,10 +132,11 @@ const converter = ({
   conversionRate,
   invertConversionRate,
   roundDown,
-}) => {
-  let convertedValue = fromNumericBase
+}: ConverterInput<T>): ConversionResult<T> => {
+  // The value is assumed to already be a BigNumber when no `fromNumericBase` is given.
+  let convertedValue: BigNumber = fromNumericBase
     ? toBigNumber[fromNumericBase](value)
-    : value;
+    : (value as BigNumber);
 
   if (fromDenomination) {
     convertedValue = toNormalizedDenomination[fromDenomination](convertedValue);
@@ -113,7 +150,7 @@ const converter = ({
     }
     let rate = toBigNumber.dec(conversionRate);
     if (invertConversionRate) {
-      rate = new BigNumber(1.0).div(conversionRate);
+      rate = new BigNumber(1.0).div(conversionRate as BigNumber.Value);
     }
     convertedValue = convertedValue.times(rate);
   }
@@ -137,13 +174,13 @@ const converter = ({
   }
 
   if (toNumericBase) {
-    convertedValue = baseChange[toNumericBase](convertedValue);
+    return baseChange[toNumericBase](convertedValue) as ConversionResult<T>;
   }
-  return convertedValue;
+  return convertedValue as ConversionResult<T>;
 };
 
-const conversionUtil = (
-  value,
+const conversionUtil = <T extends NumericBase | undefined = undefined>(
+  value: NumericValue | null | undefined,
   {
     fromCurrency = null,
     toCurrency = fromCurrency,
@@ -154,8 +191,8 @@ const conversionUtil = (
     numberOfDecimals,
     conversionRate,
     invertConversionRate,
-  },
-) => {
+  }: Omit<ConverterOptions<T>, 'roundDown'>,
+): ConversionResult<T> | 0 => {
   if (fromCurrency !== toCurrency && !conversionRate) {
     return 0;
   }
@@ -173,7 +210,7 @@ const conversionUtil = (
   });
 };
 
-const getBigNumber = (value, base) => {
+const getBigNumber = (value: NumericValue, base?: number): BigNumber => {
   if (!isValidBase(base)) {
     throw new Error('Must specify valid base');
   }
@@ -181,13 +218,29 @@ const getBigNumber = (value, base) => {
   // We don't include 'number' here, because BigNumber will throw if passed
   // a number primitive it considers unsafe.
   if (typeof value === 'string' || value instanceof BigNumber) {
-    return new BigNumber(value, base);
+    return new BigNumber(value, base as number);
   }
 
   return new BigNumber(String(value), base);
 };
 
-const addCurrencies = (a, b, options = {}) => {
+interface AddSubtractOptions<T extends NumericBase | undefined>
+  extends ConverterOptions<T> {
+  aBase?: number;
+  bBase?: number;
+}
+
+interface MultiplyOptions<T extends NumericBase | undefined>
+  extends ConverterOptions<T> {
+  multiplicandBase?: number;
+  multiplierBase?: number;
+}
+
+const addCurrencies = <T extends NumericBase | undefined = undefined>(
+  a: NumericValue,
+  b: NumericValue,
+  options: AddSubtractOptions<T> = {},
+): ConversionResult<T> => {
   const { aBase, bBase, ...conversionOptions } = options;
 
   if (!isValidBase(aBase) || !isValidBase(bBase)) {
@@ -195,13 +248,17 @@ const addCurrencies = (a, b, options = {}) => {
   }
   const value = getBigNumber(a, aBase).plus(getBigNumber(b, bBase));
 
-  return converter({
+  return converter<T>({
     value,
     ...conversionOptions,
   });
 };
 
-const subtractCurrencies = (a, b, options = {}) => {
+const subtractCurrencies = <T extends NumericBase | undefined = undefined>(
+  a: NumericValue,
+  b: NumericValue,
+  options: AddSubtractOptions<T> = {},
+): ConversionResult<T> => {
   const { aBase, bBase, ...conversionOptions } = options;
 
   if (!isValidBase(aBase) || !isValidBase(bBase)) {
@@ -210,13 +267,17 @@ const subtractCurrencies = (a, b, options = {}) => {
 
   const value = getBigNumber(a, aBase).minus(getBigNumber(b, bBase));
 
-  return converter({
+  return converter<T>({
     value,
     ...conversionOptions,
   });
 };
 
-const multiplyCurrencies = (a, b, options = {}) => {
+const multiplyCurrencies = <T extends NumericBase | undefined = undefined>(
+  a: NumericValue,
+  b: NumericValue,
+  options: MultiplyOptions<T> = {},
+): ConversionResult<T> => {
   const { multiplicandBase, multiplierBase, ...conversionOptions } = options;
 
   if (!isValidBase(multiplicandBase) || !isValidBase(multiplierBase)) {
@@ -227,27 +288,36 @@ const multiplyCurrencies = (a, b, options = {}) => {
     getBigNumber(b, multiplierBase),
   );
 
-  return converter({
+  return converter<T>({
     value,
     ...conversionOptions,
   });
 };
 
-const conversionGreaterThan = ({ ...firstProps }, { ...secondProps }) => {
+const conversionGreaterThan = (
+  { ...firstProps }: ConverterInput<undefined>,
+  { ...secondProps }: ConverterInput<undefined>,
+): boolean => {
   const firstValue = converter({ ...firstProps });
   const secondValue = converter({ ...secondProps });
 
   return firstValue.gt(secondValue);
 };
 
-const conversionLessThan = ({ ...firstProps }, { ...secondProps }) => {
+const conversionLessThan = (
+  { ...firstProps }: ConverterInput<undefined>,
+  { ...secondProps }: ConverterInput<undefined>,
+): boolean => {
   const firstValue = converter({ ...firstProps });
   const secondValue = converter({ ...secondProps });
 
   return firstValue.lt(secondValue);
 };
 
-const conversionMax = ({ ...firstProps }, { ...secondProps }) => {
+const conversionMax = (
+  { ...firstProps }: ConverterInput<undefined>,
+  { ...secondProps }: ConverterInput<undefined>,
+): NumericValue => {
   const firstIsGreater = conversionGreaterThan(
     { ...firstProps },
     { ...secondProps },
@@ -256,19 +326,38 @@ const conversionMax = ({ ...firstProps }, { ...secondProps }) => {
   return firstIsGreater ? firstProps.value : secondProps.value;
 };
 
-const conversionGTE = ({ ...firstProps }, { ...secondProps }) => {
+// bignumber.js v4 comparison names; kept as-is to preserve existing runtime calls.
+interface LegacyBigNumberComparisons {
+  greaterThanOrEqualTo(n: BigNumber): boolean;
+  lessThanOrEqualTo(n: BigNumber): boolean;
+}
+
+const conversionGTE = (
+  { ...firstProps }: ConverterInput<undefined>,
+  { ...secondProps }: ConverterInput<undefined>,
+): boolean => {
   const firstValue = converter({ ...firstProps });
   const secondValue = converter({ ...secondProps });
-  return firstValue.greaterThanOrEqualTo(secondValue);
+  return (
+    firstValue as unknown as LegacyBigNumberComparisons
+  ).greaterThanOrEqualTo(secondValue);
 };
 
-const conversionLTE = ({ ...firstProps }, { ...secondProps }) => {
+const conversionLTE = (
+  { ...firstProps }: ConverterInput<undefined>,
+  { ...secondProps }: ConverterInput<undefined>,
+): boolean => {
   const firstValue = converter({ ...firstProps });
   const secondValue = converter({ ...secondProps });
-  return firstValue.lessThanOrEqualTo(secondValue);
+  return (
+    firstValue as unknown as LegacyBigNumberComparisons
+  ).lessThanOrEqualTo(secondValue);
 };
 
-const toNegative = (n, options = {}) => multiplyCurrencies(n, -1, options);
+const toNegative = <T extends NumericBase | undefined = undefined>(
+  n: NumericValue,
+  options: MultiplyOptions<T> = {},
+): ConversionResult<T> => multiplyCurrencies(n, -1, options);
 
 export {
   conversionUtil,

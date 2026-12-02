@@ -12,16 +12,22 @@ const defaultOptions = {
   quiet: false,
 };
 
+type GanacheServer = ReturnType<typeof ganache.server>;
+
 export default class Ganache {
-  async start(opts) {
+  _server: GanacheServer | undefined;
+
+  async start(opts: { mnemonic?: string; [key: string]: unknown }) {
     if (!opts.mnemonic) {
       throw new Error('Missing required mnemonic');
     }
     const options = { ...defaultOptions, ...opts, port: getGanachePort() };
     const { port } = options;
     try {
-      this._server = ganache.server(options);
-      await this._server.listen(port);
+      this._server = ganache.server(
+        options as unknown as Parameters<typeof ganache.server>[0],
+      );
+      await this._server.listen(port as number);
     } catch (error) {
       console.error(error);
       throw error;

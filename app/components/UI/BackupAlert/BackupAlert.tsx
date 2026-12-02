@@ -59,7 +59,7 @@ const BackupAlert = ({ navigation, onDismiss }: BackupAlertI) => {
 
   const currentRouteName = findRouteNameFromNavigatorState(
     navigation.dangerouslyGetState().routes,
-  );
+  ) as string;
 
   useEffect(() => {
     const isInBrowserView = currentRouteName === BROWSER_ROUTE;

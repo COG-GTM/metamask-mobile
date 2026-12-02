@@ -1,6 +1,14 @@
 import axios from 'axios';
 import { getFixturesServerPortInApp } from './utils';
 
+// Fixture state is passed straight to `configureStore` and storage values flow
+// into StorageWrapper consumers that expect their own concrete types; typing
+// these precisely trips TS's instantiation depth limit or forces caller changes.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type E2EState = any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type StoredString = any;
+
 const FETCH_TIMEOUT = 40000; // Timeout in milliseconds
 
 // Configure Axios with CORS headers
@@ -10,7 +18,15 @@ axios.defaults.headers.common['Access-Control-Allow-Methods'] =
 axios.defaults.headers.common['Access-Control-Allow-Headers'] =
   'Origin, X-Requested-With, Content-Type, Accept';
 
-const fetchWithTimeout = (url) =>
+interface FixtureResponse {
+  status: number;
+  data?: {
+    state?: E2EState;
+    asyncState?: Record<string, string>;
+  };
+}
+
+const fetchWithTimeout = (url: string): Promise<FixtureResponse> =>
   new Promise((resolve, reject) => {
     axios
       .get(url)
@@ -26,6 +42,10 @@ const BROWSERSTACK_LOCALHOST = 'bs-local.com';
 const FIXTURE_SERVER_URL = `http://${FIXTURE_SERVER_HOST}:${getFixturesServerPortInApp()}/state.json`;
 
 class ReadOnlyNetworkStore {
+  _initialized: boolean;
+  _state: E2EState | undefined;
+  _asyncState: Record<string, string> | undefined;
+
   constructor() {
     this._initialized = false;
     this._state = undefined;
@@ -33,12 +53,12 @@ class ReadOnlyNetworkStore {
   }
 
   // Redux Store
-  async getState() {
+  async getState(): Promise<E2EState | undefined> {
     await this._initIfRequired();
     return this._state;
   }
 
-  async setState(state) {
+  async setState(state: E2EState): Promise<void> {
     if (!state) {
       throw new Error('MetaMask - updated state is missing');
     }
@@ -47,39 +67,39 @@ class ReadOnlyNetworkStore {
   }
 
   // Async Storage
-  async getString(key) {
+  async getString(key: string): Promise<StoredString> {
     await this._initIfRequired();
-    const value = this._asyncState[key];
+    const value = (this._asyncState as Record<string, string>)[key];
     return value !== undefined ? value : null;
   }
 
-  async set(key, value) {
+  async set(key: string, value: string): Promise<void> {
     await this._initIfRequired();
-    this._asyncState[key] = value;
+    (this._asyncState as Record<string, string>)[key] = value;
   }
 
-  async delete(key) {
+  async delete(key: string): Promise<void> {
     await this._initIfRequired();
-    delete this._asyncState[key];
+    delete (this._asyncState as Record<string, string>)[key];
   }
 
-  async clearAll() {
+  async clearAll(): Promise<void> {
     await this._initIfRequired();
     delete this._asyncState;
   }
 
-  async _initIfRequired() {
+  async _initIfRequired(): Promise<void> {
     if (!this._initialized) {
       await this._init();
     }
   }
 
-  async _init() {
+  async _init(): Promise<void> {
     // List of URLs to check for Fixture Server availability.
     // Browserstack requires that the HOST is bs-local.com instead of localhost.
     const urls = [
       FIXTURE_SERVER_URL,
-      FIXTURE_SERVER_URL.replace(FIXTURE_SERVER_HOST, BROWSERSTACK_LOCALHOST)
+      FIXTURE_SERVER_URL.replace(FIXTURE_SERVER_HOST, BROWSERSTACK_LOCALHOST),
     ];
 
     try {
