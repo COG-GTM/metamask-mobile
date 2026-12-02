@@ -112,10 +112,14 @@ const waitForSmartTransactionConfirmationDone = async (
   } finally {
     clearTimeout(timeoutId);
     if (handleConfirmationDone) {
-      controllerMessenger.unsubscribe(
-        SMART_TRANSACTION_CONFIRMATION_DONE_EVENT,
-        handleConfirmationDone,
-      );
+      try {
+        controllerMessenger.unsubscribe(
+          SMART_TRANSACTION_CONFIRMATION_DONE_EVENT,
+          handleConfirmationDone,
+        );
+      } catch {
+        // The subscription may already be gone, e.g. after Engine teardown cleared all subscriptions.
+      }
     }
   }
 };
