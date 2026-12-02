@@ -13,6 +13,7 @@ import { getPersistentState } from '@metamask/base-controller';
 
 const TIMEOUT = 40000;
 const STORAGE_DEBOUNCE_DELAY = 200;
+const STORAGE_MAX_WRITE_DELAY = 1000;
 
 let lastWrite: Promise<void> = Promise.resolve();
 
@@ -34,6 +35,7 @@ const writeToStorage = (key: string, value: string) => {
 const debouncedSetItem = debounce(writeToStorage, STORAGE_DEBOUNCE_DELAY, {
   leading: false,
   trailing: true,
+  maxWait: STORAGE_MAX_WRITE_DELAY,
 });
 
 const MigratedStorage = {

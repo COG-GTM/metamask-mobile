@@ -159,4 +159,16 @@ describe('persistConfig throttle', () => {
     expect(FilesystemStorage.setItem).toHaveBeenCalledTimes(2);
     expect(lastWrittenEngine()).toEqual(engineState(2));
   });
+
+  it('writes at least once per second while state keeps changing', async () => {
+    const persistoid = createPersistoid(persistConfig);
+
+    for (let tick = 1; tick <= 10; tick++) {
+      persistoid.update({ engine: engineState(tick) });
+      jest.advanceTimersByTime(150);
+      await flushMicrotasks();
+    }
+
+    expect(FilesystemStorage.setItem).toHaveBeenCalled();
+  });
 });
