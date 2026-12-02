@@ -1,5 +1,5 @@
 import React from 'react';
-import CollectibleContractsComponent from './';
+import CollectibleContracts from './';
 import CollectibleContractElement from '../CollectibleContractElement';
 import renderWithProvider, {
   DeepPartial,
@@ -10,6 +10,7 @@ import { mockNetworkState } from '../../../util/test/network';
 import { RootState } from '../../../reducers';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { PreferencesState } from '@metamask/preferences-controller';
+import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useMetrics } from '../../hooks/useMetrics';
 import { MetricsEventBuilder } from '../../../core/Analytics/MetricsEventBuilder';
 // eslint-disable-next-line import/no-namespace
@@ -17,10 +18,8 @@ import * as allSelectors from '../../../reducers/collectibles/index';
 // eslint-disable-next-line import/no-namespace
 import * as networkSelectors from '../../../selectors/networkController';
 
-const CollectibleContracts =
-  CollectibleContractsComponent as unknown as React.ComponentType<
-    Record<string, unknown>
-  >;
+const createNavigation = () =>
+  ({ navigate: jest.fn() } as unknown as NavigationProp<ParamListBase>);
 
 jest.mock('../CollectibleContractElement', () => jest.fn(() => null));
 
@@ -125,7 +124,10 @@ describe('CollectibleContracts rows', () => {
   });
 
   it('passes each contract row its owned collectibles (case-insensitive) and favorites their owned match', () => {
-    renderWithProvider(<CollectibleContracts />, { state: mockState });
+    renderWithProvider(
+      <CollectibleContracts navigation={createNavigation()} />,
+      { state: mockState },
+    );
     const props = propsByName();
 
     expect(props.Pudgy.contractCollectibles).toEqual([nfts[0], nfts[2]]);
@@ -136,13 +138,13 @@ describe('CollectibleContracts rows', () => {
 
   it('keeps row props referentially stable when the list re-renders with unchanged NFTs', () => {
     const { rerender } = renderWithProvider(
-      <CollectibleContracts navigation={{ navigate: jest.fn() }} />,
+      <CollectibleContracts navigation={createNavigation()} />,
       { state: mockState },
     );
     const before = propsByName();
     mockElement.mockClear();
 
-    rerender(<CollectibleContracts navigation={{ navigate: jest.fn() }} />);
+    rerender(<CollectibleContracts navigation={createNavigation()} />);
     const after = propsByName();
 
     expect(Object.keys(after).length).toBeGreaterThan(0);
