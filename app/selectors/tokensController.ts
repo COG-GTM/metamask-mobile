@@ -17,6 +17,10 @@ import { ChainId } from '@metamask/controller-utils';
 const selectTokensControllerState = (state: RootState) =>
   state?.engine?.backgroundState?.TokensController;
 
+/**
+ * Reference-equality selector for the selected account's tokens on the current chain.
+ * Keeps the deep-equal check in `selectTokens` off the rest of the TokensController state.
+ */
 const selectTokensForSelectedChainAndAddress = createSelector(
   selectTokensControllerState,
   selectEvmChainId,
@@ -80,6 +84,10 @@ export const selectDetectedTokens = createSelector(
     ],
 );
 
+/**
+ * Reference-equality selector for `allTokens`.
+ * Keeps the deep-equal check in `selectAllTokens` off the rest of the TokensController state.
+ */
 const selectAllTokensRaw = createSelector(
   selectTokensControllerState,
   (tokensControllerState: TokensControllerState) =>
