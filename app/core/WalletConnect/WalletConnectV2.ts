@@ -393,13 +393,28 @@ export class WC2Manager {
    */
   private revokeUnverifiedPermissions(topic: string) {
     const permissionOrigin = this.sessions[topic]?.getPermissionOrigin();
-    if (!permissionOrigin || !isUnverifiedWCPermissionOrigin(permissionOrigin)) {
+    if (permissionOrigin) {
+      this.revokeUnusedUnverifiedGrant(permissionOrigin, topic);
+    }
+  }
+
+  /**
+   * Revokes a synthetic grant unless a live session other than `exceptTopic`
+   * still uses it (sessions on the same pairing share the grant).
+   *
+   * @param permissionOrigin - Permission subject to revoke.
+   * @param exceptTopic - Session topic to ignore when checking for other users.
+   */
+  private revokeUnusedUnverifiedGrant(
+    permissionOrigin: string,
+    exceptTopic?: string,
+  ) {
+    if (!isUnverifiedWCPermissionOrigin(permissionOrigin)) {
       return;
     }
-    // Sessions on the same pairing share the grant; keep it while one remains.
     const isShared = Object.entries(this.sessions).some(
       ([otherTopic, other]) =>
-        otherTopic !== topic &&
+        otherTopic !== exceptTopic &&
         other.getPermissionOrigin() === permissionOrigin,
     );
     if (isShared) return;
@@ -787,18 +802,29 @@ export class WC2Manager {
       }
     } catch (err) {
       console.error(`invalid wallet status`, err);
-      // Don't orphan a synthetic grant no live session uses.
-      const isInUse = Object.values(this.sessions).some(
-        (other) => other.getPermissionOrigin() === hostname,
-      );
-      if (!isVerified && !isInUse) {
-        try {
-          if (permissionsController.hasPermissions(hostname)) {
-            permissionsController.revokeAllPermissions(hostname);
-          }
-        } catch (revokeErr) {
-          DevLogger.log(`WC2::session_proposal failed to revoke`, revokeErr);
-        }
+      if (!isVerified) {
+        // WalletKit may have saved the session before failing. Without a
+        // record it would restore under its claimed hostname, so end it.
+        const actives = this.web3Wallet.getActiveSessions() || {};
+        Object.values(actives)
+          .filter(
+            (active) =>
+              active.pairingTopic === pairingTopic && !this.sessions[active.topic],
+          )
+          .forEach((active) =>
+            this.web3Wallet
+              .disconnectSession({
+                topic: active.topic,
+                reason: getSdkError('USER_DISCONNECTED'),
+              })
+              .catch((disconnectErr) =>
+                DevLogger.log(
+                  `WC2::session_proposal failed to disconnect session`,
+                  disconnectErr,
+                ),
+              ),
+          );
+        this.revokeUnusedUnverifiedGrant(hostname);
       }
     } finally {
       store.dispatch(

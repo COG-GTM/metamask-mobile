@@ -900,17 +900,31 @@ describe('WC2Manager', () => {
         .revokeAllPermissions as jest.Mock;
       revoke.mockClear();
       mockApproveSession.mockRejectedValueOnce(new Error('approve failed'));
+      const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+        .web3Wallet;
+      const proposal = buildProposal({
+        origin: 'https://app.uniswap.org',
+        validation: 'UNKNOWN',
+      });
+      jest.spyOn(web3Wallet, 'getActiveSessions').mockReturnValueOnce({
+        'saved-topic': {
+          topic: 'saved-topic',
+          pairingTopic: proposal.params.pairingTopic,
+        },
+      } as unknown as Record<string, SessionTypes.Struct>);
+      const disconnectSpy = jest
+        .spyOn(web3Wallet, 'disconnectSession')
+        .mockResolvedValue(undefined);
 
-      await manager.onSessionProposal(
-        buildProposal({
-          origin: 'https://app.uniswap.org',
-          validation: 'UNKNOWN',
-        }),
-      );
+      await manager.onSessionProposal(proposal);
 
       expect(revoke).toHaveBeenCalledWith(
         expect.stringMatching(/\.unverified\.invalid$/),
       );
+      expect(disconnectSpy).toHaveBeenCalledWith({
+        topic: 'saved-topic',
+        reason: expect.any(Object),
+      });
       hasPermissions.mockReset();
     });
 
