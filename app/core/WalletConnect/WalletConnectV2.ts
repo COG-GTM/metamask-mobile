@@ -726,11 +726,9 @@ export class WC2Manager {
         // Without the record a restart would restore this unverified session
         // under its claimed hostname, so end it now instead.
         if (!isVerified) {
+          this.revokeUnverifiedPermissions(activeSession.topic);
           session.removeListeners();
           delete this.sessions[activeSession.topic];
-          if (permissionsController.hasPermissions(hostname)) {
-            permissionsController.revokeAllPermissions(hostname);
-          }
           await this.web3Wallet
             .disconnectSession({
               topic: activeSession.topic,
