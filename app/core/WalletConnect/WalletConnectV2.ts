@@ -386,6 +386,8 @@ export class WC2Manager {
     );
   }
 
+  private static permissionOriginWrites: Promise<void> = Promise.resolve();
+
   /**
    * Runs the phishing scan on a dApp's self-reported url. Unverified sessions
    * reach the connect screen under a synthetic origin, so its own scan never
@@ -434,22 +436,27 @@ export class WC2Manager {
    * @param topic - WalletConnect session topic.
    * @param permissionOrigin - Permission subject the session was approved under.
    */
-  private static async setStoredPermissionOrigin(
+  private static setStoredPermissionOrigin(
     topic: string,
     permissionOrigin?: string,
-  ) {
-    const origins = await WC2Manager.getStoredPermissionOrigins();
-    if (permissionOrigin) {
-      origins[topic] = permissionOrigin;
-    } else if (topic in origins) {
-      delete origins[topic];
-    } else {
-      return;
-    }
-    await StorageWrapper.setItem(
-      AppConstants.WALLET_CONNECT.PERMISSION_ORIGINS,
-      JSON.stringify(origins),
-    );
+  ): Promise<void> {
+    // Serialize read-modify-write updates so concurrent calls can't drop entries.
+    const write = WC2Manager.permissionOriginWrites.then(async () => {
+      const origins = await WC2Manager.getStoredPermissionOrigins();
+      if (permissionOrigin) {
+        origins[topic] = permissionOrigin;
+      } else if (topic in origins) {
+        delete origins[topic];
+      } else {
+        return;
+      }
+      await StorageWrapper.setItem(
+        AppConstants.WALLET_CONNECT.PERMISSION_ORIGINS,
+        JSON.stringify(origins),
+      );
+    });
+    WC2Manager.permissionOriginWrites = write.catch(() => undefined);
+    return write;
   }
 
   public async removePendings() {
