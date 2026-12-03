@@ -506,9 +506,9 @@ export class WC2Manager {
     const write = WC2Manager.permissionOriginWrites.then(async () => {
       // Rebuild an unreadable map from the live sessions, which were restored
       // fail-closed, so one corrupt record can't block every later write.
+      const stored = await WC2Manager.getStoredPermissionOrigins();
       const origins =
-        (await WC2Manager.getStoredPermissionOrigins()) ??
-        WC2Manager.instance?.getSessionPermissionOrigins();
+        stored ?? WC2Manager.instance?.getSessionPermissionOrigins();
       if (!origins) {
         throw new Error('WalletConnect permission origins are unreadable');
       }
@@ -516,7 +516,7 @@ export class WC2Manager {
         origins[topic] = permissionOrigin;
       } else if (topic in origins) {
         delete origins[topic];
-      } else {
+      } else if (stored) {
         return;
       }
       await StorageWrapper.setItem(

@@ -1076,6 +1076,12 @@ describe('WC2Manager', () => {
         'live-topic': 'wc-live.unverified.invalid',
         'new-topic': 'wc-new.unverified.invalid',
       });
+
+      stored = '{not json';
+      await statics.setStoredPermissionOrigin('gone-topic');
+      expect(JSON.parse(stored as string)).toEqual({
+        'live-topic': 'wc-live.unverified.invalid',
+      });
       statics.instance = previousInstance;
       (StorageWrapper.getItem as jest.Mock).mockReset();
       (StorageWrapper.setItem as jest.Mock).mockReset();
