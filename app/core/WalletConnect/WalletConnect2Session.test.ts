@@ -744,8 +744,11 @@ describe('WalletConnect2Session', () => {
       );
       const { checkWCPermissions } = jest.requireMock('./wc-utils');
       checkWCPermissions.mockClear();
+      const redirectSpy = jest.spyOn(session, 'redirect');
+      (session as any).deeplink = true;
 
       await session.handleRequest(buildRequest(verified) as any);
+      expect(redirectSpy).not.toHaveBeenCalled();
 
       expect(respondSpy).toHaveBeenCalledWith({
         topic: mockSession.topic,
