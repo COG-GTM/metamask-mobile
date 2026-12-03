@@ -377,6 +377,15 @@ export class WC2Manager {
    *
    * @param topic - WalletConnect session topic.
    */
+  private getSessionPermissionOrigins(): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(this.sessions).map(([topic, session]) => [
+        topic,
+        session.getPermissionOrigin(),
+      ]),
+    );
+  }
+
   private revokeUnverifiedPermissions(topic: string) {
     const permissionOrigin = this.sessions[topic]?.getPermissionOrigin();
     if (!permissionOrigin || !isUnverifiedWCPermissionOrigin(permissionOrigin)) {
@@ -494,7 +503,11 @@ export class WC2Manager {
   ): Promise<void> {
     // Serialize read-modify-write updates so concurrent calls can't drop entries.
     const write = WC2Manager.permissionOriginWrites.then(async () => {
-      const origins = await WC2Manager.getStoredPermissionOrigins();
+      // Rebuild an unreadable map from the live sessions, which were restored
+      // fail-closed, so one corrupt record can't block every later write.
+      const origins =
+        (await WC2Manager.getStoredPermissionOrigins()) ??
+        WC2Manager.instance?.getSessionPermissionOrigins();
       if (!origins) {
         throw new Error('WalletConnect permission origins are unreadable');
       }

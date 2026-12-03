@@ -1047,6 +1047,40 @@ describe('WC2Manager', () => {
       (StorageWrapper.setItem as jest.Mock).mockReset();
     });
 
+    it('rebuilds unreadable permission origins from the live sessions on write', async () => {
+      let stored: string | undefined = '{not json';
+      (StorageWrapper.getItem as jest.Mock).mockImplementation(
+        async () => stored,
+      );
+      (StorageWrapper.setItem as jest.Mock).mockImplementation(
+        async (_key: string, value: string) => {
+          stored = value;
+        },
+      );
+      const statics = WC2Manager as unknown as {
+        instance?: WC2Manager;
+        setStoredPermissionOrigin: (t: string, o?: string) => Promise<void>;
+      };
+      const previousInstance = statics.instance;
+      statics.instance = manager;
+      (manager as unknown as { sessions: Record<string, unknown> }).sessions = {
+        'live-topic': { getPermissionOrigin: () => 'wc-live.unverified.invalid' },
+      };
+
+      await statics.setStoredPermissionOrigin(
+        'new-topic',
+        'wc-new.unverified.invalid',
+      );
+
+      expect(JSON.parse(stored as string)).toEqual({
+        'live-topic': 'wc-live.unverified.invalid',
+        'new-topic': 'wc-new.unverified.invalid',
+      });
+      statics.instance = previousInstance;
+      (StorageWrapper.getItem as jest.Mock).mockReset();
+      (StorageWrapper.setItem as jest.Mock).mockReset();
+    });
+
     it('restores active sessions with their recorded permission origin', async () => {
       (WalletConnect2Session as unknown as jest.Mock).mockClear();
       const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
