@@ -552,7 +552,6 @@ class SendFlow extends PureComponent<SendFlowProps, SendFlowState> {
         )}
 
         {!toSelectedAddressReady ? (
-          // @ts-expect-error -- props of the JS AddressList are inferred as required; reloadAddressList is optional at runtime
           <AddressList
             chainId={globalChainId}
             inputSearch={toAccount}

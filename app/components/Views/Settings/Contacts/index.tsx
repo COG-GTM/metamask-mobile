@@ -145,7 +145,6 @@ class Contacts extends PureComponent<ContactsProps, ContactsState> {
         style={styles.wrapper}
         testID={ContactsViewSelectorIDs.CONTAINER}
       >
-        {/* @ts-expect-error `inputSearch` is not passed by this view; kept from the JS implementation */}
         <AddressList
           chainId={chainId}
           onlyRenderAddressBook

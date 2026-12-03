@@ -1010,7 +1010,6 @@ class ApproveTransactionReview extends PureComponent<
                         {((isERC2OToken && isReadyToApprove) ||
                           isNonFungibleToken) && (
                           <View style={styles.transactionWrapper}>
-                            {/* @ts-expect-error -- originWarning is not passed, as in the JS implementation */}
                             <TransactionReview
                               gasSelected={gasSelected}
                               primaryCurrency={primaryCurrency}

@@ -1,4 +1,5 @@
 /* eslint-disable react/prop-types */
+/* eslint-disable @typescript-eslint/no-unused-vars -- kept unchanged from the JS implementation */
 import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import renderWithProvider from '../../../util/test/renderWithProvider';
@@ -13,7 +14,11 @@ describe('getNetworkNavbarOptions', () => {
     pop: jest.fn(),
   };
 
-  const TestNavigator = ({ options }) => (
+  const TestNavigator = ({
+    options,
+  }: {
+    options: ReturnType<typeof getNetworkNavbarOptions>;
+  }) => (
     <Stack.Navigator>
       <Stack.Screen name="TestScreen" component={() => options.header()} />
     </Stack.Navigator>
@@ -24,6 +29,7 @@ describe('getNetworkNavbarOptions', () => {
   });
 
   it('renders correctly with default options', () => {
+    // @ts-expect-error -- themeColors is not passed and navigation is partial, as in the original test
     const options = getNetworkNavbarOptions(
       'Test Title',
       false,

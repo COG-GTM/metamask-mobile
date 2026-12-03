@@ -45,6 +45,7 @@ import NotificationManager from '../../../../../../core/NotificationManager';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import Logger from '../../../../../../util/Logger';
 import EditGasFee1559 from '../../components/EditGasFee1559Update';
+import type { EditGasFee1559UpdateProps } from '../../components/EditGasFee1559Update/types';
 import EditGasFeeLegacy from '../../components/EditGasFeeLegacyUpdate';
 import AppConstants from '../../../../../../core/AppConstants';
 import { shallowEqual } from '../../../../../../util/general';
@@ -952,7 +953,9 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
                   selectedGasValue={gasSelected}
                   // @ts-expect-error -- initialSuggestedGasLimit is not an EditGasFee1559 prop; kept as in the JS implementation
                   initialSuggestedGasLimit={this.state.suggestedGasLimit}
-                  gasOptions={gasFeeEstimates}
+                  gasOptions={
+                    gasFeeEstimates as EditGasFee1559UpdateProps['gasOptions']
+                  }
                   onChange={this.updateGasSelected}
                   primaryCurrency={primaryCurrency}
                   chainId={chainId}
@@ -966,7 +969,6 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
                   selectedGasObject={selectedGasObject}
                 />
               ) : (
-                // @ts-expect-error -- error and warning-related props are not passed, as in the JS implementation
                 <EditGasFeeLegacy
                   onCancel={this.cancelGasEdition}
                   onSave={this.saveGasEditionLegacy}

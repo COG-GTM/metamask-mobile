@@ -1451,7 +1451,6 @@ class Confirm extends PureComponent<ConfirmProps, ConfirmState> {
               </View>
             </View>
           )}
-          {/* @ts-expect-error -- some optional TransactionReview props are not passed, as in the JS implementation */}
           <TransactionReview
             gasSelected={this.state.gasSelected}
             primaryCurrency={primaryCurrency}
