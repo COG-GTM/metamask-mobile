@@ -783,6 +783,19 @@ export class WC2Manager {
       }
     } catch (err) {
       console.error(`invalid wallet status`, err);
+      // Don't orphan a synthetic grant no live session uses.
+      const isInUse = Object.values(this.sessions).some(
+        (other) => other.getPermissionOrigin() === hostname,
+      );
+      if (!isVerified && !isInUse) {
+        try {
+          if (permissionsController.hasPermissions(hostname)) {
+            permissionsController.revokeAllPermissions(hostname);
+          }
+        } catch (revokeErr) {
+          DevLogger.log(`WC2::session_proposal failed to revoke`, revokeErr);
+        }
+      }
     } finally {
       store.dispatch(
         updateWC2Metadata({

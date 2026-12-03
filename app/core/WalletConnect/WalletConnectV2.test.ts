@@ -890,6 +890,30 @@ describe('WC2Manager', () => {
       },
     );
 
+    it('revokes the synthetic grant when approving an unverified session fails', async () => {
+      (manager as unknown as { sessions: Record<string, unknown> }).sessions =
+        {};
+      const hasPermissions = Engine.context.PermissionController
+        .hasPermissions as jest.Mock;
+      hasPermissions.mockReturnValue(true);
+      const revoke = Engine.context.PermissionController
+        .revokeAllPermissions as jest.Mock;
+      revoke.mockClear();
+      mockApproveSession.mockRejectedValueOnce(new Error('approve failed'));
+
+      await manager.onSessionProposal(
+        buildProposal({
+          origin: 'https://app.uniswap.org',
+          validation: 'UNKNOWN',
+        }),
+      );
+
+      expect(revoke).toHaveBeenCalledWith(
+        expect.stringMatching(/\.unverified\.invalid$/),
+      );
+      hasPermissions.mockReset();
+    });
+
     it('keys permissions for verified proposals by the verified hostname', async () => {
       mockApproveSession.mockResolvedValueOnce({
         topic: 'new-topic',
