@@ -371,12 +371,7 @@ export class WC2Manager {
     }
   }
 
-  /**
-   * Revokes the synthetic permission grant of an unverified session. Only that
-   * session uses it, so it would otherwise be orphaned once the session ends.
-   *
-   * @param topic - WalletConnect session topic.
-   */
+  /** Permission subject of each live session, keyed by session topic. */
   private getSessionPermissionOrigins(): Record<string, string> {
     return Object.fromEntries(
       Object.entries(this.sessions).map(([topic, session]) => [
@@ -386,6 +381,12 @@ export class WC2Manager {
     );
   }
 
+  /**
+   * Revokes the synthetic permission grant of an unverified session. The grant is
+   * kept while another session on the same pairing still uses it.
+   *
+   * @param topic - WalletConnect session topic.
+   */
   private revokeUnverifiedPermissions(topic: string) {
     const permissionOrigin = this.sessions[topic]?.getPermissionOrigin();
     if (!permissionOrigin || !isUnverifiedWCPermissionOrigin(permissionOrigin)) {
