@@ -972,7 +972,6 @@ class TransactionEditor extends PureComponent<
 
         {mode !== 'review' &&
           (showLegacyGasEditModal ? (
-            // @ts-expect-error -- onlyGas is not passed, as in the JS implementation
             <EditGasFeeLegacy
               animateOnChange={animateOnChange}
               view={'Transaction'}

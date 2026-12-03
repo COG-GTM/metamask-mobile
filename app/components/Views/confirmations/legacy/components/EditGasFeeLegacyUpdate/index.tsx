@@ -40,6 +40,10 @@ import FadeAnimationView from '../../../../../UI/FadeAnimationView';
 import StyledButton from '../../../../../UI/StyledButton';
 import InfoModal from '../../../../../UI/Swaps/components/InfoModal';
 import createStyles from './styles';
+import type {
+  EditGasFeeLegacyUpdateProps,
+  EditLegacyGasTransaction,
+} from './types';
 
 const EditGasFeeLegacy = ({
   onCancel,
@@ -56,7 +60,7 @@ const EditGasFeeLegacy = ({
   selectedGasObject,
   hasDappSuggestedGas,
   chainId,
-}) => {
+}: EditGasFeeLegacyUpdateProps) => {
   const { trackEvent, createEventBuilder } = useMetrics();
   const [showRangeInfoModal, setShowRangeInfoModal] = useState(false);
   const [infoText, setInfoText] = useState('');
@@ -71,7 +75,11 @@ const EditGasFeeLegacy = ({
 
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const gasFeeEstimate = useSelector(selectGasFeeEstimates);
+  const gasFeeEstimate = useSelector(selectGasFeeEstimates) as {
+    low: string;
+    high: string;
+    gasPrice: string;
+  };
 
   const primaryCurrency = useSelector(selectPrimaryCurrency);
 
@@ -81,7 +89,7 @@ const EditGasFeeLegacy = ({
     onlyGas,
     legacy: true,
     gasObjectLegacy,
-  });
+  }) as unknown as EditLegacyGasTransaction;
 
   const save = useCallback(() => {
     trackEvent(
@@ -111,15 +119,18 @@ const EditGasFeeLegacy = ({
     createEventBuilder,
   ]);
 
-  const changeGas = useCallback((gas) => {
-    updateGasObjectLegacy({
-      legacyGasLimit: gas.suggestedGasLimit,
-      suggestedGasPrice: gas.suggestedGasPrice,
-    });
-  }, []);
+  const changeGas = useCallback(
+    (gas: { suggestedGasLimit?: string; suggestedGasPrice?: string }) => {
+      updateGasObjectLegacy({
+        legacyGasLimit: gas.suggestedGasLimit,
+        suggestedGasPrice: gas.suggestedGasPrice,
+      });
+    },
+    [],
+  );
 
   const changedGasPrice = useCallback(
-    (value) => {
+    (value: string | undefined) => {
       let newGas;
 
       const lowerValue = new BigNumber(
@@ -133,7 +144,7 @@ const EditGasFeeLegacy = ({
           : gasFeeEstimate?.gasPrice,
       ).multipliedBy(new BigNumber(1.5));
 
-      const valueBN = new BigNumber(value);
+      const valueBN = new BigNumber(value as string);
 
       if (!lowerValue.isNaN() && valueBN.lt(lowerValue)) {
         setGasPriceError(strings('edit_gas_fee_eip1559.gas_price_low'));
@@ -155,7 +166,7 @@ const EditGasFeeLegacy = ({
   );
 
   const changedGasLimit = useCallback(
-    (value) => {
+    (value: string | undefined) => {
       const newGas =
         typeof gasTransaction === 'object'
           ? { ...gasTransaction, suggestedGasLimit: value }
@@ -231,8 +242,7 @@ const EditGasFeeLegacy = ({
 
   const isMainnet = isMainnetByChainId(chainId);
   const nativeCurrencySelected = primaryCurrency === 'ETH' || !isMainnet;
-  let gasFeePrimary,
-    gasFeeSecondary;
+  let gasFeePrimary, gasFeeSecondary;
   if (nativeCurrencySelected) {
     gasFeePrimary = transactionFee;
     gasFeeSecondary = transactionFeeFiat;
@@ -243,7 +253,7 @@ const EditGasFeeLegacy = ({
 
   const valueToWatch = transactionFee;
 
-  const handleInfoModalPress = (text) => {
+  const handleInfoModalPress = (text: string) => {
     setShowRangeInfoModal(true);
     setInfoText(text);
   };

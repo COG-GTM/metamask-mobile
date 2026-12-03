@@ -1,11 +1,14 @@
+export interface GasDataRecord {
+  error?: string;
+  [key: string]: unknown;
+}
+
 export interface CustomGasModalProps {
-  gasSelected: string;
-  onChange: (gas: string) => void;
-  onCancel: () => void;
+  gasSelected: string | null;
+  onChange?: (gas: string) => void;
+  onCancel?: () => void;
   animateOnChange?: boolean;
-  // TODO: Replace "any" with type
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  isAnimating: any;
+  isAnimating?: boolean;
   onlyGas: boolean;
   validateAmount: ({
     transaction,
@@ -15,33 +18,19 @@ export interface CustomGasModalProps {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     transaction: any;
     total: string;
-  }) => void;
+  }) => string | undefined;
   legacy: boolean;
-  legacyGasData?: {
-    legacyGasLimit: string;
-    suggestedGasPrice: string;
-  };
-  EIP1559GasData?: {
-    maxFeePerGas: string;
-    maxPriorityFeePerGas: string;
-    suggestedMaxFeePerGas: string;
-    suggestedMaxPriorityFeePerGas: string;
-    suggestedGasLimit: string;
-  };
-  EIP1559GasTxn?: {
-    suggestedGasLimit: string;
-    totalMaxHex: string;
-  };
-  onGasChanged: (gas: string) => void;
-  onGasCanceled: (gas: string) => void;
-  updateGasState: (state: {
-    // TODO: Replace "any" with type
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    gasTxn: any;
-    // TODO: Replace "any" with type
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    gasObj: any;
-    gasSelect?: string;
+  legacyGasData?: GasDataRecord;
+  EIP1559GasData?: GasDataRecord;
+  EIP1559GasTxn?: GasDataRecord;
+  // Method syntax keeps callers whose handlers only accept a string assignable
+  onGasChanged(gas: string | null): void;
+  onGasCanceled(gas: string | null): void;
+  // Method syntax keeps callers whose handler requires `gasSelect` assignable
+  updateGasState(state: {
+    gasTxn: GasDataRecord;
+    gasObj: GasDataRecord;
+    gasSelect?: string | null;
     txnType: boolean;
-  }) => void;
+  }): void;
 }

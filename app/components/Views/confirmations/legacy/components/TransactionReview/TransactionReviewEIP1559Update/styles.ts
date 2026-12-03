@@ -5,7 +5,7 @@ export interface TransactionReviewEIP1559UpdateStyles {
   overview: (noMargin?: boolean) => ViewStyle;
   valuesContainer: ViewStyle;
   gasInfoContainer: ViewStyle;
-  gasInfoIcon: (hasOrigin?: boolean) => TextStyle;
+  gasInfoIcon: (hasOrigin?: boolean | string) => TextStyle;
   amountContainer: ViewStyle;
   gasRowContainer: ViewStyle;
   gasBottomRowContainer: ViewStyle;
@@ -31,7 +31,7 @@ const createStyles = (colors: Colors) =>
     gasInfoContainer: {
       paddingLeft: 2,
     },
-    gasInfoIcon: (hasOrigin?: boolean) => ({
+    gasInfoIcon: (hasOrigin?: boolean | string) => ({
       color: hasOrigin ? colors.warning.default : colors.icon.muted,
     }),
     amountContainer: {

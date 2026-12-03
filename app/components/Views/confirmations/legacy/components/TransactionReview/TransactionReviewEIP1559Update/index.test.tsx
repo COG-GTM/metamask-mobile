@@ -3,7 +3,9 @@ import TransactionReviewEIP1559 from '.';
 import { backgroundState } from '../../../../../../../util/test/initial-root-state';
 import renderWithProvider, {
   renderHookWithProvider,
+  type DeepPartial,
 } from '../../../../../../../util/test/renderWithProvider';
+import type { RootState } from '../../../../../../../reducers';
 
 const initialState = {
   settings: {},
@@ -47,7 +49,8 @@ const initialState = {
       },
     },
   },
-};
+  // Partial state with simplified market data, as in the original test
+} as unknown as DeepPartial<RootState>;
 
 const transactionReview = {
   primaryCurrency: 'USD',
