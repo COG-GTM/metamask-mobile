@@ -537,6 +537,14 @@ describe('WalletConnect Verify helpers', () => {
       expect(new URL(`https://${origin}`).hostname).toBe(origin);
     });
 
+    it('keeps the whole pairing topic so long topics do not collide', () => {
+      const prefix = 'a'.repeat(32);
+      const first = getUnverifiedWCPermissionOrigin(`${prefix}${'b'.repeat(32)}`);
+      const second = getUnverifiedWCPermissionOrigin(`${prefix}${'c'.repeat(32)}`);
+      expect(first).toBe(`wc-${prefix}.${'b'.repeat(32)}.unverified.invalid`);
+      expect(first).not.toBe(second);
+    });
+
     it('never yields a real website hostname', () => {
       expect(isUnverifiedWCPermissionOrigin('app.uniswap.org')).toBe(false);
       expect(getUnverifiedWCPermissionOrigin('')).toBe(

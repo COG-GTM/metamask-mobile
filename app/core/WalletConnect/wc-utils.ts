@@ -102,9 +102,11 @@ export const isWCOriginVerified = ({
  */
 export const getUnverifiedWCPermissionOrigin = (pairingTopic: string): string => {
   const id =
-    (pairingTopic ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 32) ||
-    'unknown';
-  return `wc-${id}.${WC_UNVERIFIED_ORIGIN_SUFFIX}`;
+    (pairingTopic ?? '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'unknown';
+  // Keep the whole topic so distinct pairings never share a subject, split
+  // into labels short enough for a valid hostname.
+  const labels = id.match(/.{1,32}/g) as string[];
+  return `wc-${labels.join('.')}.${WC_UNVERIFIED_ORIGIN_SUFFIX}`;
 };
 
 /**
