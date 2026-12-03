@@ -63,6 +63,11 @@ class WalletConnect2Session {
 
   public session: SessionTypes.Struct;
 
+  /** Permission subject this session was approved under. */
+  public getPermissionOrigin(): string {
+    return this.permissionOrigin;
+  }
+
   constructor({
     web3Wallet,
     session,

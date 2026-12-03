@@ -30,6 +30,7 @@ import {
   getScopedPermissions,
   getUnverifiedWCPermissionOrigin,
   hideWCLoadingState,
+  isUnverifiedWCPermissionOrigin,
   isWCOriginVerified,
   isWCVerifyRejected,
   parseWalletConnectUri,
@@ -93,6 +94,7 @@ export class WC2Manager {
           );
         }
         // Remove session from local list
+        this.revokeUnverifiedPermissions(event.topic);
         this.sessions[event.topic]?.removeListeners();
         delete this.sessions[event.topic];
         try {
@@ -344,6 +346,7 @@ export class WC2Manager {
       });
 
       // Remove session from local list
+      this.revokeUnverifiedPermissions(session.topic);
       this.sessions[session.topic]?.removeListeners();
       delete this.sessions[session.topic];
       await WC2Manager.setStoredPermissionOrigin(session.topic);
@@ -366,6 +369,32 @@ export class WC2Manager {
     }
   }
 
+  /**
+   * Revokes the synthetic permission grant of an unverified session. Only that
+   * session uses it, so it would otherwise be orphaned once the session ends.
+   *
+   * @param topic - WalletConnect session topic.
+   */
+  private revokeUnverifiedPermissions(topic: string) {
+    const permissionOrigin = this.sessions[topic]?.getPermissionOrigin();
+    if (!permissionOrigin || !isUnverifiedWCPermissionOrigin(permissionOrigin)) {
+      return;
+    }
+    const permissionsController = (
+      Engine.context as {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        PermissionController: PermissionController<any, any>;
+      }
+    ).PermissionController;
+    try {
+      if (permissionsController.hasPermissions(permissionOrigin)) {
+        permissionsController.revokeAllPermissions(permissionOrigin);
+      }
+    } catch (err) {
+      DevLogger.log(`WC2::revokeUnverifiedPermissions failed`, err);
+    }
+  }
+
   public async removeAll() {
     this.deeplinkSessions = {};
     const actives = this.web3Wallet.getActiveSessions() || {};
@@ -381,6 +410,9 @@ export class WC2Manager {
     });
 
     // Clear local sessions
+    Object.keys(this.sessions).forEach((topic) =>
+      this.revokeUnverifiedPermissions(topic),
+    );
     this.sessions = {};
 
     await StorageWrapper.setItem(

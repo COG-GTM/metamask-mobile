@@ -145,12 +145,15 @@ jest.mock('../../util/phishingDetection', () => ({
 
 jest.mock('./WalletConnect2Session', () => ({
   __esModule: true,
-  default: jest.fn().mockImplementation(() => ({
+  default: jest.fn().mockImplementation((opts) => ({
     updateSession: jest.fn(),
     handleRequest: jest.fn(),
     removeListeners: jest.fn(),
     setDeeplink: jest.fn(),
     isHandlingRequest: jest.fn().mockReturnValue(false),
+    getPermissionOrigin: jest
+      .fn()
+      .mockReturnValue(opts?.permissionOrigin ?? 'example.com'),
   })),
 }));
 
@@ -523,6 +526,48 @@ describe('WC2Manager', () => {
         topic: 'test-topic',
       });
       expect(revokeAllPermissionsSpy).toHaveBeenCalledWith('test-topic');
+    });
+  });
+
+  describe('WC2Manager unverified session teardown', () => {
+    const unverifiedOrigin = 'wc-testpairing.unverified.invalid';
+
+    beforeEach(() => {
+      (
+        manager as unknown as { sessions: Record<string, unknown> }
+      ).sessions['test-topic'] = {
+        removeListeners: jest.fn(),
+        getPermissionOrigin: () => unverifiedOrigin,
+      };
+      (
+        Engine.context.PermissionController.hasPermissions as jest.Mock
+      ).mockImplementation((origin: string) => origin === unverifiedOrigin);
+      (
+        Engine.context.PermissionController.revokeAllPermissions as jest.Mock
+      ).mockClear();
+    });
+
+    afterEach(() => {
+      (
+        Engine.context.PermissionController.hasPermissions as jest.Mock
+      ).mockReset();
+    });
+
+    it('revokes the synthetic grant when an unverified session is removed', async () => {
+      const session = manager.getSession('test-topic');
+      await manager.removeSession(session as SessionTypes.Struct);
+
+      expect(
+        Engine.context.PermissionController.revokeAllPermissions,
+      ).toHaveBeenCalledWith(unverifiedOrigin);
+    });
+
+    it('revokes the synthetic grant when all sessions are removed', async () => {
+      await manager.removeAll();
+
+      expect(
+        Engine.context.PermissionController.revokeAllPermissions,
+      ).toHaveBeenCalledWith(unverifiedOrigin);
     });
   });
 
