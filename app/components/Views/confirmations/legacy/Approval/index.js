@@ -24,6 +24,10 @@ import {
   isHardwareAccount,
 } from '../../../../../util/address';
 import { WALLET_CONNECT_ORIGIN } from '../../../../../util/walletconnect';
+import {
+  getHostname,
+  isUnverifiedWCPermissionOrigin,
+} from '../../../../../core/WalletConnect/wc-utils';
 import Logger from '../../../../../util/Logger';
 import { KEYSTONE_TX_CANCELED } from '../../../../../constants/error';
 import { ThemeContext, mockTheme } from '../../../../../util/theme';
@@ -287,7 +291,8 @@ class Approval extends PureComponent {
         // Otherwise, compare the origin with the metadata URL
         if (
           session.peer.metadata.url === origin ||
-          origin.startsWith(WALLET_CONNECT_ORIGIN)
+          origin.startsWith(WALLET_CONNECT_ORIGIN) ||
+          isUnverifiedWCPermissionOrigin(getHostname(origin))
         ) {
           DevLogger.log(
             `Approval::detectOrigin Comparing session URL ${session.peer.metadata.url} with origin ${origin}`,
