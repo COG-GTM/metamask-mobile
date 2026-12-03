@@ -836,8 +836,9 @@ class Approve extends PureComponent<ApproveProps, ApproveState> {
 
     let addressNickname = '';
 
+    const checksummedAddress = safeToChecksumAddress(address);
     const filteredSavedContactList = savedContactListToArray.filter(
-      (contact) => contact.address === safeToChecksumAddress(address),
+      (contact) => contact.address === checksummedAddress,
     );
 
     if (filteredSavedContactList.length > 0) {

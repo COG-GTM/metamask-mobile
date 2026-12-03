@@ -13,6 +13,7 @@ import initialRootState from '../../../../../util/test/initial-root-state';
 import Routes from '../../../../../constants/navigation/Routes';
 // eslint-disable-next-line import/no-namespace
 import * as TransactionController from '../../../../../util/transaction-controller';
+import { safeToChecksumAddress } from '../../../../../util/address';
 
 const TRANSACTION_ID_MOCK = '123';
 jest.mock('../../../../../selectors/smartTransactionsController', () => ({
@@ -74,6 +75,14 @@ jest.mock('../../../../../util/transactions', () => ({
     encodedAmount: '0x456',
   }),
 }));
+
+jest.mock('../../../../../util/address', () => {
+  const actual = jest.requireActual('../../../../../util/address');
+  return {
+    ...actual,
+    safeToChecksumAddress: jest.fn(actual.safeToChecksumAddress),
+  };
+});
 
 const Stack = createStackNavigator();
 const mockStore = configureMockStore();
@@ -254,5 +263,51 @@ describe('Approve', () => {
     expect(nonceSpyResult).toBe(2);
 
     getNetworkNonceSpy.mockRestore();
+  });
+
+  it('does not recompute the nickname address checksum per saved contact', () => {
+    const buildStoreWithContacts = (contactCount: number) => {
+      const contacts = Object.fromEntries(
+        Array.from({ length: contactCount }, (_, index) => {
+          const address = `0x${(index + 1).toString(16).padStart(40, '0')}`;
+          return [
+            address,
+            {
+              address,
+              name: `Contact ${index}`,
+              chainId: '0x1',
+              memo: '',
+              isEns: false,
+            },
+          ];
+        }),
+      );
+      return mockStore(
+        merge({}, store.getState(), {
+          engine: {
+            backgroundState: {
+              AddressBookController: {
+                addressBook: { '0x1': contacts },
+              },
+            },
+          },
+        }),
+      );
+    };
+    const safeToChecksumAddressMock = jest.mocked(safeToChecksumAddress);
+
+    safeToChecksumAddressMock.mockClear();
+    const singleContactRender = renderComponent({
+      store: buildStoreWithContacts(1),
+    });
+    const callsWithOneContact = safeToChecksumAddressMock.mock.calls.length;
+    singleContactRender.unmount();
+
+    safeToChecksumAddressMock.mockClear();
+    renderComponent({ store: buildStoreWithContacts(25) });
+    const callsWithManyContacts = safeToChecksumAddressMock.mock.calls.length;
+
+    expect(callsWithOneContact).toBeGreaterThan(0);
+    expect(callsWithManyContacts).toBe(callsWithOneContact);
   });
 });
