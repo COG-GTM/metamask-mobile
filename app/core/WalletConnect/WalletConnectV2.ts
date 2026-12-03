@@ -644,6 +644,27 @@ export class WC2Manager {
           `WC2::session_proposal failed to store permission origin`,
           err,
         );
+        // Without the record a restart would restore this unverified session
+        // under its claimed hostname, so end it now instead.
+        if (!isVerified) {
+          session.removeListeners();
+          delete this.sessions[activeSession.topic];
+          if (permissionsController.hasPermissions(hostname)) {
+            permissionsController.revokeAllPermissions(hostname);
+          }
+          await this.web3Wallet
+            .disconnectSession({
+              topic: activeSession.topic,
+              reason: getSdkError('USER_DISCONNECTED'),
+            })
+            .catch((disconnectErr) =>
+              DevLogger.log(
+                `WC2::session_proposal failed to disconnect session`,
+                disconnectErr,
+              ),
+            );
+          return;
+        }
       }
 
       DevLogger.log(`WC2::session_proposal updateSession`, {

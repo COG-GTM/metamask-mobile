@@ -877,6 +877,68 @@ describe('WC2Manager', () => {
       );
     });
 
+    it('ends an unverified session whose permission origin cannot be recorded', async () => {
+      const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+        .web3Wallet;
+      const disconnectSpy = jest
+        .spyOn(web3Wallet, 'disconnectSession')
+        .mockResolvedValue(undefined);
+      jest
+        .spyOn(StorageWrapper, 'setItem')
+        .mockRejectedValueOnce(new Error('storage full'));
+      (
+        Engine.context.PermissionController.hasPermissions as jest.Mock
+      ).mockReturnValueOnce(true);
+      (
+        Engine.context.PermissionController.revokeAllPermissions as jest.Mock
+      ).mockClear();
+      mockApproveSession.mockResolvedValueOnce({
+        topic: 'unrecorded-topic',
+        pairingTopic: 'abcdef0123456789',
+      } as unknown as SessionTypes.Struct);
+
+      await manager.onSessionProposal({
+        id: 3,
+        params: {
+          id: 3,
+          pairingTopic: 'abcdef0123456789',
+          proposer: {
+            publicKey: 'test-public-key',
+            metadata: {
+              name: 'Spoofed',
+              description: 'Spoofed',
+              url: 'https://app.uniswap.org',
+              icons: [],
+            },
+          },
+          expiryTimestamp: Date.now() + 300000,
+          relays: [{ protocol: 'irn' }],
+          requiredNamespaces: {},
+          optionalNamespaces: {},
+        },
+        verifyContext: {
+          verified: {
+            verifyUrl: 'https://verify.walletconnect.com',
+            validation: 'UNKNOWN' as const,
+            origin: 'https://app.uniswap.org',
+          },
+        },
+      } as unknown as WalletKitTypes.SessionProposal);
+
+      expect(disconnectSpy).toHaveBeenCalledWith({
+        topic: 'unrecorded-topic',
+        reason: expect.any(Object),
+      });
+      expect(
+        Engine.context.PermissionController.revokeAllPermissions,
+      ).toHaveBeenCalledWith('wc-abcdef0123456789.unverified.invalid');
+      expect(
+        (manager as unknown as { sessions: Record<string, unknown> }).sessions[
+          'unrecorded-topic'
+        ],
+      ).toBeUndefined();
+    });
+
     it('restores active sessions with their recorded permission origin', async () => {
       (WalletConnect2Session as unknown as jest.Mock).mockClear();
       const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
