@@ -397,9 +397,11 @@ export class WC2Manager {
   private static async isPhishingUrl(url: string): Promise<boolean> {
     if (!url) return false;
     try {
-      const { result } = await getPhishingTestResultAsync(
-        prefixUrlWithProtocol(url),
-      );
+      // prefixUrlWithProtocol only detects lowercase schemes.
+      const target = /^[a-z][a-z0-9+.-]*:\/\//i.test(url)
+        ? url
+        : prefixUrlWithProtocol(url);
+      const { result } = await getPhishingTestResultAsync(target);
       return result;
     } catch (err) {
       DevLogger.log(`WC2::isPhishingUrl scan failed for ${url}`, err);
