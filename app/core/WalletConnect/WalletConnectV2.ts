@@ -7,12 +7,16 @@ import { IWalletKit, WalletKit, WalletKitTypes } from '@reown/walletkit';
 import { Core } from '@walletconnect/core';
 import { SessionTypes } from '@walletconnect/types';
 import { getSdkError } from '@walletconnect/utils';
+import { Alert } from 'react-native';
 
+import { strings } from '../../../locales/i18n';
 import { updateWC2Metadata } from '../../../app/actions/sdk';
 import { selectEvmChainId } from '../../selectors/networkController';
 import { store } from '../../store';
 import StorageWrapper from '../../store/storage-wrapper';
 import Logger from '../../util/Logger';
+import { prefixUrlWithProtocol } from '../../util/browser';
+import { getPhishingTestResultAsync } from '../../util/phishingDetection';
 import AppConstants from '../AppConstants';
 import Engine from '../Engine';
 import { getDefaultCaip25CaveatValue, getPermittedAccounts, updatePermittedChains } from '../Permissions';
@@ -24,7 +28,11 @@ import WalletConnect from './WalletConnect';
 import {
   getHostname,
   getScopedPermissions,
+  getUnverifiedWCPermissionOrigin,
   hideWCLoadingState,
+  isUnverifiedWCPermissionOrigin,
+  isWCOriginVerified,
+  isWCVerifyRejected,
   parseWalletConnectUri,
   showWCLoadingState,
 } from './wc-utils';
@@ -42,6 +50,7 @@ export const ERROR_MESSAGES = {
   USER_REJECT: 'User reject',
   AUTO_REMOVE: 'Automatic removal',
   INVALID_ID: 'Invalid Id',
+  UNVERIFIED_ORIGIN: 'Origin rejected by WalletConnect Verify',
 };
 
 export class WC2Manager {
@@ -61,6 +70,7 @@ export class WC2Manager {
     },
     navigation: NavigationContainerRef,
     sessions: { [topic: string]: WalletConnect2Session } = {},
+    permissionOrigins: Record<string, string> | null = {},
   ) {
     this.web3Wallet = web3Wallet;
     this.deeplinkSessions = deeplinkSessions;
@@ -78,14 +88,27 @@ export class WC2Manager {
           this.getSession(event.topic) || this.sessions[event.topic]?.session;
         if (session && deeplinkSessions[session?.pairingTopic]) {
           delete deeplinkSessions[session.pairingTopic];
-          await StorageWrapper.setItem(
-            AppConstants.WALLET_CONNECT.DEEPLINK_SESSIONS,
-            JSON.stringify(this.deeplinkSessions),
-          );
+          try {
+            await StorageWrapper.setItem(
+              AppConstants.WALLET_CONNECT.DEEPLINK_SESSIONS,
+              JSON.stringify(this.deeplinkSessions),
+            );
+          } catch (err) {
+            DevLogger.log(`WC2::session_delete failed to save deeplinks`, err);
+          }
         }
         // Remove session from local list
+        this.revokeUnverifiedPermissions(event.topic);
         this.sessions[event.topic]?.removeListeners();
         delete this.sessions[event.topic];
+        try {
+          await WC2Manager.setStoredPermissionOrigin(event.topic);
+        } catch (err) {
+          DevLogger.log(
+            `WC2::session_delete failed to clear permission origin`,
+            err,
+          );
+        }
       },
     );
 
@@ -119,6 +142,20 @@ export class WC2Manager {
       activeSessions.forEach(async (session) => {
         const sessionKey = session.topic;
         try {
+          // Reuse the permission subject recorded at approval so a revoked
+          // unverified session never falls back to its claimed hostname.
+          // Sessions approved before this was recorded used the hostname.
+          const unverifiedOrigin = getUnverifiedWCPermissionOrigin(
+            session.pairingTopic,
+          );
+          // If the records can't be read, fail closed to the synthetic subject.
+          const permissionOrigin = !permissionOrigins
+            ? unverifiedOrigin
+            : permissionOrigins[sessionKey] ??
+              (permissionController.hasPermissions(unverifiedOrigin)
+                ? unverifiedOrigin
+                : getHostname(session.peer.metadata.url));
+
           this.sessions[sessionKey] = new WalletConnect2Session({
             web3Wallet,
             channelId: sessionKey,
@@ -126,17 +163,16 @@ export class WC2Manager {
             deeplink:
               typeof deeplinkSessions[session.pairingTopic] !== 'undefined',
             session,
+            permissionOrigin,
           });
 
           // Find approvedAccounts for current sessions
           DevLogger.log(
-            `WC2::init getPermittedAccounts for ${sessionKey} origin=${getHostname(
-              session.peer.metadata.url,
-            )}`,
+            `WC2::init getPermittedAccounts for ${sessionKey} origin=${permissionOrigin}`,
             JSON.stringify(permissionController.state, null, 2),
           );
           const accountPermission = permissionController.getPermission(
-            session.peer.metadata.url,
+            permissionOrigin,
             'eth_accounts',
           );
 
@@ -145,9 +181,8 @@ export class WC2Manager {
             JSON.stringify(accountPermission, null, 2),
           );
 
-          const hostname = getHostname(session.peer.metadata.url);
           let approvedAccounts =
-            getPermittedAccounts(hostname) ?? [];
+            getPermittedAccounts(permissionOrigin) ?? [];
 
           DevLogger.log(
             `WC2::init approvedAccounts id ${accountPermission?.id}`,
@@ -263,6 +298,8 @@ export class WC2Manager {
       console.warn(`WC2@init() Failed to parse storage values`);
     }
 
+    const permissionOrigins = await WC2Manager.getStoredPermissionOrigins();
+
     try {
       // Add delay before returning instance
       await wait(1000);
@@ -271,6 +308,7 @@ export class WC2Manager {
         deeplinkSessions,
         navigation,
         sessions,
+        permissionOrigins,
       );
     } catch (error) {
       Logger.error(error as Error, `WC2@init() failed to create instance`);
@@ -314,8 +352,10 @@ export class WC2Manager {
       });
 
       // Remove session from local list
+      this.revokeUnverifiedPermissions(session.topic);
       this.sessions[session.topic]?.removeListeners();
       delete this.sessions[session.topic];
+      await WC2Manager.setStoredPermissionOrigin(session.topic);
 
       // Remove associated permissions
       const permissionsController = (
@@ -335,6 +375,64 @@ export class WC2Manager {
     }
   }
 
+  /** Permission subject of each live session, keyed by session topic. */
+  private getSessionPermissionOrigins(): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(this.sessions).map(([topic, session]) => [
+        topic,
+        session.getPermissionOrigin(),
+      ]),
+    );
+  }
+
+  /**
+   * Revokes the synthetic permission grant of an unverified session. The grant is
+   * kept while another session on the same pairing still uses it.
+   *
+   * @param topic - WalletConnect session topic.
+   */
+  private revokeUnverifiedPermissions(topic: string) {
+    const permissionOrigin = this.sessions[topic]?.getPermissionOrigin();
+    if (permissionOrigin) {
+      this.revokeUnusedUnverifiedGrant(permissionOrigin, topic);
+    }
+  }
+
+  /**
+   * Revokes a synthetic grant unless a live session other than `exceptTopic`
+   * still uses it (sessions on the same pairing share the grant).
+   *
+   * @param permissionOrigin - Permission subject to revoke.
+   * @param exceptTopic - Session topic to ignore when checking for other users.
+   */
+  private revokeUnusedUnverifiedGrant(
+    permissionOrigin: string,
+    exceptTopic?: string,
+  ) {
+    if (!isUnverifiedWCPermissionOrigin(permissionOrigin)) {
+      return;
+    }
+    const isShared = Object.entries(this.sessions).some(
+      ([otherTopic, other]) =>
+        otherTopic !== exceptTopic &&
+        other.getPermissionOrigin() === permissionOrigin,
+    );
+    if (isShared) return;
+    const permissionsController = (
+      Engine.context as {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        PermissionController: PermissionController<any, any>;
+      }
+    ).PermissionController;
+    try {
+      if (permissionsController.hasPermissions(permissionOrigin)) {
+        permissionsController.revokeAllPermissions(permissionOrigin);
+      }
+    } catch (err) {
+      DevLogger.log(`WC2::revokeUnverifiedPermissions failed`, err);
+    }
+  }
+
   public async removeAll() {
     this.deeplinkSessions = {};
     const actives = this.web3Wallet.getActiveSessions() || {};
@@ -350,12 +448,103 @@ export class WC2Manager {
     });
 
     // Clear local sessions
+    Object.keys(this.sessions).forEach((topic) => {
+      this.revokeUnverifiedPermissions(topic);
+      delete this.sessions[topic];
+    });
     this.sessions = {};
 
     await StorageWrapper.setItem(
       AppConstants.WALLET_CONNECT.DEEPLINK_SESSIONS,
       JSON.stringify(this.deeplinkSessions),
     );
+    await StorageWrapper.setItem(
+      AppConstants.WALLET_CONNECT.PERMISSION_ORIGINS,
+      JSON.stringify({}),
+    );
+  }
+
+  private static permissionOriginWrites: Promise<void> = Promise.resolve();
+
+  /**
+   * Runs the phishing scan on a dApp's self-reported url. Unverified sessions
+   * reach the connect screen under a synthetic origin, so its own scan never
+   * sees the claimed url.
+   *
+   * @param url - Self-reported dApp url.
+   * @returns True when the url is flagged as unsafe.
+   */
+  private static async isPhishingUrl(url: string): Promise<boolean> {
+    if (!url) return false;
+    try {
+      // Scan the claimed hostname over https, as the connect screen does for
+      // verified dApps; the scanner ignores non-web and unusual schemes.
+      const hostname = getHostname(url);
+      if (!hostname) return false;
+      const { result } = await getPhishingTestResultAsync(
+        prefixUrlWithProtocol(hostname),
+      );
+      return result;
+    } catch (err) {
+      DevLogger.log(`WC2::isPhishingUrl scan failed for ${url}`, err);
+      return false;
+    }
+  }
+
+  /**
+   * Reads the persisted map of session topic to permission subject.
+   * Returns an empty map when nothing is stored or the value is unreadable.
+   */
+  private static async getStoredPermissionOrigins(): Promise<Record<
+    string,
+    string
+  > | null> {
+    try {
+      const stored = await StorageWrapper.getItem(
+        AppConstants.WALLET_CONNECT.PERMISSION_ORIGINS,
+      );
+      return stored ? JSON.parse(stored) : {};
+    } catch (err) {
+      DevLogger.log(`WC2::getStoredPermissionOrigins failed to parse`, err);
+      return null;
+    }
+  }
+
+  /**
+   * Records a session's permission subject, or clears it when
+   * `permissionOrigin` is omitted.
+   *
+   * @param topic - WalletConnect session topic.
+   * @param permissionOrigin - Permission subject the session was approved under.
+   */
+  private static setStoredPermissionOrigin(
+    topic: string,
+    permissionOrigin?: string,
+  ): Promise<void> {
+    // Serialize read-modify-write updates so concurrent calls can't drop entries.
+    const write = WC2Manager.permissionOriginWrites.then(async () => {
+      // Rebuild an unreadable map from the live sessions, which were restored
+      // fail-closed, so one corrupt record can't block every later write.
+      const stored = await WC2Manager.getStoredPermissionOrigins();
+      const origins =
+        stored ?? WC2Manager.instance?.getSessionPermissionOrigins();
+      if (!origins) {
+        throw new Error('WalletConnect permission origins are unreadable');
+      }
+      if (permissionOrigin) {
+        origins[topic] = permissionOrigin;
+      } else if (topic in origins) {
+        delete origins[topic];
+      } else if (stored) {
+        return;
+      }
+      await StorageWrapper.setItem(
+        AppConstants.WALLET_CONNECT.PERMISSION_ORIGINS,
+        JSON.stringify(origins),
+      );
+    });
+    WC2Manager.permissionOriginWrites = write.catch(() => undefined);
+    return write;
   }
 
   public async removePendings() {
@@ -398,8 +587,6 @@ export class WC2Manager {
       params,
     );
 
-    hideWCLoadingState({ navigation: this.navigation });
-
     const permissionsController = (
       Engine.context as {
         // TODO: Replace 'any' with type
@@ -414,14 +601,46 @@ export class WC2Manager {
     const name = metadata.description ?? '';
     const icons = metadata.icons;
     const icon = icons?.[0] ?? '';
+    const { verifyContext } = proposal;
 
-    // Extract the hostname to ensure we're consistent with permission checks
-    const hostname = getHostname(url);
-    // Keep the full url for logging and UI display
-    const origin = url;
+    // Only trust the self-reported dApp url when WalletConnect Verify confirmed it.
+    // Otherwise key permissions by a WalletConnect-specific subject so the dApp
+    // cannot impersonate, or share permissions with, the website it claims to be.
+    const isVerified = isWCOriginVerified({ verifyContext, url });
+
+    const isBlocked =
+      isWCVerifyRejected(verifyContext) ||
+      (!isVerified && (await WC2Manager.isPhishingUrl(url)));
+
+    hideWCLoadingState({ navigation: this.navigation });
+
+    if (isBlocked) {
+      DevLogger.log(
+        `WC2::session_proposal rejected by WalletConnect Verify or phishing detection url=${url}`,
+        verifyContext?.verified,
+      );
+      try {
+        await this.web3Wallet.rejectSession({
+          id: proposal.id,
+          reason: getSdkError('USER_REJECTED'),
+        });
+      } catch (err) {
+        console.warn(`WC2::session_proposal can't reject session ${id}`, err);
+      }
+      Alert.alert(
+        strings('walletconnect_sessions.connection_blocked_title'),
+        strings('walletconnect_sessions.connection_blocked_desc'),
+      );
+      return;
+    }
+
+    const hostname = isVerified
+      ? getHostname(url)
+      : getUnverifiedWCPermissionOrigin(pairingTopic);
+    const origin = isVerified ? url : `https://${hostname}`;
 
     DevLogger.log(
-      `WC2::session_proposal metadata url=${origin} normalized to hostname=${hostname}`,
+      `WC2::session_proposal metadata url=${url} verified=${isVerified} permission origin=${hostname}`,
     );
 
     // Save Connection info to redux store to be retrieved in ui.
@@ -508,9 +727,41 @@ export class WC2Manager {
         deeplink,
         web3Wallet: this.web3Wallet,
         navigation: this.navigation,
+        permissionOrigin: hostname,
       });
 
       this.sessions[activeSession.topic] = session;
+
+      try {
+        await WC2Manager.setStoredPermissionOrigin(
+          activeSession.topic,
+          hostname,
+        );
+      } catch (err) {
+        DevLogger.log(
+          `WC2::session_proposal failed to store permission origin`,
+          err,
+        );
+        // Without the record a restart would restore this unverified session
+        // under its claimed hostname, so end it now instead.
+        if (!isVerified) {
+          this.revokeUnverifiedPermissions(activeSession.topic);
+          session.removeListeners();
+          delete this.sessions[activeSession.topic];
+          await this.web3Wallet
+            .disconnectSession({
+              topic: activeSession.topic,
+              reason: getSdkError('USER_DISCONNECTED'),
+            })
+            .catch((disconnectErr) =>
+              DevLogger.log(
+                `WC2::session_proposal failed to disconnect session`,
+                disconnectErr,
+              ),
+            );
+          return;
+        }
+      }
 
       DevLogger.log(`WC2::session_proposal updateSession`, {
         chainId: walletChainIdDecimal,
@@ -551,6 +802,30 @@ export class WC2Manager {
       }
     } catch (err) {
       console.error(`invalid wallet status`, err);
+      if (!isVerified) {
+        // WalletKit may have saved the session before failing. Without a
+        // record it would restore under its claimed hostname, so end it.
+        const actives = this.web3Wallet.getActiveSessions() || {};
+        Object.values(actives)
+          .filter(
+            (active) =>
+              active.pairingTopic === pairingTopic && !this.sessions[active.topic],
+          )
+          .forEach((active) =>
+            this.web3Wallet
+              .disconnectSession({
+                topic: active.topic,
+                reason: getSdkError('USER_DISCONNECTED'),
+              })
+              .catch((disconnectErr) =>
+                DevLogger.log(
+                  `WC2::session_proposal failed to disconnect session`,
+                  disconnectErr,
+                ),
+              ),
+          );
+        this.revokeUnusedUnverifiedGrant(hostname);
+      }
     } finally {
       store.dispatch(
         updateWC2Metadata({

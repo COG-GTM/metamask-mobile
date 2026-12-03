@@ -115,6 +115,10 @@ import SDKConnect from '../../../../../../core/SDKConnect/SDKConnect';
 import DevLogger from '../../../../../../core/SDKConnect/utils/DevLogger';
 import { WC2Manager } from '../../../../../../core/WalletConnect/WalletConnectV2';
 import { WALLET_CONNECT_ORIGIN } from '../../../../../../util/walletconnect';
+import {
+  getHostname,
+  isUnverifiedWCPermissionOrigin,
+} from '../../../../../../core/WalletConnect/wc-utils';
 import { isNonEvmChainId } from '../../../../../../core/Multichain/utils';
 
 import SmartTransactionsMigrationBanner from '../SmartTransactionsMigrationBanner/SmartTransactionsMigrationBanner';
@@ -317,7 +321,8 @@ class ApproveTransactionReview extends PureComponent<
             // Otherwise, compare the origin with the metadata URL
             if (
               session.peer.metadata.url === origin ||
-              origin.startsWith(WALLET_CONNECT_ORIGIN)
+              origin.startsWith(WALLET_CONNECT_ORIGIN) ||
+              isUnverifiedWCPermissionOrigin(getHostname(origin))
             ) {
               DevLogger.log(
                 `ApproveTransactionReview::componentDidMount Found matching session for origin ${origin}`,

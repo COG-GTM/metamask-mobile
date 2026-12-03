@@ -6,16 +6,19 @@ import { SessionTypes } from '@walletconnect/types/dist/types/sign-client/sessio
 import StorageWrapper from '../../store/storage-wrapper';
 import AppConstants from '../AppConstants';
 import Engine from '../Engine';
-import { IWalletKit } from '@reown/walletkit';
+import { IWalletKit, WalletKitTypes } from '@reown/walletkit';
 import WalletConnect from './WalletConnect';
 import WalletConnect2Session from './WalletConnect2Session';
 // eslint-disable-next-line import/no-namespace
 import * as wcUtils from './wc-utils';
 import { Core } from '@walletconnect/core';
+import { Alert } from 'react-native';
 
+import { getPhishingTestResultAsync } from '../../util/phishingDetection';
 jest.mock('../AppConstants', () => ({
   WALLET_CONNECT: {
     PROJECT_ID: 'test-project-id',
+    PERMISSION_ORIGINS: 'wc2sessions_permission_origins',
     METADATA: {
       name: 'Test Wallet',
       description: 'Test Wallet Description',
@@ -107,6 +110,7 @@ jest.mock('../Engine', () => ({
         id: 'mockPermissionId',
       }),
       revokeAllPermissions: jest.fn(),
+      hasPermissions: jest.fn().mockReturnValue(false),
     },
   },
 }));
@@ -135,14 +139,21 @@ jest.mock('../../store/storage-wrapper', () => ({
   getItem: jest.fn(),
 }));
 
+jest.mock('../../util/phishingDetection', () => ({
+  getPhishingTestResultAsync: jest.fn().mockResolvedValue({ result: false }),
+}));
+
 jest.mock('./WalletConnect2Session', () => ({
   __esModule: true,
-  default: jest.fn().mockImplementation(() => ({
+  default: jest.fn().mockImplementation((opts) => ({
     updateSession: jest.fn(),
     handleRequest: jest.fn(),
     removeListeners: jest.fn(),
     setDeeplink: jest.fn(),
     isHandlingRequest: jest.fn().mockReturnValue(false),
+    getPermissionOrigin: jest
+      .fn()
+      .mockReturnValue(opts?.permissionOrigin ?? 'example.com'),
   })),
 }));
 
@@ -518,6 +529,63 @@ describe('WC2Manager', () => {
     });
   });
 
+  describe('WC2Manager unverified session teardown', () => {
+    const unverifiedOrigin = 'wc-testpairing.unverified.invalid';
+
+    beforeEach(() => {
+      (
+        manager as unknown as { sessions: Record<string, unknown> }
+      ).sessions['test-topic'] = {
+        removeListeners: jest.fn(),
+        getPermissionOrigin: () => unverifiedOrigin,
+      };
+      (
+        Engine.context.PermissionController.hasPermissions as jest.Mock
+      ).mockImplementation((origin: string) => origin === unverifiedOrigin);
+      (
+        Engine.context.PermissionController.revokeAllPermissions as jest.Mock
+      ).mockClear();
+    });
+
+    afterEach(() => {
+      (
+        Engine.context.PermissionController.hasPermissions as jest.Mock
+      ).mockReset();
+    });
+
+    it('revokes the synthetic grant when an unverified session is removed', async () => {
+      const session = manager.getSession('test-topic');
+      await manager.removeSession(session as SessionTypes.Struct);
+
+      expect(
+        Engine.context.PermissionController.revokeAllPermissions,
+      ).toHaveBeenCalledWith(unverifiedOrigin);
+    });
+
+    it('keeps a synthetic grant still used by another session on the pairing', async () => {
+      (
+        manager as unknown as { sessions: Record<string, unknown> }
+      ).sessions['other-topic'] = {
+        removeListeners: jest.fn(),
+        getPermissionOrigin: () => unverifiedOrigin,
+      };
+      const session = manager.getSession('test-topic');
+      await manager.removeSession(session as SessionTypes.Struct);
+
+      expect(
+        Engine.context.PermissionController.revokeAllPermissions,
+      ).not.toHaveBeenCalledWith(unverifiedOrigin);
+    });
+
+    it('revokes the synthetic grant when all sessions are removed', async () => {
+      await manager.removeAll();
+
+      expect(
+        Engine.context.PermissionController.revokeAllPermissions,
+      ).toHaveBeenCalledWith(unverifiedOrigin);
+    });
+  });
+
   describe('WC2Manager removeAll', () => {
     it('should remove all sessions and clear storage', async () => {
       const clearStorageSpy = jest.spyOn(StorageWrapper, 'setItem');
@@ -662,6 +730,442 @@ describe('WC2Manager', () => {
         expect.any(Error),
       );
       consoleSpy.mockRestore();
+    });
+  });
+
+  describe('WC2Manager session proposal WalletConnect Verify', () => {
+    const buildProposal = (verified: {
+      origin: string;
+      validation: 'UNKNOWN' | 'VALID' | 'INVALID';
+      isScam?: boolean;
+    }) => ({
+      id: 2,
+      params: {
+        id: 2,
+        pairingTopic: 'abcdef0123456789',
+        proposer: {
+          publicKey: 'test-public-key',
+          metadata: {
+            name: 'Uniswap',
+            description: 'Uniswap',
+            url: 'https://app.uniswap.org',
+            icons: ['https://app.uniswap.org/icon.png'],
+          },
+        },
+        requiredNamespaces: {},
+        optionalNamespaces: {},
+        expiryTimestamp: 10000000,
+        relays: [{ protocol: 'irn' }],
+      },
+      verifyContext: {
+        verified: {
+          verifyUrl: 'https://verify.walletconnect.org',
+          ...verified,
+        },
+      },
+    });
+
+    let alertSpy: jest.SpyInstance;
+    beforeEach(() => {
+      alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+      (
+        Engine.context.PermissionController.requestPermissions as jest.Mock
+      ).mockClear();
+    });
+    afterEach(() => {
+      alertSpy.mockRestore();
+    });
+
+    it.each([
+      [
+        'marked as a scam',
+        {
+          origin: 'https://app.uniswap.org',
+          validation: 'VALID' as const,
+          isScam: true,
+        },
+      ],
+      [
+        'with INVALID validation',
+        { origin: 'https://evil.example', validation: 'INVALID' as const },
+      ],
+    ])(
+      'rejects proposals %s without requesting permissions',
+      async (_, verified) => {
+        const mockWeb3Wallet = (
+          manager as unknown as { web3Wallet: IWalletKit }
+        ).web3Wallet;
+        const rejectSessionSpy = jest.spyOn(mockWeb3Wallet, 'rejectSession');
+
+        await manager.onSessionProposal(buildProposal(verified));
+
+        expect(rejectSessionSpy).toHaveBeenCalledWith({
+          id: 2,
+          reason: expect.any(Object),
+        });
+        expect(
+          Engine.context.PermissionController.requestPermissions,
+        ).not.toHaveBeenCalled();
+        expect(mockApproveSession).not.toHaveBeenCalledWith(
+          expect.objectContaining({ id: 2 }),
+        );
+        expect(alertSpy).toHaveBeenCalled();
+      },
+    );
+
+    it('keys permissions for unverified proposals by a WalletConnect-specific origin', async () => {
+      mockApproveSession.mockResolvedValueOnce({
+        topic: 'new-topic',
+        pairingTopic: 'abcdef0123456789',
+      } as unknown as SessionTypes.Struct);
+      await manager.onSessionProposal(
+        buildProposal({
+          origin: 'https://app.uniswap.org',
+          validation: 'UNKNOWN',
+        }),
+      );
+
+      expect(
+        Engine.context.PermissionController.requestPermissions,
+      ).toHaveBeenCalledWith(
+        { origin: 'wc-abcdef0123456789.unverified.invalid' },
+        expect.any(Object),
+      );
+      expect(
+        Engine.context.PermissionController.requestPermissions,
+      ).not.toHaveBeenCalledWith(
+        { origin: 'app.uniswap.org' },
+        expect.any(Object),
+      );
+      expect(WalletConnect2Session).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          permissionOrigin: 'wc-abcdef0123456789.unverified.invalid',
+        }),
+      );
+    });
+
+    it('rejects unverified proposals whose claimed url is flagged as phishing', async () => {
+      const mockWeb3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+        .web3Wallet;
+      const rejectSessionSpy = jest.spyOn(mockWeb3Wallet, 'rejectSession');
+      (getPhishingTestResultAsync as jest.Mock).mockResolvedValueOnce({
+        result: true,
+      });
+
+      await manager.onSessionProposal(
+        buildProposal({
+          origin: 'https://app.uniswap.org',
+          validation: 'UNKNOWN',
+        }),
+      );
+
+      expect(getPhishingTestResultAsync).toHaveBeenCalledWith(
+        'https://app.uniswap.org',
+      );
+      expect(rejectSessionSpy).toHaveBeenCalledWith({
+        id: 2,
+        reason: expect.any(Object),
+      });
+      expect(
+        Engine.context.PermissionController.requestPermissions,
+      ).not.toHaveBeenCalled();
+      expect(alertSpy).toHaveBeenCalled();
+    });
+
+    it.each(['HTTPS://evil.example', 'wc://evil.example/path'])(
+      'phishing-scans the claimed hostname of %s over https',
+      async (claimedUrl) => {
+        (getPhishingTestResultAsync as jest.Mock).mockClear();
+        const proposal = buildProposal({
+          origin: 'https://evil.example',
+          validation: 'UNKNOWN',
+        });
+        proposal.params.proposer.metadata.url = claimedUrl;
+
+        await manager.onSessionProposal(proposal);
+
+        expect(getPhishingTestResultAsync).toHaveBeenCalledWith(
+          'https://evil.example',
+        );
+      },
+    );
+
+    it('revokes the synthetic grant when approving an unverified session fails', async () => {
+      (manager as unknown as { sessions: Record<string, unknown> }).sessions =
+        {};
+      const hasPermissions = Engine.context.PermissionController
+        .hasPermissions as jest.Mock;
+      hasPermissions.mockReturnValue(true);
+      const revoke = Engine.context.PermissionController
+        .revokeAllPermissions as jest.Mock;
+      revoke.mockClear();
+      mockApproveSession.mockRejectedValueOnce(new Error('approve failed'));
+      const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+        .web3Wallet;
+      const proposal = buildProposal({
+        origin: 'https://app.uniswap.org',
+        validation: 'UNKNOWN',
+      });
+      jest.spyOn(web3Wallet, 'getActiveSessions').mockReturnValueOnce({
+        'saved-topic': {
+          topic: 'saved-topic',
+          pairingTopic: proposal.params.pairingTopic,
+        },
+      } as unknown as Record<string, SessionTypes.Struct>);
+      const disconnectSpy = jest
+        .spyOn(web3Wallet, 'disconnectSession')
+        .mockResolvedValue(undefined);
+
+      await manager.onSessionProposal(proposal);
+
+      expect(revoke).toHaveBeenCalledWith(
+        expect.stringMatching(/\.unverified\.invalid$/),
+      );
+      expect(disconnectSpy).toHaveBeenCalledWith({
+        topic: 'saved-topic',
+        reason: expect.any(Object),
+      });
+      hasPermissions.mockReset();
+    });
+
+    it('keys permissions for verified proposals by the verified hostname', async () => {
+      mockApproveSession.mockResolvedValueOnce({
+        topic: 'new-topic',
+        pairingTopic: 'abcdef0123456789',
+      } as unknown as SessionTypes.Struct);
+      await manager.onSessionProposal(
+        buildProposal({
+          origin: 'https://app.uniswap.org',
+          validation: 'VALID',
+        }),
+      );
+
+      expect(
+        Engine.context.PermissionController.requestPermissions,
+      ).toHaveBeenCalledWith({ origin: 'app.uniswap.org' }, expect.any(Object));
+      expect(WalletConnect2Session).toHaveBeenLastCalledWith(
+        expect.objectContaining({ permissionOrigin: 'app.uniswap.org' }),
+      );
+    });
+  });
+
+  describe('WC2Manager WalletConnect permission origin persistence', () => {
+    it('records the permission origin of an approved unverified session', async () => {
+      const setItemSpy = jest.spyOn(StorageWrapper, 'setItem');
+      mockApproveSession.mockResolvedValueOnce({
+        topic: 'new-topic',
+        pairingTopic: 'abcdef0123456789',
+      } as unknown as SessionTypes.Struct);
+
+      await manager.onSessionProposal({
+        id: 1,
+        params: {
+          id: 1,
+          pairingTopic: 'abcdef0123456789',
+          proposer: {
+            publicKey: 'test-public-key',
+            metadata: {
+              name: 'Spoofed',
+              description: 'Spoofed',
+              url: 'https://app.uniswap.org',
+              icons: [],
+            },
+          },
+          expiryTimestamp: Date.now() + 300000,
+          relays: [{ protocol: 'irn' }],
+          requiredNamespaces: {},
+          optionalNamespaces: {},
+        },
+        verifyContext: {
+          verified: {
+            verifyUrl: 'https://verify.walletconnect.com',
+            validation: 'UNKNOWN' as const,
+            origin: 'https://app.uniswap.org',
+          },
+        },
+      } as unknown as WalletKitTypes.SessionProposal);
+
+      expect(setItemSpy).toHaveBeenCalledWith(
+        AppConstants.WALLET_CONNECT.PERMISSION_ORIGINS,
+        JSON.stringify({
+          'new-topic': 'wc-abcdef0123456789.unverified.invalid',
+        }),
+      );
+    });
+
+    it('ends an unverified session whose permission origin cannot be recorded', async () => {
+      // Earlier proposals on this pairing would otherwise share the grant.
+      (manager as unknown as { sessions: Record<string, unknown> }).sessions =
+        {};
+      const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+        .web3Wallet;
+      const disconnectSpy = jest
+        .spyOn(web3Wallet, 'disconnectSession')
+        .mockResolvedValue(undefined);
+      jest
+        .spyOn(StorageWrapper, 'setItem')
+        .mockRejectedValueOnce(new Error('storage full'));
+      (
+        Engine.context.PermissionController.hasPermissions as jest.Mock
+      ).mockReturnValueOnce(true);
+      (
+        Engine.context.PermissionController.revokeAllPermissions as jest.Mock
+      ).mockClear();
+      mockApproveSession.mockResolvedValueOnce({
+        topic: 'unrecorded-topic',
+        pairingTopic: 'abcdef0123456789',
+      } as unknown as SessionTypes.Struct);
+
+      await manager.onSessionProposal({
+        id: 3,
+        params: {
+          id: 3,
+          pairingTopic: 'abcdef0123456789',
+          proposer: {
+            publicKey: 'test-public-key',
+            metadata: {
+              name: 'Spoofed',
+              description: 'Spoofed',
+              url: 'https://app.uniswap.org',
+              icons: [],
+            },
+          },
+          expiryTimestamp: Date.now() + 300000,
+          relays: [{ protocol: 'irn' }],
+          requiredNamespaces: {},
+          optionalNamespaces: {},
+        },
+        verifyContext: {
+          verified: {
+            verifyUrl: 'https://verify.walletconnect.com',
+            validation: 'UNKNOWN' as const,
+            origin: 'https://app.uniswap.org',
+          },
+        },
+      } as unknown as WalletKitTypes.SessionProposal);
+
+      expect(disconnectSpy).toHaveBeenCalledWith({
+        topic: 'unrecorded-topic',
+        reason: expect.any(Object),
+      });
+      expect(
+        Engine.context.PermissionController.revokeAllPermissions,
+      ).toHaveBeenCalledWith('wc-abcdef0123456789.unverified.invalid');
+      expect(
+        (manager as unknown as { sessions: Record<string, unknown> }).sessions[
+          'unrecorded-topic'
+        ],
+      ).toBeUndefined();
+    });
+
+    it('keeps every entry when permission origins are written concurrently', async () => {
+      let stored: string | undefined;
+      (StorageWrapper.getItem as jest.Mock).mockImplementation(
+        async () => stored,
+      );
+      (StorageWrapper.setItem as jest.Mock).mockImplementation(
+        async (_key: string, value: string) => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          stored = value;
+        },
+      );
+      const setStored = (
+        WC2Manager as unknown as {
+          setStoredPermissionOrigin: (t: string, o?: string) => Promise<void>;
+        }
+      ).setStoredPermissionOrigin;
+
+      await Promise.all([
+        setStored('topic-a', 'wc-a.unverified.invalid'),
+        setStored('topic-b', 'wc-b.unverified.invalid'),
+      ]);
+
+      expect(JSON.parse(stored as string)).toEqual({
+        'topic-a': 'wc-a.unverified.invalid',
+        'topic-b': 'wc-b.unverified.invalid',
+      });
+      (StorageWrapper.getItem as jest.Mock).mockReset();
+      (StorageWrapper.setItem as jest.Mock).mockReset();
+    });
+
+    it('rebuilds unreadable permission origins from the live sessions on write', async () => {
+      let stored: string | undefined = '{not json';
+      (StorageWrapper.getItem as jest.Mock).mockImplementation(
+        async () => stored,
+      );
+      (StorageWrapper.setItem as jest.Mock).mockImplementation(
+        async (_key: string, value: string) => {
+          stored = value;
+        },
+      );
+      const statics = WC2Manager as unknown as {
+        instance?: WC2Manager;
+        setStoredPermissionOrigin: (t: string, o?: string) => Promise<void>;
+      };
+      const previousInstance = statics.instance;
+      statics.instance = manager;
+      (manager as unknown as { sessions: Record<string, unknown> }).sessions = {
+        'live-topic': { getPermissionOrigin: () => 'wc-live.unverified.invalid' },
+      };
+
+      await statics.setStoredPermissionOrigin(
+        'new-topic',
+        'wc-new.unverified.invalid',
+      );
+
+      expect(JSON.parse(stored as string)).toEqual({
+        'live-topic': 'wc-live.unverified.invalid',
+        'new-topic': 'wc-new.unverified.invalid',
+      });
+
+      stored = '{not json';
+      await statics.setStoredPermissionOrigin('gone-topic');
+      expect(JSON.parse(stored as string)).toEqual({
+        'live-topic': 'wc-live.unverified.invalid',
+      });
+      statics.instance = previousInstance;
+      (StorageWrapper.getItem as jest.Mock).mockReset();
+      (StorageWrapper.setItem as jest.Mock).mockReset();
+    });
+
+    it('restores active sessions with their recorded permission origin', async () => {
+      (WalletConnect2Session as unknown as jest.Mock).mockClear();
+      const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+        .web3Wallet;
+
+      new (WC2Manager as unknown as new (
+        ...args: unknown[]
+      ) => WC2Manager)(web3Wallet, {}, mockNavigation, {}, {
+        'test-topic': 'wc-testpairing.unverified.invalid',
+      });
+
+      // Restored sessions must be registered synchronously so startup
+      // requests are not rejected before restoration completes.
+
+      expect(WalletConnect2Session).toHaveBeenCalledWith(
+        expect.objectContaining({
+          permissionOrigin: 'wc-testpairing.unverified.invalid',
+        }),
+      );
+      expect(WalletConnect2Session).not.toHaveBeenCalledWith(
+        expect.objectContaining({ permissionOrigin: 'example.com' }),
+      );
+    });
+
+    it('restores sessions under the synthetic origin when the records are unreadable', () => {
+      (WalletConnect2Session as unknown as jest.Mock).mockClear();
+      const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+        .web3Wallet;
+
+      new (WC2Manager as unknown as new (
+        ...args: unknown[]
+      ) => WC2Manager)(web3Wallet, {}, mockNavigation, {}, null);
+
+      expect(WalletConnect2Session).toHaveBeenCalledWith(
+        expect.objectContaining({
+          permissionOrigin: 'wc-testpairing.unverified.invalid',
+        }),
+      );
     });
   });
 
