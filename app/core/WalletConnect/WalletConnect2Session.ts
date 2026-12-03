@@ -486,10 +486,7 @@ class WalletConnect2Session {
         requestEvent.verifyContext?.verified,
       );
       this._isHandlingRequest = false;
-      // Return deep-linked users to the dApp, as for any other signing denial.
-      if (METHODS_TO_REDIRECT[requestEvent.params.request.method]) {
-        this.requestsToRedirect[requestEvent.id] = true;
-      }
+      // No redirect: the peer's link is unverified, so don't open it.
       await this.rejectRequest({
         id: `${requestEvent.id}`,
         error: ERROR_MESSAGES.UNVERIFIED_ORIGIN,
