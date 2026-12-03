@@ -812,20 +812,23 @@ describe('WC2Manager', () => {
       expect(alertSpy).toHaveBeenCalled();
     });
 
-    it('phishing-scans claimed urls with mixed-case schemes as given', async () => {
-      (getPhishingTestResultAsync as jest.Mock).mockClear();
-      const proposal = buildProposal({
-        origin: 'https://evil.example',
-        validation: 'UNKNOWN',
-      });
-      proposal.params.proposer.metadata.url = 'HTTPS://evil.example';
+    it.each(['HTTPS://evil.example', 'wc://evil.example/path'])(
+      'phishing-scans the claimed hostname of %s over https',
+      async (claimedUrl) => {
+        (getPhishingTestResultAsync as jest.Mock).mockClear();
+        const proposal = buildProposal({
+          origin: 'https://evil.example',
+          validation: 'UNKNOWN',
+        });
+        proposal.params.proposer.metadata.url = claimedUrl;
 
-      await manager.onSessionProposal(proposal);
+        await manager.onSessionProposal(proposal);
 
-      expect(getPhishingTestResultAsync).toHaveBeenCalledWith(
-        'HTTPS://evil.example',
-      );
-    });
+        expect(getPhishingTestResultAsync).toHaveBeenCalledWith(
+          'https://evil.example',
+        );
+      },
+    );
 
     it('keys permissions for verified proposals by the verified hostname', async () => {
       mockApproveSession.mockResolvedValueOnce({
