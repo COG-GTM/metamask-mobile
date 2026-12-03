@@ -492,8 +492,6 @@ export class WC2Manager {
       params,
     );
 
-    hideWCLoadingState({ navigation: this.navigation });
-
     const permissionsController = (
       Engine.context as {
         // TODO: Replace 'any' with type
@@ -515,10 +513,13 @@ export class WC2Manager {
     // cannot impersonate, or share permissions with, the website it claims to be.
     const isVerified = isWCOriginVerified({ verifyContext, url });
 
-    if (
+    const isBlocked =
       isWCVerifyRejected(verifyContext) ||
-      (!isVerified && (await WC2Manager.isPhishingUrl(url)))
-    ) {
+      (!isVerified && (await WC2Manager.isPhishingUrl(url)));
+
+    hideWCLoadingState({ navigation: this.navigation });
+
+    if (isBlocked) {
       DevLogger.log(
         `WC2::session_proposal rejected by WalletConnect Verify or phishing detection url=${url}`,
         verifyContext?.verified,
