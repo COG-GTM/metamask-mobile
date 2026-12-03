@@ -956,6 +956,9 @@ describe('WC2Manager', () => {
     });
 
     it('ends an unverified session whose permission origin cannot be recorded', async () => {
+      // Earlier proposals on this pairing would otherwise share the grant.
+      (manager as unknown as { sessions: Record<string, unknown> }).sessions =
+        {};
       const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
         .web3Wallet;
       const disconnectSpy = jest
