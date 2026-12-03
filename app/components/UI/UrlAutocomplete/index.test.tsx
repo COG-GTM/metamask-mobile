@@ -3,7 +3,7 @@ import UrlAutocomplete, { UrlAutocompleteRef } from './';
 import { deleteFavoriteTestId } from '../../../../wdio/screen-objects/testIDs/BrowserScreen/UrlAutocomplete.testIds';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
-import { removeBookmark } from '../../../actions/bookmarks';
+import { removeBookmark, type Bookmark } from '../../../actions/bookmarks';
 import { noop } from 'lodash';
 import { createStackNavigator } from '@react-navigation/stack';
 import { TokenSearchResponseItem } from '@metamask/token-search-discovery-controller';
@@ -187,7 +187,7 @@ describe('UrlAutocomplete', () => {
 
     const deleteFavorite = await screen.findByTestId(deleteFavoriteTestId(defaultState.bookmarks[0].url), {includeHiddenElements: true});
     fireEvent.press(deleteFavorite);
-    expect(store.dispatch).toHaveBeenCalledWith(removeBookmark({...defaultState.bookmarks[0], category: 'favorites'}));
+    expect(store.dispatch).toHaveBeenCalledWith(removeBookmark({...defaultState.bookmarks[0], category: 'favorites'} as Bookmark));
   });
 
   it('should show a loading indicator when searching tokens', async () => {

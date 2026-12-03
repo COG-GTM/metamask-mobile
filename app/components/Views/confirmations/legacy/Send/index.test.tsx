@@ -1,3 +1,4 @@
+import React from 'react';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import Send from '.';
 import { RootState } from '../../../../../reducers';
@@ -200,7 +201,7 @@ describe('Accounts', () => {
   // TODO: fix this test
   it.skip('should render correctly', () => {
     const { toJSON } = renderScreen(
-      Send,
+      Send as unknown as React.ComponentType,
       { name: 'Send' },
       { state: initialState },
     );

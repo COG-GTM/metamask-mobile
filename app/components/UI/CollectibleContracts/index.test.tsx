@@ -1,6 +1,12 @@
 import React from 'react';
 import { shallow } from 'enzyme';
-import CollectibleContracts from './';
+import CollectibleContractsComponent from './';
+
+// fixtures render without navigation, as before
+const CollectibleContracts =
+  CollectibleContractsComponent as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import { backgroundState } from '../../../util/test/initial-root-state';
@@ -11,7 +17,7 @@ import { act } from '@testing-library/react-hooks';
 import { PreferencesState } from '@metamask/preferences-controller';
 
 // eslint-disable-next-line import/no-namespace
-import * as allSelectors from '../../../../app/reducers/collectibles/index.js';
+import * as allSelectors from '../../../../app/reducers/collectibles/index';
 // eslint-disable-next-line import/no-namespace
 import * as networkSelectors from '../../../selectors/networkController';
 import { cleanup, waitFor } from '@testing-library/react-native';

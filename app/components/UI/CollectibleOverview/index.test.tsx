@@ -1,5 +1,11 @@
 import React from 'react';
-import CollectibleOverview from './';
+import CollectibleOverviewComponent from './';
+
+// the fixture uses a minimal collectible object
+const CollectibleOverview =
+  CollectibleOverviewComponent as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 import configureMockStore from 'redux-mock-store';
 import { shallow } from 'enzyme';
 import { Provider } from 'react-redux';

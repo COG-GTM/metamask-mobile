@@ -87,7 +87,7 @@ This must match the `opts.type` provided in the `add` request.
 
 ### 4. Handle Approval Type
 
-Update the `handlePendingApprovals` method in [app/components/Nav/Main/RootRPCMethodsUI.js](../app/components/Nav/Main/RootRPCMethodsUI.js) with a new case for the new approval type.
+Update the `handlePendingApprovals` method in [app/components/Nav/Main/RootRPCMethodsUI.tsx](../app/components/Nav/Main/RootRPCMethodsUI.tsx) with a new case for the new approval type.
 
 This case needs to update the local React state using any relevant data from the approval request and set the pending approval state using the `showPendingApprovalModal` method.
 
@@ -115,7 +115,7 @@ For an example, see the [ExampleApproval](https://github.com/MetaMask/metamask-m
 
 ### 6. Create Handler Functions
 
-Create handler functions for approval and rejection of the confirmation in the [RootRPCMethodsUI](../app/components/Nav/Main/RootRPCMethodsUI.js) component.
+Create handler functions for approval and rejection of the confirmation in the [RootRPCMethodsUI](../app/components/Nav/Main/RootRPCMethodsUI.tsx) component.
 
 Use the `acceptPendingApproval` and `rejectPendingApproval` local methods to trigger the `accept` and `reject` methods of the `ApprovalController` to resolve the confirmation promise.
 
@@ -141,7 +141,7 @@ const onExampleReject = () => {
 
 ### 7. Render Modal
 
-Update the [RootRPCMethodsUI](../app/components/Nav/Main/RootRPCMethodsUI.js) component to render a modal for the new approval type.
+Update the [RootRPCMethodsUI](../app/components/Nav/Main/RootRPCMethodsUI.tsx) component to render a modal for the new approval type.
 
 Use a new method to encapsulate the code for the approval type.
 
