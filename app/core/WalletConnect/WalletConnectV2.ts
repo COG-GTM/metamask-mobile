@@ -618,7 +618,7 @@ export class WC2Manager {
     const hostname = isVerified
       ? getHostname(url)
       : getUnverifiedWCPermissionOrigin(pairingTopic);
-    const origin = hostname;
+    const origin = isVerified ? url : `https://${hostname}`;
 
     DevLogger.log(
       `WC2::session_proposal metadata url=${url} verified=${isVerified} permission origin=${hostname}`,
