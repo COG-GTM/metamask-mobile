@@ -607,7 +607,9 @@ class WalletConnect2Session {
         id: requestEvent.id,
         jsonrpc: '2.0',
         method: 'eth_sendTransaction',
-        origin,
+        // Security screening gets the dApp's self-reported url, not the
+        // synthetic permission origin, so a malicious domain is still flagged.
+        origin: this.session.peer.metadata.url || origin,
         params: [
           {
             from: methodParams[0].from,
