@@ -70,7 +70,7 @@ export class WC2Manager {
     },
     navigation: NavigationContainerRef,
     sessions: { [topic: string]: WalletConnect2Session } = {},
-    permissionOrigins: Record<string, string> = {},
+    permissionOrigins: Record<string, string> | null = {},
   ) {
     this.web3Wallet = web3Wallet;
     this.deeplinkSessions = deeplinkSessions;
@@ -144,11 +144,13 @@ export class WC2Manager {
           const unverifiedOrigin = getUnverifiedWCPermissionOrigin(
             session.pairingTopic,
           );
-          const permissionOrigin =
-            permissionOrigins[sessionKey] ??
-            (permissionController.hasPermissions(unverifiedOrigin)
-              ? unverifiedOrigin
-              : getHostname(session.peer.metadata.url));
+          // If the records can't be read, fail closed to the synthetic subject.
+          const permissionOrigin = !permissionOrigins
+            ? unverifiedOrigin
+            : permissionOrigins[sessionKey] ??
+              (permissionController.hasPermissions(unverifiedOrigin)
+                ? unverifiedOrigin
+                : getHostname(session.peer.metadata.url));
 
           this.sessions[sessionKey] = new WalletConnect2Session({
             web3Wallet,
@@ -456,9 +458,10 @@ export class WC2Manager {
    * Reads the persisted map of session topic to permission subject.
    * Returns an empty map when nothing is stored or the value is unreadable.
    */
-  private static async getStoredPermissionOrigins(): Promise<
-    Record<string, string>
-  > {
+  private static async getStoredPermissionOrigins(): Promise<Record<
+    string,
+    string
+  > | null> {
     try {
       const stored = await StorageWrapper.getItem(
         AppConstants.WALLET_CONNECT.PERMISSION_ORIGINS,
@@ -466,7 +469,7 @@ export class WC2Manager {
       return stored ? JSON.parse(stored) : {};
     } catch (err) {
       DevLogger.log(`WC2::getStoredPermissionOrigins failed to parse`, err);
-      return {};
+      return null;
     }
   }
 
@@ -484,6 +487,9 @@ export class WC2Manager {
     // Serialize read-modify-write updates so concurrent calls can't drop entries.
     const write = WC2Manager.permissionOriginWrites.then(async () => {
       const origins = await WC2Manager.getStoredPermissionOrigins();
+      if (!origins) {
+        throw new Error('WalletConnect permission origins are unreadable');
+      }
       if (permissionOrigin) {
         origins[topic] = permissionOrigin;
       } else if (topic in origins) {

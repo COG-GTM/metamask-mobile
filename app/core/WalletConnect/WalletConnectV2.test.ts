@@ -1055,6 +1055,22 @@ describe('WC2Manager', () => {
         expect.objectContaining({ permissionOrigin: 'example.com' }),
       );
     });
+
+    it('restores sessions under the synthetic origin when the records are unreadable', () => {
+      (WalletConnect2Session as unknown as jest.Mock).mockClear();
+      const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+        .web3Wallet;
+
+      new (WC2Manager as unknown as new (
+        ...args: unknown[]
+      ) => WC2Manager)(web3Wallet, {}, mockNavigation, {}, null);
+
+      expect(WalletConnect2Session).toHaveBeenCalledWith(
+        expect.objectContaining({
+          permissionOrigin: 'wc-testpairing.unverified.invalid',
+        }),
+      );
+    });
   });
 
   describe('WC2Manager removePendings', () => {
