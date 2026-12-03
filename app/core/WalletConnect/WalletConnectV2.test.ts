@@ -14,6 +14,7 @@ import * as wcUtils from './wc-utils';
 import { Core } from '@walletconnect/core';
 import { Alert } from 'react-native';
 
+import { getPhishingTestResultAsync } from '../../util/phishingDetection';
 jest.mock('../AppConstants', () => ({
   WALLET_CONNECT: {
     PROJECT_ID: 'test-project-id',
@@ -136,6 +137,10 @@ jest.mock('../../selectors/networkController', () => ({
 jest.mock('../../store/storage-wrapper', () => ({
   setItem: jest.fn(),
   getItem: jest.fn(),
+}));
+
+jest.mock('../../util/phishingDetection', () => ({
+  getPhishingTestResultAsync: jest.fn().mockResolvedValue({ result: false }),
 }));
 
 jest.mock('./WalletConnect2Session', () => ({
@@ -777,6 +782,34 @@ describe('WC2Manager', () => {
           permissionOrigin: 'wc-abcdef0123456789.unverified.invalid',
         }),
       );
+    });
+
+    it('rejects unverified proposals whose claimed url is flagged as phishing', async () => {
+      const mockWeb3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+        .web3Wallet;
+      const rejectSessionSpy = jest.spyOn(mockWeb3Wallet, 'rejectSession');
+      (getPhishingTestResultAsync as jest.Mock).mockResolvedValueOnce({
+        result: true,
+      });
+
+      await manager.onSessionProposal(
+        buildProposal({
+          origin: 'https://app.uniswap.org',
+          validation: 'UNKNOWN',
+        }),
+      );
+
+      expect(getPhishingTestResultAsync).toHaveBeenCalledWith(
+        'https://app.uniswap.org',
+      );
+      expect(rejectSessionSpy).toHaveBeenCalledWith({
+        id: 2,
+        reason: expect.any(Object),
+      });
+      expect(
+        Engine.context.PermissionController.requestPermissions,
+      ).not.toHaveBeenCalled();
+      expect(alertSpy).toHaveBeenCalled();
     });
 
     it('keys permissions for verified proposals by the verified hostname', async () => {

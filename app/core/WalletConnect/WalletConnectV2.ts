@@ -15,6 +15,8 @@ import { selectEvmChainId } from '../../selectors/networkController';
 import { store } from '../../store';
 import StorageWrapper from '../../store/storage-wrapper';
 import Logger from '../../util/Logger';
+import { prefixUrlWithProtocol } from '../../util/browser';
+import { getPhishingTestResultAsync } from '../../util/phishingDetection';
 import AppConstants from '../AppConstants';
 import Engine from '../Engine';
 import { getDefaultCaip25CaveatValue, getPermittedAccounts, updatePermittedChains } from '../Permissions';
@@ -385,6 +387,27 @@ export class WC2Manager {
   }
 
   /**
+   * Runs the phishing scan on a dApp's self-reported url. Unverified sessions
+   * reach the connect screen under a synthetic origin, so its own scan never
+   * sees the claimed url.
+   *
+   * @param url - Self-reported dApp url.
+   * @returns True when the url is flagged as unsafe.
+   */
+  private static async isPhishingUrl(url: string): Promise<boolean> {
+    if (!url) return false;
+    try {
+      const { result } = await getPhishingTestResultAsync(
+        prefixUrlWithProtocol(url),
+      );
+      return result;
+    } catch (err) {
+      DevLogger.log(`WC2::isPhishingUrl scan failed for ${url}`, err);
+      return false;
+    }
+  }
+
+  /**
    * Reads the persisted map of session topic to permission subject.
    * Returns an empty map when nothing is stored or the value is unreadable.
    */
@@ -485,9 +508,17 @@ export class WC2Manager {
     const icon = icons?.[0] ?? '';
     const { verifyContext } = proposal;
 
-    if (isWCVerifyRejected(verifyContext)) {
+    // Only trust the self-reported dApp url when WalletConnect Verify confirmed it.
+    // Otherwise key permissions by a WalletConnect-specific subject so the dApp
+    // cannot impersonate, or share permissions with, the website it claims to be.
+    const isVerified = isWCOriginVerified({ verifyContext, url });
+
+    if (
+      isWCVerifyRejected(verifyContext) ||
+      (!isVerified && (await WC2Manager.isPhishingUrl(url)))
+    ) {
       DevLogger.log(
-        `WC2::session_proposal rejected by WalletConnect Verify url=${url}`,
+        `WC2::session_proposal rejected by WalletConnect Verify or phishing detection url=${url}`,
         verifyContext?.verified,
       );
       try {
@@ -505,10 +536,6 @@ export class WC2Manager {
       return;
     }
 
-    // Only trust the self-reported dApp url when WalletConnect Verify confirmed it.
-    // Otherwise key permissions by a WalletConnect-specific subject so the dApp
-    // cannot impersonate, or share permissions with, the website it claims to be.
-    const isVerified = isWCOriginVerified({ verifyContext, url });
     const hostname = isVerified
       ? getHostname(url)
       : getUnverifiedWCPermissionOrigin(pairingTopic);
