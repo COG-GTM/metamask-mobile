@@ -1,6 +1,6 @@
+/* eslint-disable @typescript-eslint/no-shadow, @typescript-eslint/no-unused-vars, @typescript-eslint/prefer-optional-chain -- kept unchanged from the JS implementation */
 import React, { PureComponent } from 'react';
 import { StyleSheet, View } from 'react-native';
-import PropTypes from 'prop-types';
 import AnimatedTransactionModal from '../../../../../../UI/AnimatedTransactionModal';
 import TransactionReview from '../../../components/TransactionReview';
 import {
@@ -12,7 +12,9 @@ import {
 import { isValidAddress, addHexPrefix } from 'ethereumjs-util';
 import BN from 'bnjs4';
 import { strings } from '../../../../../../../../locales/i18n';
-import { connect } from 'react-redux';
+import { connect, type ConnectedProps } from 'react-redux';
+import type { Dispatch } from 'redux';
+import type { RootState } from '../../../../../../../reducers';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import {
   generateTransferData,
@@ -22,7 +24,10 @@ import {
   parseTransactionEIP1559,
   parseTransactionLegacy,
 } from '../../../../../../../util/transactions';
-import { setTransactionObject } from '../../../../../../../actions/transaction';
+import {
+  setTransactionObject,
+  type TransactionObject,
+} from '../../../../../../../actions/transaction';
 import Engine from '../../../../../../../core/Engine';
 import collectiblesTransferInformation from '../../../../../../../util/collectibles-transfer';
 import { safeToChecksumAddress } from '../../../../../../../util/address';
@@ -47,7 +52,10 @@ import { selectContractBalances } from '../../../../../../../selectors/tokenBala
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../../../../selectors/accountsController';
 import { selectGasFeeEstimates } from '../../../../../../../selectors/confirmTransaction';
 import { selectGasFeeControllerEstimateType } from '../../../../../../../selectors/gasFeeController';
-import { selectNativeCurrencyByChainId, selectProviderTypeByChainId } from '../../../../../../../selectors/networkController';
+import {
+  selectNativeCurrencyByChainId,
+  selectProviderTypeByChainId,
+} from '../../../../../../../selectors/networkController';
 
 const EDIT = 'edit';
 const REVIEW = 'review';
@@ -59,78 +67,113 @@ const styles = StyleSheet.create({
   },
 });
 
+interface GasDataRecord {
+  totalHex?: string;
+  totalMaxHex?: string;
+  suggestedGasLimit?: string;
+  suggestedGasLimitHex?: string;
+  suggestedGasPrice?: string;
+  suggestedGasPriceHex?: string;
+  suggestedMaxFeePerGas?: string;
+  transactionFee?: string;
+  transactionFeeFiat?: string;
+  error?: string;
+  renderableGasFeeMinNative?: string;
+  renderableGasFeeMinConversion?: string;
+  renderableGasFeeMaxNative?: string;
+  renderableGasFeeMaxConversion?: string;
+  renderableMaxPriorityFeeNative?: string;
+  renderableMaxPriorityFeeConversion?: string;
+  renderableMaxFeePerGasNative?: string;
+  renderableMaxFeePerGasConversion?: string;
+  timeEstimate?: string;
+  timeEstimateColor?: string;
+  timeEstimateId?: string;
+  [key: string]: unknown;
+}
+
+interface LegacyGasObject {
+  legacyGasLimit?: string;
+  suggestedGasPrice?: string;
+}
+
+interface TransactionEditorOwnProps {
+  /**
+   * Current mode this transaction editor is in
+   */
+  mode?: string;
+  /**
+   * Callback triggered when this transaction is cancelled
+   */
+  onCancel?: () => void;
+  /**
+   * Callback triggered when this transaction is confirmed
+   */
+  onConfirm?: (gasData: {
+    gasEstimateType: string;
+    EIP1559GasData: Record<string, unknown>;
+    gasSelected?: string | null;
+  }) => void;
+  /**
+   * Called when a user changes modes
+   */
+  onModeChange?: (mode: string) => void;
+  /**
+   * Whether the transaction was confirmed or not
+   */
+  transactionConfirmed?: boolean;
+  /**
+   * Whether was prompted from approval
+   */
+  promptedFromApproval?: boolean;
+  /**
+   * Whether the dApp transaction modal is visible
+   */
+  dappTransactionModalVisible?: boolean;
+}
+
+type TransactionEditorProps = TransactionEditorOwnProps &
+  ConnectedProps<typeof connector>;
+
+interface TransactionEditorState {
+  toFocused: boolean;
+  ensRecipient?: string;
+  ready: boolean;
+  error: boolean | string | undefined;
+  data?: string;
+  amountError: string | boolean | undefined;
+  toAddressError: string;
+  over: boolean;
+  gasSelected: string | null | undefined;
+  gasSelectedTemp: string | null | undefined;
+  EIP1559GasData: GasDataRecord;
+  EIP1559GasDataTemp: GasDataRecord;
+  LegacyGasData: GasDataRecord;
+  LegacyGasDataTemp: GasDataRecord;
+  legacyGasObject: LegacyGasObject;
+  legacyGasTransaction: GasDataRecord;
+  suggestedMaxFeePerGas?: string;
+  dappSuggestedGasPrice?: string | null;
+  dappSuggestedEIP1559Gas?: {
+    maxFeePerGas?: string;
+    maxPriorityFeePerGas?: string;
+  } | null;
+  pollToken?: string;
+  stopUpdateGas?: boolean;
+  advancedGasInserted?: boolean;
+  animateOnChange?: boolean;
+  isAnimating?: boolean;
+  selectedOption?: string;
+}
+
 /**
  * PureComponent that supports editing and reviewing a transaction
  */
-class TransactionEditor extends PureComponent {
-  static propTypes = {
-    /**
-     * List of accounts from the AccountTrackerController
-     */
-    accounts: PropTypes.object,
-    /**
-     * Current mode this transaction editor is in
-     */
-    mode: PropTypes.oneOf([EDIT, REVIEW]),
-    /**
-     * Callback triggered when this transaction is cancelled
-     */
-    onCancel: PropTypes.func,
-    /**
-     * Callback triggered when this transaction is confirmed
-     */
-    onConfirm: PropTypes.func,
-    /**
-     * Called when a user changes modes
-     */
-    onModeChange: PropTypes.func,
-    /**
-     * Transaction object associated with this transaction
-     */
-    transaction: PropTypes.object,
-    /**
-     * Whether the transaction was confirmed or not
-     */
-    transactionConfirmed: PropTypes.bool,
-    /**
-     * Object containing accounts balances
-     */
-    contractBalances: PropTypes.object,
-    /**
-     * String containing the selected address
-     */
-    selectedAddress: PropTypes.string,
-    /**
-     * Action that sets transaction attributes from object to a transaction
-     */
-    setTransactionObject: PropTypes.func.isRequired,
-    /**
-     * Whether was prompted from approval
-     */
-    promptedFromApproval: PropTypes.bool,
-    /**
-     * Current selected ticker
-     */
-    ticker: PropTypes.string,
-    /**
-     * Estimate type returned by the gas fee controller, can be market-fee, legacy or eth_gasPrice
-     */
-    gasEstimateType: PropTypes.string,
-    /**
-     * Gas fee estimates returned by the gas fee controller
-     */
-    gasFeeEstimates: PropTypes.object,
-    /**
-     * ETH or fiat, depending on user setting
-     */
-    primaryCurrency: PropTypes.string,
-    /**
-     * ID of the associated chain
-     */
-    chainId: PropTypes.string,
-  };
-
-  state = {
+class TransactionEditor extends PureComponent<
+  TransactionEditorProps,
+  TransactionEditorState
+> {
+  state: TransactionEditorState = {
     toFocused: false,
     ensRecipient: undefined,
     ready: false,
@@ -151,7 +194,7 @@ class TransactionEditor extends PureComponent {
     suggestedMaxFeePerGas: undefined,
   };
 
-  computeGasEstimates = async (gasEstimateTypeChanged) => {
+  computeGasEstimates = async (gasEstimateTypeChanged: boolean) => {
     const {
       transaction,
       gasEstimateType,
@@ -190,8 +233,12 @@ class TransactionEditor extends PureComponent {
         };
         initialGasTemp = initialGas;
       } else {
-        initialGas = gasFeeEstimates[gasSelected];
-        initialGasTemp = gasFeeEstimates[gasSelectedTemp];
+        initialGas = (gasFeeEstimates as Record<string, GasDataRecord>)[
+          gasSelected as string
+        ];
+        initialGasTemp = (gasFeeEstimates as Record<string, GasDataRecord>)[
+          gasSelectedTemp as string
+        ];
       }
 
       const suggestedGasLimit = fromWei(transaction.gas, 'wei');
@@ -234,12 +281,14 @@ class TransactionEditor extends PureComponent {
       );
     } else if (this.props.gasEstimateType !== GAS_ESTIMATE_TYPES.NONE) {
       const suggestedGasLimit = fromWei(transaction.gas, 'wei');
-      const getGas = (selected) =>
+      const getGas = (selected: string | null | undefined) =>
         dappSuggestedGasPrice
           ? fromWei(dappSuggestedGasPrice, 'gwei')
           : gasEstimateType === GAS_ESTIMATE_TYPES.LEGACY
-            ? this.props.gasFeeEstimates[selected]
-            : this.props.gasFeeEstimates.gasPrice;
+          ? (this.props.gasFeeEstimates as Record<string, string>)[
+              selected as string
+            ]
+          : (this.props.gasFeeEstimates as { gasPrice?: string }).gasPrice;
 
       const LegacyGasData = this.parseTransactionDataLegacy(
         {
@@ -252,7 +301,9 @@ class TransactionEditor extends PureComponent {
       handleGasFeeSelection(
         hexToBN(LegacyGasData.suggestedGasLimitHex),
         hexToBN(LegacyGasData.suggestedGasPriceHex),
-        setTransactionObject,
+        setTransactionObject as unknown as Parameters<
+          typeof handleGasFeeSelection
+        >[2],
       );
 
       let LegacyGasDataTemp;
@@ -305,7 +356,13 @@ class TransactionEditor extends PureComponent {
     const hasEIP1559Gas =
       Boolean(transaction.maxFeePerGas) &&
       Boolean(transaction.maxPriorityFeePerGas);
-    if (!hasGasLimit) handleGetGasLimit(transaction, setTransactionObject);
+    if (!hasGasLimit)
+      handleGetGasLimit(
+        transaction,
+        setTransactionObject as unknown as Parameters<
+          typeof handleGetGasLimit
+        >[1],
+      );
 
     if (!hasGasPrice && !hasEIP1559Gas) {
       this.startPolling();
@@ -337,7 +394,10 @@ class TransactionEditor extends PureComponent {
     }
   };
 
-  parseTransactionDataEIP1559 = (gasFee, options) => {
+  parseTransactionDataEIP1559 = (
+    gasFee: GasDataRecord,
+    options?: { onlyGas?: boolean },
+  ) => {
     const { ticker } = this.props;
 
     const parsedTransactionEIP1559 = parseTransactionEIP1559(
@@ -346,11 +406,13 @@ class TransactionEditor extends PureComponent {
         nativeCurrency: ticker,
         selectedGasFee: {
           ...gasFee,
-          estimatedBaseFee: this.props.gasFeeEstimates.estimatedBaseFee,
+          estimatedBaseFee: (
+            this.props.gasFeeEstimates as { estimatedBaseFee?: string }
+          ).estimatedBaseFee,
         },
-      },
+      } as unknown as Parameters<typeof parseTransactionEIP1559>[0],
       { onlyGas: true },
-    );
+    ) as GasDataRecord;
 
     parsedTransactionEIP1559.error = this.validateTotal(
       parsedTransactionEIP1559.totalMaxHex,
@@ -359,7 +421,10 @@ class TransactionEditor extends PureComponent {
     return parsedTransactionEIP1559;
   };
 
-  parseTransactionDataLegacy = (gasFee, options) => {
+  parseTransactionDataLegacy = (
+    gasFee: GasDataRecord,
+    options?: { onlyGas?: boolean },
+  ) => {
     const { ticker } = this.props;
 
     const parsedTransactionLegacy = parseTransactionLegacy(
@@ -367,9 +432,9 @@ class TransactionEditor extends PureComponent {
         ...this.props,
         nativeCurrency: ticker,
         selectedGasFee: gasFee,
-      },
+      } as unknown as Parameters<typeof parseTransactionLegacy>[0],
       { onlyGas: true },
-    );
+    ) as unknown as GasDataRecord;
 
     parsedTransactionLegacy.error = this.validateTotal(
       parsedTransactionLegacy.totalHex,
@@ -378,7 +443,7 @@ class TransactionEditor extends PureComponent {
     return parsedTransactionLegacy;
   };
 
-  componentDidUpdate = (prevProps) => {
+  componentDidUpdate = (prevProps: TransactionEditorProps) => {
     const { transaction } = this.props;
     if (transaction.data !== prevProps.transaction.data) {
       this.handleUpdateData(transaction.data);
@@ -413,6 +478,7 @@ class TransactionEditor extends PureComponent {
 
   componentWillUnmount = () => {
     const { GasFeeController } = Engine.context;
+    // @ts-expect-error -- pollToken argument is passed as in the JS implementation
     GasFeeController.stopPolling(this.state.pollToken);
   };
 
@@ -442,7 +508,7 @@ class TransactionEditor extends PureComponent {
    * @param {object} amount - BN object containing transaction amount
    * @param {bool} mounting - Whether the view is mounting, in that case it should use the gas from transaction state
    */
-  handleUpdateAmount = async (amount, mounting = false) => {
+  handleUpdateAmount = async (amount: string, mounting = false) => {
     const {
       transaction: { to, data, assetType, gas: gasLimit },
       transaction,
@@ -472,7 +538,7 @@ class TransactionEditor extends PureComponent {
    *
    * @param {string} readableValue - String containing the readable value
    */
-  handleUpdateReadableValue = (readableValue) => {
+  handleUpdateReadableValue = (readableValue: string) => {
     this.props.setTransactionObject({ readableValue });
   };
 
@@ -481,7 +547,7 @@ class TransactionEditor extends PureComponent {
    *
    * @param {string} data - String containing new data
    */
-  handleUpdateData = async (data) => {
+  handleUpdateData = async (data: string) => {
     const { transaction } = this.props;
     const { gas } = await estimateGas({ data }, transaction);
     this.setState({ data });
@@ -494,7 +560,11 @@ class TransactionEditor extends PureComponent {
    * @param {object} opts? - Optional object to customize data generation, containing selectedAsset, value and to
    * @returns {object} - Object containing data and gas, according to new generated data
    */
-  handleDataGeneration = async (opts) => {
+  handleDataGeneration = async (opts: {
+    selectedAsset?: { address: string; tokenId?: string };
+    value?: string;
+    to?: string;
+  }) => {
     const {
       transaction: { from },
       transaction,
@@ -517,9 +587,9 @@ class TransactionEditor extends PureComponent {
         const tokenAmountToSend = selectedAsset && value && value.toString(16);
         return to && tokenAmountToSend
           ? generateTransferData('transfer', {
-            toAddress: to,
-            amount: tokenAmountToSend,
-          })
+              toAddress: to,
+              amount: tokenAmountToSend,
+            })
           : undefined;
       },
       ERC721: () => {
@@ -558,7 +628,7 @@ class TransactionEditor extends PureComponent {
     return { data, gas };
   };
 
-  validateTotal = (totalGas) => {
+  validateTotal = (totalGas?: string) => {
     let error = '';
     const {
       ticker,
@@ -618,10 +688,14 @@ class TransactionEditor extends PureComponent {
         this.handleUpdateData(addHexPrefix(data));
       }
     }
+    // @ts-expect-error -- onModeChange is always provided by Approval
     this.props?.onModeChange(REVIEW);
   };
 
-  validate = async (EIP1559GasData, LegacyGasData) => {
+  validate = async (
+    EIP1559GasData?: GasDataRecord,
+    LegacyGasData?: GasDataRecord,
+  ) => {
     const {
       transaction: {
         assetType,
@@ -634,15 +708,15 @@ class TransactionEditor extends PureComponent {
 
     const totalError = this.validateTotal(
       EIP1559GasData?.totalMaxHex ||
-      this.state.EIP1559GasData.totalMaxHex ||
-      LegacyGasData?.totalHex ||
-      this.state.LegacyGasData.totalHex,
+        this.state.EIP1559GasData.totalMaxHex ||
+        LegacyGasData?.totalHex ||
+        this.state.LegacyGasData.totalHex,
     );
     const amountError = await validateAmount(
       assetType,
       address,
       tokenId,
-      selectedAddress,
+      selectedAddress as string,
       transaction,
       contractBalances,
       false,
@@ -656,7 +730,10 @@ class TransactionEditor extends PureComponent {
     return totalError || amountError || toAddressError;
   };
 
-  calculateTempGasFee = (gas, selected) => {
+  calculateTempGasFee = (
+    gas: GasDataRecord,
+    selected: string | null | undefined,
+  ) => {
     const { transaction } = this.props;
     if (selected && gas) {
       gas.suggestedGasLimit = fromWei(transaction.gas, 'wei');
@@ -671,7 +748,7 @@ class TransactionEditor extends PureComponent {
     });
   };
 
-  saveGasEdition = (gasSelected) => {
+  saveGasEdition = (gasSelected?: string | null) => {
     const { gasEstimateType, setTransactionObject } = this.props;
     const { LegacyGasDataTemp } = this.state;
 
@@ -679,7 +756,9 @@ class TransactionEditor extends PureComponent {
       handleGasFeeSelection(
         hexToBN(LegacyGasDataTemp.suggestedGasLimitHex),
         hexToBN(LegacyGasDataTemp.suggestedGasPriceHex),
-        setTransactionObject,
+        setTransactionObject as unknown as Parameters<
+          typeof handleGasFeeSelection
+        >[2],
       );
     }
 
@@ -698,11 +777,14 @@ class TransactionEditor extends PureComponent {
     );
   };
 
-  calculateTotalGasValue = (totalHex) => fromWei(totalHex);
+  calculateTotalGasValue = (totalHex: string) => fromWei(totalHex);
 
   updateEIP1559GasDataFromLegacyTransaction = ({
     legacyGasTransaction,
     totalGasValue,
+  }: {
+    legacyGasTransaction: GasDataRecord;
+    totalGasValue: string;
   }) => ({
     // These values are updated to EIP1559GasData to reflect the gas values on the review UI
     suggestedGasLimit: legacyGasTransaction.suggestedGasLimit,
@@ -725,7 +807,10 @@ class TransactionEditor extends PureComponent {
       legacyGasTransaction?.suggestedGasPriceHex,
   });
 
-  saveGasEditionLegacy = (legacyGasTransaction, legacyGasObject) => {
+  saveGasEditionLegacy = (
+    legacyGasTransaction: GasDataRecord,
+    legacyGasObject: LegacyGasObject,
+  ) => {
     const { setTransactionObject, gasEstimateType } = this.props;
     const totalHex = legacyGasTransaction?.totalHex;
     legacyGasTransaction.error = this.validateTotal(totalHex);
@@ -733,7 +818,9 @@ class TransactionEditor extends PureComponent {
     handleGasFeeSelection(
       hexToBN(legacyGasTransaction.suggestedGasLimitHex),
       hexToBN(legacyGasTransaction.suggestedGasPriceHex),
-      setTransactionObject,
+      setTransactionObject as unknown as Parameters<
+        typeof handleGasFeeSelection
+      >[2],
     );
 
     this.setState({
@@ -744,7 +831,7 @@ class TransactionEditor extends PureComponent {
 
     // conditionally save to EIP1559GasData when gasEstimateType === GAS_ESTIMATE_TYPES.FEE_MARKET
     if (gasEstimateType === GAS_ESTIMATE_TYPES.FEE_MARKET) {
-      const totalGasValue = this.calculateTotalGasValue(totalHex);
+      const totalGasValue = this.calculateTotalGasValue(totalHex as string);
       const get1559TransactionData =
         this.updateEIP1559GasDataFromLegacyTransaction({
           legacyGasTransaction,
@@ -853,12 +940,13 @@ class TransactionEditor extends PureComponent {
               ready={ready}
               review={this.review}
             >
+              {/* @ts-expect-error -- animate and generateTransform are injected by AnimatedTransactionModal */}
               <TransactionReview
                 onCancel={this.onCancel}
                 onConfirm={this.onConfirm}
                 ready={ready}
                 error={error}
-                gasSelected={gasSelected}
+                gasSelected={gasSelected as string | undefined}
                 transactionConfirmed={transactionConfirmed}
                 over={over}
                 gasEstimateType={gasEstimateType}
@@ -884,6 +972,7 @@ class TransactionEditor extends PureComponent {
 
         {mode !== 'review' &&
           (showLegacyGasEditModal ? (
+            // @ts-expect-error -- onlyGas is not passed, as in the JS implementation
             <EditGasFeeLegacy
               animateOnChange={animateOnChange}
               view={'Transaction'}
@@ -908,9 +997,13 @@ class TransactionEditor extends PureComponent {
             />
           ) : (
             <EditGasFee1559
-              selected={gasSelected}
+              selected={gasSelected as string | undefined}
               gasFee={EIP1559GasDataTemp}
-              gasOptions={gasFeeEstimates}
+              gasOptions={
+                gasFeeEstimates as React.ComponentProps<
+                  typeof EditGasFee1559
+                >['gasOptions']
+              }
               onChange={this.calculateTempGasFee}
               gasFeeNative={EIP1559GasDataTemp.renderableGasFeeMinNative}
               gasFeeConversion={
@@ -945,17 +1038,20 @@ class TransactionEditor extends PureComponent {
               }
               warning={this.renderWarning()}
               error={EIP1559GasDataTemp.error}
+              // @ts-expect-error -- over is not an EditGasFee1559 prop; kept as in the JS implementation
               over={over}
               onUpdatingValuesStart={this.onUpdatingValuesStart}
               onUpdatingValuesEnd={this.onUpdatingValuesEnd}
               animateOnChange={animateOnChange}
               isAnimating={isAnimating}
               view={'Transaction'}
-              analyticsParams={getGasAnalyticsParams(
-                transaction,
-                '',
-                gasEstimateType,
-              )}
+              analyticsParams={
+                getGasAnalyticsParams(
+                  transaction,
+                  '',
+                  gasEstimateType,
+                ) as Record<string, unknown>
+              }
             />
           ))}
       </React.Fragment>
@@ -963,7 +1059,7 @@ class TransactionEditor extends PureComponent {
   };
 }
 
-const mapStateToProps = (state) => {
+const mapStateToProps = (state: RootState) => {
   const transaction = getNormalizedTxState(state);
   const chainId = transaction?.chainId;
 
@@ -984,9 +1080,11 @@ const mapStateToProps = (state) => {
   };
 };
 
-const mapDispatchToProps = (dispatch) => ({
-  setTransactionObject: (transaction) =>
+const mapDispatchToProps = (dispatch: Dispatch) => ({
+  setTransactionObject: (transaction: TransactionObject) =>
     dispatch(setTransactionObject(transaction)),
 });
 
-export default connect(mapStateToProps, mapDispatchToProps)(TransactionEditor);
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export default connector(TransactionEditor);

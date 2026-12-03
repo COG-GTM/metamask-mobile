@@ -1,5 +1,5 @@
+/* eslint-disable @typescript-eslint/no-shadow -- kept unchanged from the JS implementation */
 import React from 'react';
-import PropTypes from 'prop-types';
 import { StyleSheet, View, Text, InteractionManager } from 'react-native';
 import URL from 'url-parse';
 import { useSelector } from 'react-redux';
@@ -13,6 +13,7 @@ import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 
 import useTokenBalance from '../../../../../hooks/useTokenBalance';
 import { useTheme } from '../../../../../../util/theme';
+import type { Colors } from '../../../../../../util/theme/models';
 import NotificationManager from '../../../../../../core/NotificationManager';
 import { selectEvmChainId } from '../../../../../../selectors/networkController';
 import ApproveTransactionHeader from '../ApproveTransactionHeader';
@@ -23,7 +24,7 @@ import { getDecimalChainId } from '../../../../../../util/networks';
 import { useMetrics } from '../../../../../../components/hooks/useMetrics';
 import Logger from '../../../../../../util/Logger';
 
-const createStyles = (colors) =>
+const createStyles = (colors: Colors) =>
   StyleSheet.create({
     root: {
       backgroundColor: colors.background.default,
@@ -96,18 +97,49 @@ const createStyles = (colors) =>
     },
   });
 
+interface SuggestedAsset {
+  address: string;
+  symbol: string;
+  decimals: number;
+  standard?: string;
+  image?: string;
+  name?: string;
+}
+
+interface WatchAssetRequestProps {
+  /**
+   * Callback triggered when this message signature is rejected
+   */
+  onCancel?: () => void;
+  /**
+   * Callback triggered when this message signature is approved
+   */
+  onConfirm?: () => unknown;
+  /**
+   * Token object
+   */
+  suggestedAssetMeta: { asset: SuggestedAsset; interactingAddress?: string };
+  /**
+   * Object containing current page title, url, and icon href
+   */
+  currentPageInformation?: { url?: string; title?: string; icon?: string };
+}
+
 const WatchAssetRequest = ({
   suggestedAssetMeta,
   currentPageInformation,
   onCancel,
   onConfirm,
-}) => {
+}: WatchAssetRequestProps) => {
   const { asset, interactingAddress } = suggestedAssetMeta;
   // TODO - Once TokensController is updated, interactingAddress should always be defined
   const { colors } = useTheme();
   const { trackEvent, createEventBuilder } = useMetrics();
   const styles = createStyles(colors);
-  const [balance, , error] = useTokenBalance(asset.address, interactingAddress);
+  const [balance, , error] = useTokenBalance(
+    asset.address,
+    interactingAddress as string,
+  );
   const chainId = useSelector(selectEvmChainId);
   const balanceWithSymbol = error
     ? strings('transaction.failed')
@@ -117,7 +149,7 @@ const WatchAssetRequest = ({
 
   const getTokenAddedAnalyticsParams = () => {
     try {
-      const url = new URL(currentPageInformation?.url);
+      const url = new URL(currentPageInformation?.url as string);
 
       return {
         token_address: asset?.address,
@@ -127,13 +159,16 @@ const WatchAssetRequest = ({
         source: 'Dapp suggested (watchAsset)',
       };
     } catch (error) {
-      Logger.error(error, 'WatchAssetRequest.getTokenAddedAnalyticsParams');
+      Logger.error(
+        error as Error,
+        'WatchAssetRequest.getTokenAddedAnalyticsParams',
+      );
       return undefined;
     }
   };
 
   const onConfirmPress = async () => {
-    await onConfirm();
+    await (onConfirm as () => unknown)();
     InteractionManager.runAfterInteractions(() => {
       const analyticsParams = getTokenAddedAnalyticsParams();
 
@@ -163,8 +198,8 @@ const WatchAssetRequest = ({
       <View style={styles.approveTransactionHeaderWrapper}>
         <ApproveTransactionHeader
           origin={currentPageInformation?.url}
-          url={activeTabUrl}
-          from={suggestedAssetMeta.interactingAddress}
+          url={activeTabUrl as string}
+          from={suggestedAssetMeta.interactingAddress as string}
           asset={{
             address,
             symbol,
@@ -174,8 +209,16 @@ const WatchAssetRequest = ({
           dontWatchAsset
         />
       </View>
+      {/* titleWrapper and this.cancelSignature are undefined; kept unchanged from the JS implementation */}
+      {/* @ts-expect-error -- titleWrapper is not defined in createStyles */}
       <View style={styles.titleWrapper}>
-        <Text style={styles.title} onPress={this.cancelSignature}>
+        <Text
+          style={styles.title}
+          onPress={
+            (this as unknown as { cancelSignature?: () => void })
+              .cancelSignature
+          }
+        >
           {strings('watch_asset_request.title')}
         </Text>
       </View>
@@ -228,25 +271,6 @@ const WatchAssetRequest = ({
       </ActionView>
     </View>
   );
-};
-
-WatchAssetRequest.propTypes = {
-  /**
-   * Callback triggered when this message signature is rejected
-   */
-  onCancel: PropTypes.func,
-  /**
-   * Callback triggered when this message signature is approved
-   */
-  onConfirm: PropTypes.func,
-  /**
-   * Token object
-   */
-  suggestedAssetMeta: PropTypes.object,
-  /**
-   * Object containing current page title, url, and icon href
-   */
-  currentPageInformation: PropTypes.object,
 };
 
 export default WatchAssetRequest;

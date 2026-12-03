@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-shadow, @typescript-eslint/no-unused-vars, @typescript-eslint/prefer-optional-chain -- kept unchanged from the JS implementation */
 import React, { PureComponent } from 'react';
 import { fontStyles } from '../../../../../../styles/common';
 import {
@@ -11,7 +12,13 @@ import {
   InteractionManager,
   ScrollView,
 } from 'react-native';
-import { connect } from 'react-redux';
+import { connect, type ConnectedProps } from 'react-redux';
+import type { Dispatch } from 'redux';
+import type { ParamListBase } from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
+import type { RootState } from '../../../../../../reducers';
+import type { IWithMetricsAwarenessProps } from '../../../../../../components/hooks/useMetrics/withMetricsAwareness.types';
+import type { Theme } from '../../../../../../util/theme/models';
 import {
   setSelectedAsset,
   prepareTransaction,
@@ -21,11 +28,11 @@ import {
 } from '../../../../../../actions/transaction';
 import { getSendFlowTitle } from '../../../../../UI/Navbar';
 import StyledButton from '../../../../../UI/StyledButton';
-import PropTypes from 'prop-types';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Modal from 'react-native-modal';
 import TokenImage from '../../../../../UI/TokenImage';
+import type { TokenI } from '../../../../../UI/Tokens/types';
 import {
   renderFromTokenMinimalUnit,
   balanceToFiat,
@@ -52,7 +59,12 @@ import {
   getEther,
   calculateEIP1559GasFeeHexes,
 } from '../../../../../../util/transactions';
-import { GAS_ESTIMATE_TYPES } from '@metamask/gas-fee-controller';
+import {
+  GAS_ESTIMATE_TYPES,
+  type GasFeeEstimates,
+  type LegacyGasPriceEstimate,
+  type EthGasPriceEstimate,
+} from '@metamask/gas-fee-controller';
 import { BNToHex } from '@metamask/controller-utils';
 import ErrorMessage from '../ErrorMessage';
 import { getGasLimit } from '../../../../../../util/custom-gas';
@@ -113,7 +125,7 @@ import { MMM_ORIGIN } from '../../../constants/confirmations';
 
 const KEYBOARD_OFFSET = Device.isSmallDevice() ? 80 : 120;
 
-const createStyles = (colors) =>
+const createStyles = (colors: Theme['colors']) =>
   StyleSheet.create({
     wrapper: {
       flex: 1,
@@ -378,131 +390,52 @@ const createStyles = (colors) =>
 /**
  * View that wraps the wraps the "Send" screen
  */
-class Amount extends PureComponent {
-  static propTypes = {
-    /**
-     * Map of accounts to information objects including balances
-     */
-    accounts: PropTypes.object,
-    /**
-     * Array of collectible objects
-     */
-    collectibles: PropTypes.array,
-    /**
-     * An array that represents the user collectible contracts
-     */
-    collectibleContracts: PropTypes.array,
-    /**
-     * Object containing token balances in the format address => balance
-     */
-    contractBalances: PropTypes.object,
-    /**
-     * ETH to current currency conversion rate
-     */
-    conversionRate: PropTypes.number,
-    /**
-     * Currency code of the currently-active currency
-     */
-    currentCurrency: PropTypes.string,
-    /**
-     * Object containing token exchange rates in the format address => exchangeRate
-     */
-    contractExchangeRates: PropTypes.object,
-    /**
-     * Object that represents the navigator
-     */
-    navigation: PropTypes.object,
-    /**
-     * Object that contains navigation props
-     */
-    route: PropTypes.object,
-    /**
-     * A string that represents the selected address
-     */
-    selectedAddress: PropTypes.string,
-    /**
-     * An array that represents the user tokens
-     */
-    tokens: PropTypes.array,
-    /**
-     * Current provider ticker
-     */
-    ticker: PropTypes.string,
-    /**
-     * Set selected in transaction state
-     */
-    setSelectedAsset: PropTypes.func,
-    /**
-     * Set transaction object to be sent
-     */
-    prepareTransaction: PropTypes.func,
-    /**
-     * Primary currency, either ETH or Fiat
-     */
-    primaryCurrency: PropTypes.string,
-    /**
-     * Selected asset from current transaction state
-     */
-    selectedAsset: PropTypes.object,
-    /**
-     * Current transaction state
-     */
-    transactionState: PropTypes.object,
-    /**
-     * Network provider type as mainnet
-     */
-    providerType: PropTypes.string,
-    /**
-     * function to call when the 'Next' button is clicked
-     */
-    onConfirm: PropTypes.func,
-    /**
-     * Indicates whether the current transaction is a deep link transaction
-     */
-    isPaymentRequest: PropTypes.bool,
-    /**
-     * Resets transaction state
-     */
-    resetTransaction: PropTypes.func,
-    /**
-     * Boolean that indicates if the network supports buy
-     */
-    isNetworkBuyNativeTokenSupported: PropTypes.bool,
-    /**
-     * Boolean that indicates if the swap is live
-     */
-    swapsIsLive: PropTypes.bool,
-    /**
-     * String that indicates the current chain id
-     */
-    globalChainId: PropTypes.string,
-    /**
-     * Metrics injected by withMetricsAwareness HOC
-     */
-    metrics: PropTypes.object,
-    /**
-     * Gas fee estimates for the transaction.
-     */
-    gasFeeEstimates: PropTypes.object,
-    /**
-     * Type of gas fee estimate provided by the gas fee controller.
-     */
-    gasEstimateType: PropTypes.string,
-    /**
-     * Function that sets the max value mode
-     */
-    setMaxValueMode: PropTypes.func,
-    /**
-     * Network client id
-     */
-    globalNetworkClientId: PropTypes.string,
-    /**
-     * Boolean that indicates if the redesigned transfer confirmation is enabled
-     */
-    isRedesignedTransferConfirmationEnabled: PropTypes.bool,
-  };
+type WeiBN = ReturnType<typeof hexToBN>;
 
-  state = {
+type AssetLike = TokenI & {
+  tokenId?: string;
+  standard?: string;
+};
+
+interface AmountOwnProps {
+  /**
+   * Object that represents the navigator
+   */
+  navigation: StackNavigationProp<ParamListBase>;
+  /**
+   * Object that contains navigation props
+   */
+  route?: { params?: Record<string, unknown> };
+  /**
+   * Transaction state passed by the parent, falls back to the redux transaction
+   */
+  transaction?: RootState['transaction'];
+  /**
+   * Callback when amount is confirmed
+   */
+  onConfirm?: () => void;
+}
+
+type AmountProps = AmountOwnProps &
+  IWithMetricsAwarenessProps &
+  ConnectedProps<typeof connector>;
+
+interface AmountState {
+  amountError?: string;
+  inputValue?: string;
+  inputValueConversion?: string;
+  renderableInputValueConversion?: string;
+  assetsModalVisible: boolean;
+  internalPrimaryCurrencyIsCrypto: boolean;
+  estimatedTotalGas?: WeiBN;
+  maxFiatInput?: string | false;
+  currentBalance?: string;
+  hasExchangeRate: boolean;
+  isRedesignedTransferTransactionLoading: boolean;
+}
+
+class Amount extends PureComponent<AmountProps, AmountState> {
+  state: AmountState = {
     amountError: undefined,
     inputValue: undefined,
     inputValueConversion: undefined,
@@ -514,18 +447,18 @@ class Amount extends PureComponent {
     isRedesignedTransferTransactionLoading: false,
   };
 
-  amountInput = React.createRef();
-  tokens = [];
-  collectibles = [];
+  amountInput = React.createRef<TextInput>();
+  tokens: AssetLike[] = [];
+  collectibles: AssetLike[] = [];
 
   updateNavBar = () => {
     const { navigation, route, resetTransaction } = this.props;
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     navigation.setOptions(
       getSendFlowTitle(
         'send.amount',
         navigation,
-        route,
+        route as Parameters<typeof getSendFlowTitle>[2],
         colors,
         resetTransaction,
       ),
@@ -548,7 +481,7 @@ class Amount extends PureComponent {
     this.updateNavBar();
     navigation.setParams({ providerType, isPaymentRequest });
 
-    this.tokens = [getEther(ticker), ...tokens];
+    this.tokens = [getEther(ticker), ...tokens] as unknown as AssetLike[];
     this.collectibles = this.processCollectibles();
     // Wait until navigation finishes to focus
     InteractionManager.runAfterInteractions(() =>
@@ -560,10 +493,11 @@ class Amount extends PureComponent {
     const [gas] = await Promise.all([this.estimateGasLimit()]);
 
     if (gasEstimateType === GAS_ESTIMATE_TYPES.FEE_MARKET) {
-      const mediumGasFeeEstimates =
-        gasFeeEstimates[AppConstants.GAS_OPTIONS.MEDIUM];
+      const mediumGasFeeEstimates = (gasFeeEstimates as GasFeeEstimates)[
+        AppConstants.GAS_OPTIONS.MEDIUM
+      ];
       const estimatedBaseFeeHex = decGWEIToHexWEI(
-        gasFeeEstimates.estimatedBaseFee,
+        (gasFeeEstimates as GasFeeEstimates).estimatedBaseFee,
       );
       const suggestedMaxPriorityFeePerGasHex = decGWEIToHexWEI(
         mediumGasFeeEstimates.suggestedMaxPriorityFeePerGas,
@@ -571,7 +505,9 @@ class Amount extends PureComponent {
       const suggestedMaxFeePerGasHex = decGWEIToHexWEI(
         mediumGasFeeEstimates.suggestedMaxFeePerGas,
       );
-      const gasLimitHex = BNToHex(gas);
+      const gasLimitHex = BNToHex(
+        gas as unknown as Parameters<typeof BNToHex>[0],
+      );
       const gasHexes = calculateEIP1559GasFeeHexes({
         gasLimitHex,
         estimatedBaseFeeHex,
@@ -583,11 +519,17 @@ class Amount extends PureComponent {
       });
     } else if (gasEstimateType === GAS_ESTIMATE_TYPES.LEGACY) {
       const gasPrice = hexToBN(
-        decGWEIToHexWEI(gasFeeEstimates[AppConstants.GAS_OPTIONS.MEDIUM]),
+        decGWEIToHexWEI(
+          (gasFeeEstimates as LegacyGasPriceEstimate)[
+            AppConstants.GAS_OPTIONS.MEDIUM
+          ],
+        ),
       );
       this.setState({ estimatedTotalGas: gas.mul(gasPrice) });
     } else {
-      const gasPrice = hexToBN(decGWEIToHexWEI(gasFeeEstimates.gasPrice));
+      const gasPrice = hexToBN(
+        decGWEIToHexWEI((gasFeeEstimates as EthGasPriceEstimate).gasPrice),
+      );
       this.setState({ estimatedTotalGas: gas.mul(gasPrice) });
     }
 
@@ -636,7 +578,11 @@ class Amount extends PureComponent {
       selectedAddress,
     } = this.props;
     try {
-      return await NftController.isNftOwner(selectedAddress, address, tokenId);
+      return await NftController.isNftOwner(
+        selectedAddress as string,
+        address,
+        tokenId,
+      );
     } catch (e) {
       return false;
     }
@@ -669,14 +615,14 @@ class Amount extends PureComponent {
         value = `${renderFromWei(
           fiatNumberToWei(
             handleWeiNumber(maxFiatInput),
-            this.props.conversionRate,
+            this.props.conversionRate as number,
           ),
           18,
         )}`;
       }
     }
     if (value && value.includes(',')) {
-      value = inputValue.replace(',', '.');
+      value = (inputValue as string).replace(',', '.');
     }
 
     value = formatValueToMatchTokenDecimals(value, selectedAsset.decimals);
@@ -696,7 +642,7 @@ class Amount extends PureComponent {
       }
     }
 
-    await this.prepareTransaction(value);
+    await this.prepareTransaction(value as string);
 
     this.props.metrics.trackEvent(
       this.props.metrics
@@ -709,29 +655,29 @@ class Amount extends PureComponent {
     if (onConfirm) {
       onConfirm();
     } else if (isRedesignedTransferConfirmationEnabled) {
-        this.setState({ isRedesignedTransferTransactionLoading: true });
+      this.setState({ isRedesignedTransferTransactionLoading: true });
 
-        const transactionParams = {
-          data: transaction.data,
-          from: transaction.from,
-          to: transaction.to,
-          value:
-            typeof transaction.value === 'string'
-              ? transaction.value
-              : BNToHex(transaction.value),
-        };
+      const transactionParams = {
+        data: transaction.data,
+        from: transaction.from,
+        to: transaction.to,
+        value:
+          typeof transaction.value === 'string'
+            ? transaction.value
+            : BNToHex(transaction.value),
+      };
 
-        await addTransaction(transactionParams, {
-          origin: MMM_ORIGIN,
-          networkClientId: globalNetworkClientId,
-        });
-        this.setState({ isRedesignedTransferTransactionLoading: false });
-        navigation.navigate('SendFlowView', {
-          screen: Routes.STANDALONE_CONFIRMATIONS.TRANSFER,
-        });
-      } else {
-        navigation.navigate(Routes.SEND_FLOW.CONFIRM);
-      }
+      await addTransaction(transactionParams, {
+        origin: MMM_ORIGIN,
+        networkClientId: globalNetworkClientId,
+      });
+      this.setState({ isRedesignedTransferTransactionLoading: false });
+      navigation.navigate('SendFlowView', {
+        screen: Routes.STANDALONE_CONFIRMATIONS.TRANSFER,
+      });
+    } else {
+      navigation.navigate(Routes.SEND_FLOW.CONFIRM);
+    }
   };
 
   getCollectibleTranferTransactionProperties() {
@@ -740,7 +686,11 @@ class Amount extends PureComponent {
       transactionState: { transaction, transactionTo },
     } = this.props;
 
-    const collectibleTransferTransactionProperties = {};
+    const collectibleTransferTransactionProperties: {
+      data?: string;
+      to?: string;
+      value?: string;
+    } = {};
 
     const collectibleTransferInformation =
       collectiblesTransferInformation[selectedAsset.address.toLowerCase()];
@@ -775,7 +725,7 @@ class Amount extends PureComponent {
     return collectibleTransferTransactionProperties;
   }
 
-  prepareTransaction = async (value) => {
+  prepareTransaction = async (value: string) => {
     const {
       prepareTransaction,
       selectedAsset,
@@ -785,7 +735,9 @@ class Amount extends PureComponent {
     if (isNativeToken(selectedAsset)) {
       transaction.data = '0x';
       transaction.to = transactionTo;
-      transaction.value = BNToHex(toWei(value));
+      transaction.value = BNToHex(
+        toWei(value) as unknown as Parameters<typeof BNToHex>[0],
+      );
     } else if (selectedAsset.tokenId) {
       const collectibleTransferTransactionProperties =
         this.getCollectibleTranferTransactionProperties();
@@ -796,7 +748,9 @@ class Amount extends PureComponent {
       const tokenAmount = toTokenMinimalUnit(value, selectedAsset.decimals);
       transaction.data = generateTransferData('transfer', {
         toAddress: transactionTo,
-        amount: BNToHex(tokenAmount),
+        amount: BNToHex(
+          tokenAmount as unknown as Parameters<typeof BNToHex>[0],
+        ),
       });
       transaction.to = selectedAsset.address;
       transaction.value = '0x0';
@@ -810,7 +764,10 @@ class Amount extends PureComponent {
    * @param {string} - Crypto value
    * @returns - Whether there is an error with the amount
    */
-  validateAmount = (inputValue, internalPrimaryCurrencyIsCrypto) => {
+  validateAmount = (
+    inputValue: string | undefined,
+    internalPrimaryCurrencyIsCrypto: boolean,
+  ) => {
     const { accounts, selectedAddress, selectedAsset, contractBalances } =
       this.props;
     const { estimatedTotalGas, inputValueConversion } = this.state;
@@ -823,9 +780,9 @@ class Amount extends PureComponent {
     let weiBalance, weiInput, amountError;
     if (isDecimal(value)) {
       // toWei can throw error if input is not a number: Error: while converting number to string, invalid number value
-      let weiValue = 0;
+      let weiValue: WeiBN | number = 0;
       try {
-        weiValue = toWei(value);
+        weiValue = toWei(value as string);
       } catch (error) {
         amountError = strings('transaction.invalid_amount');
       }
@@ -836,13 +793,17 @@ class Amount extends PureComponent {
 
       if (!amountError) {
         if (isNativeToken(selectedAsset)) {
-          weiBalance = hexToBN(accounts[selectedAddress].balance);
-          weiInput = weiValue.add(estimatedTotalGas);
+          weiBalance = hexToBN(accounts[selectedAddress as string].balance);
+          weiInput = (weiValue as WeiBN).add(estimatedTotalGas as WeiBN);
         } else {
           weiBalance = hexToBN(contractBalances[selectedAsset.address]);
-          weiInput = toTokenMinimalUnit(value, selectedAsset.decimals);
+          weiInput = toTokenMinimalUnit(
+            value as string,
+            selectedAsset.decimals,
+          );
         }
         // TODO: weiBalance is not always guaranteed to be type BN. Need to consolidate type.
+        // @ts-expect-error -- gte compares BN values, as in the JS implementation
         amountError = gte(weiBalance, weiInput)
           ? undefined
           : strings('transaction.insufficient');
@@ -891,16 +852,22 @@ class Amount extends PureComponent {
     const tokenBalance = contractBalances[selectedAsset.address] || '0x0';
     let input;
     if (isNativeToken(selectedAsset)) {
-      const balanceBN = hexToBN(accounts[selectedAddress].balance);
-      const realMaxValue = balanceBN.sub(estimatedTotalGas);
+      const balanceBN = hexToBN(accounts[selectedAddress as string].balance);
+      const realMaxValue = balanceBN.sub(estimatedTotalGas as WeiBN);
       const maxValue =
-        balanceBN.isZero() || realMaxValue.isNeg() ? hexToBN('0x0') : realMaxValue;
+        balanceBN.isZero() || realMaxValue.isNeg()
+          ? hexToBN('0x0')
+          : realMaxValue;
       if (internalPrimaryCurrencyIsCrypto) {
         input = fromWei(maxValue);
       } else {
-        input = `${weiToFiatNumber(maxValue, conversionRate)}`;
+        input = `${weiToFiatNumber(maxValue, conversionRate as number)}`;
         this.setState({
-          maxFiatInput: `${weiToFiatNumber(maxValue, conversionRate, 12)}`,
+          maxFiatInput: `${weiToFiatNumber(
+            maxValue,
+            conversionRate as number,
+            12,
+          )}`,
         });
       }
     } else {
@@ -915,7 +882,7 @@ class Amount extends PureComponent {
       } else {
         input = `${balanceToFiatNumber(
           fromTokenMinimalUnitString(tokenBalance, selectedAsset.decimals),
-          conversionRate,
+          conversionRate as number,
           exchangeRate,
         )}`;
       }
@@ -923,7 +890,11 @@ class Amount extends PureComponent {
     this.onInputChange(input, undefined, true);
   };
 
-  onInputChange = (inputValue, selectedAsset, useMax) => {
+  onInputChange = (
+    inputValue?: string,
+    selectedAsset?: AssetLike,
+    useMax?: boolean,
+  ) => {
     const {
       contractExchangeRates,
       conversionRate,
@@ -948,12 +919,12 @@ class Amount extends PureComponent {
     }
     const processedTicker = getTicker(ticker);
     const processedInputValue = isDecimal(inputValue)
-      ? handleWeiNumber(inputValue)
+      ? handleWeiNumber(inputValue as string)
       : '0';
-    selectedAsset = selectedAsset || this.props.selectedAsset;
+    selectedAsset = (selectedAsset || this.props.selectedAsset) as AssetLike;
     if (isNativeToken(selectedAsset)) {
       // toWei can throw error if input is not a number: Error: while converting number to string, invalid number value
-      let weiValue = 0;
+      let weiValue: WeiBN | number = 0;
 
       try {
         weiValue = toWei(processedInputValue);
@@ -963,7 +934,10 @@ class Amount extends PureComponent {
 
       hasExchangeRate = !!conversionRate;
       if (internalPrimaryCurrencyIsCrypto) {
-        inputValueConversion = `${weiToFiatNumber(weiValue, conversionRate)}`;
+        inputValueConversion = `${weiToFiatNumber(
+          weiValue,
+          conversionRate as number,
+        )}`;
         renderableInputValueConversion = `${weiToFiat(
           weiValue,
           conversionRate,
@@ -971,20 +945,20 @@ class Amount extends PureComponent {
         )}`;
       } else {
         inputValueConversion = `${renderFromWei(
-          fiatNumberToWei(processedInputValue, conversionRate),
+          fiatNumberToWei(processedInputValue, conversionRate as number),
         )}`;
         renderableInputValueConversion = `${inputValueConversion} ${processedTicker}`;
       }
     } else {
       const exchangeRate = contractExchangeRates
-        ? contractExchangeRates[selectedAsset.address]?.price
+        ? contractExchangeRates[selectedAsset.address as `0x${string}`]?.price
         : null;
       hasExchangeRate = !!exchangeRate;
       if (internalPrimaryCurrencyIsCrypto) {
         inputValueConversion = `${balanceToFiatNumber(
           processedInputValue,
-          conversionRate,
-          exchangeRate,
+          conversionRate as number,
+          exchangeRate as number,
         )}`;
         renderableInputValueConversion = `${balanceToFiat(
           processedInputValue,
@@ -996,8 +970,8 @@ class Amount extends PureComponent {
         inputValueConversion = `${renderFromTokenMinimalUnit(
           fiatNumberToTokenMinimalUnit(
             processedInputValue,
-            conversionRate,
-            exchangeRate,
+            conversionRate as number,
+            exchangeRate as number,
             selectedAsset.decimals,
           ),
           selectedAsset.decimals,
@@ -1023,25 +997,28 @@ class Amount extends PureComponent {
     this.setState({ assetsModalVisible: !assetsModalVisible });
   };
 
-  handleSelectedAssetBalance = (selectedAsset, renderableBalance) => {
+  handleSelectedAssetBalance = (
+    selectedAsset: AssetLike,
+    renderableBalance?: string,
+  ) => {
     const { accounts, selectedAddress, contractBalances } = this.props;
     let currentBalance;
     if (renderableBalance) {
       currentBalance = `${renderableBalance} ${selectedAsset.symbol}`;
     } else if (isNativeToken(selectedAsset)) {
-      currentBalance = `${renderFromWei(accounts[selectedAddress].balance)} ${
-        selectedAsset.symbol
-      }`;
+      currentBalance = `${renderFromWei(
+        accounts[selectedAddress as string].balance,
+      )} ${selectedAsset.symbol}`;
     } else {
       currentBalance = `${renderFromTokenMinimalUnit(
-        contractBalances[selectedAsset.address],
+        contractBalances[selectedAsset.address as `0x${string}`],
         selectedAsset.decimals,
       )} ${selectedAsset.symbol}`;
     }
     this.setState({ currentBalance });
   };
 
-  pickSelectedAsset = (selectedAsset) => {
+  pickSelectedAsset = (selectedAsset: AssetLike) => {
     this.toggleAssetsModal();
     this.props.setSelectedAsset(selectedAsset);
     if (!selectedAsset.tokenId) {
@@ -1052,20 +1029,20 @@ class Amount extends PureComponent {
         () =>
           this.amountInput &&
           this.amountInput.current &&
-          this.amountInput.current.focus(),
+          (this.amountInput.current as TextInput).focus(),
         500,
       );
     }
   };
 
-  assetKeyExtractor = (asset) => {
+  assetKeyExtractor = (asset: AssetLike) => {
     if (asset.tokenId) {
       return asset.address + asset.tokenId;
     }
     return asset.address;
   };
 
-  renderToken = (token, index) => {
+  renderToken = (token: AssetLike, index: number) => {
     const {
       accounts,
       selectedAddress,
@@ -1076,20 +1053,23 @@ class Amount extends PureComponent {
     } = this.props;
     let balance, balanceFiat;
     const { address, decimals, symbol } = token;
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const styles = createStyles(colors);
 
     if (isNativeToken(token)) {
-      balance = renderFromWei(accounts[selectedAddress].balance);
+      balance = renderFromWei(accounts[selectedAddress as string].balance);
       balanceFiat = weiToFiat(
-        hexToBN(accounts[selectedAddress].balance),
+        hexToBN(accounts[selectedAddress as string].balance),
         conversionRate,
         currentCurrency,
       );
     } else {
-      balance = renderFromTokenMinimalUnit(contractBalances[address], decimals);
+      balance = renderFromTokenMinimalUnit(
+        contractBalances[address as `0x${string}`],
+        decimals,
+      );
       const exchangeRate = contractExchangeRates
-        ? contractExchangeRates[address]?.price
+        ? contractExchangeRates[address as `0x${string}`]?.price
         : undefined;
       balanceFiat = balanceToFiat(
         balance,
@@ -1130,9 +1110,9 @@ class Amount extends PureComponent {
     );
   };
 
-  renderCollectible = (collectible, index) => {
+  renderCollectible = (collectible: AssetLike, index: number) => {
     const { name } = collectible;
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const styles = createStyles(colors);
 
     return (
@@ -1145,7 +1125,12 @@ class Amount extends PureComponent {
         <View style={styles.assetElement}>
           <CollectibleMedia
             small
-            collectible={collectible}
+            collectible={
+              collectible as unknown as React.ComponentProps<
+                typeof CollectibleMedia
+              >['collectible']
+            }
+            // @ts-expect-error -- iconStyle is not a CollectibleMedia prop; kept as in the JS implementation
             iconStyle={styles.tokenImage}
             containerStyle={styles.tokenImage}
           />
@@ -1157,7 +1142,7 @@ class Amount extends PureComponent {
     );
   };
 
-  renderAsset = (props) => {
+  renderAsset = (props: { item: AssetLike; index: number }) => {
     const { item: asset, index } = props;
     if (!asset.tokenId) {
       return this.renderToken(asset, index);
@@ -1167,7 +1152,7 @@ class Amount extends PureComponent {
 
   processCollectibles = () => {
     const { collectibleContracts } = this.props;
-    const collectibles = [];
+    const collectibles: AssetLike[] = [];
     const sortedCollectibles = [...this.props.collectibles].sort((a, b) => {
       if (a.address < b.address) return -1;
       if (a.address > b.address) return 1;
@@ -1182,9 +1167,15 @@ class Amount extends PureComponent {
       const collectibleContract = collectibleContracts.find(
         (contract) => contract.address.toLowerCase() === address,
       );
-      if (!collectible.name) collectible.name = collectibleContract.name;
-      if (!collectible.image) collectible.image = collectibleContract.logo;
-      collectibles.push(collectible);
+      if (!collectible.name)
+        collectible.name = (
+          collectibleContract as NonNullable<typeof collectibleContract>
+        ).name as string;
+      if (!collectible.image)
+        collectible.image = (
+          collectibleContract as NonNullable<typeof collectibleContract>
+        ).logo as string;
+      collectibles.push(collectible as unknown as AssetLike);
     });
     return collectibles;
   };
@@ -1194,7 +1185,7 @@ class Amount extends PureComponent {
     const tradableCollectibles = this.collectibles.filter(
       ({ standard }) => standard === 'ERC721',
     );
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const styles = createStyles(colors);
 
     return (
@@ -1254,8 +1245,8 @@ class Amount extends PureComponent {
       globalChainId,
       ticker,
     } = this.props;
-    const colors = this.context.colors || mockTheme.colors;
-    const themeAppearance = this.context.themeAppearance || 'light';
+    const colors = (this.context as Theme).colors || mockTheme.colors;
+    const themeAppearance = (this.context as Theme).themeAppearance || 'light';
     const styles = createStyles(colors);
     const navigateToSwap = () => {
       navigation.replace('Swaps', {
@@ -1343,6 +1334,7 @@ class Amount extends PureComponent {
                 >
                   {renderableInputValueConversion}
                 </Text>
+                {/* @ts-expect-error -- `styles` (not `style`) is passed as in the JS implementation */}
                 <View styles={styles.switchWrapper}>
                   <MaterialCommunityIcons
                     name="swap-vertical"
@@ -1401,7 +1393,7 @@ class Amount extends PureComponent {
   renderCollectibleInput = () => {
     const { amountError } = this.state;
     const { selectedAsset } = this.props;
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const styles = createStyles(colors);
 
     return (
@@ -1409,6 +1401,7 @@ class Amount extends PureComponent {
         <View style={styles.collectibleInputImageWrapper}>
           <CollectibleMedia
             small
+            // @ts-expect-error -- containerStyle is not a CollectibleMedia prop; kept as in the JS implementation
             containerStyle={styles.CollectibleMedia}
             iconStyle={styles.CollectibleMedia}
             collectible={selectedAsset}
@@ -1443,7 +1436,7 @@ class Amount extends PureComponent {
       selectedAsset,
       transactionState: { isPaymentRequest },
     } = this.props;
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     const styles = createStyles(colors);
 
     return (
@@ -1469,6 +1462,7 @@ class Amount extends PureComponent {
               {() => (
                 <View style={styles.warningTextContainer}>
                   <Text
+                    // @ts-expect-error -- red is not a Text prop; kept as in the JS implementation
                     red
                     style={styles.warningText}
                     testID={AmountViewSelectorsIDs.FIAT_CONVERSION_WARNING_TEXT}
@@ -1491,6 +1485,7 @@ class Amount extends PureComponent {
                   <Text style={styles.textDropdown}>
                     {selectedAsset.symbol || strings('wallet.collectible')}
                   </Text>
+                  {/* @ts-expect-error -- `styles` (not `style`) is passed as in the JS implementation */}
                   <View styles={styles.arrow}>
                     <Ionicons
                       name="arrow-down"
@@ -1549,7 +1544,7 @@ class Amount extends PureComponent {
 
 Amount.contextType = ThemeContext;
 
-const mapStateToProps = (state, ownProps) => {
+const mapStateToProps = (state: RootState, ownProps: AmountOwnProps) => {
   const transaction = ownProps.transaction || state.transaction;
   const globalChainId = selectEvmChainId(state);
   const globalNetworkClientId = selectNetworkClientId(state);
@@ -1587,16 +1582,21 @@ const mapStateToProps = (state, ownProps) => {
   };
 };
 
-const mapDispatchToProps = (dispatch) => ({
-  prepareTransaction: (transaction) =>
+const mapDispatchToProps = (dispatch: Dispatch) => ({
+  prepareTransaction: (transaction: Parameters<typeof prepareTransaction>[0]) =>
     dispatch(prepareTransaction(transaction)),
-  setSelectedAsset: (selectedAsset) =>
+  setSelectedAsset: (selectedAsset: Parameters<typeof setSelectedAsset>[0]) =>
     dispatch(setSelectedAsset(selectedAsset)),
   resetTransaction: () => dispatch(resetTransaction()),
-  setMaxValueMode: (maxValueMode) => dispatch(setMaxValueMode(maxValueMode)),
+  setMaxValueMode: (maxValueMode: boolean) =>
+    dispatch(setMaxValueMode(maxValueMode)),
 });
 
-export default connect(
-  mapStateToProps,
-  mapDispatchToProps,
-)(withMetricsAwareness(Amount));
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export default connector(
+  withMetricsAwareness(
+    // withMetricsAwareness only declares the injected `metrics` prop and forwards the rest untyped
+    Amount as unknown as React.ComponentType<IWithMetricsAwarenessProps>,
+  ) as unknown as React.ComponentType<AmountOwnProps>,
+);

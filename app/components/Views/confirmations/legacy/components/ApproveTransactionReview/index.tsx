@@ -1,16 +1,25 @@
-import React, { PureComponent } from 'react';
+/* eslint-disable @typescript-eslint/no-shadow -- kept unchanged from the JS implementation */
+import React, { PureComponent, type ComponentClass } from 'react';
 import {
   View,
   TouchableOpacity,
   InteractionManager,
   Linking,
   ScrollView,
+  type ViewStyle,
 } from 'react-native';
+import type { NetworkType } from '@metamask/controller-utils';
+import type { IMetaMetricsEvent } from '../../../../../../core/Analytics/MetaMetrics.types';
 import Eth from '@metamask/ethjs-query';
 import ActionView, { ConfirmButtonState } from '../../../../../UI/ActionView';
-import PropTypes from 'prop-types';
 import { getApproveNavbar } from '../../../../../UI/Navbar';
-import { connect } from 'react-redux';
+import { connect, type ConnectedProps } from 'react-redux';
+import type { Dispatch } from 'redux';
+import type { NavigationProp, ParamListBase } from '@react-navigation/native';
+import type { RootState } from '../../../../../../reducers';
+import type { IWithMetricsAwarenessProps } from '../../../../../hooks/useMetrics/withMetricsAwareness.types';
+import type { IQRState } from '../../../../../UI/QRHardware/types';
+import type { Theme } from '../../../../../../util/theme/models';
 import { getHost } from '../../../../../../util/browser';
 import {
   getAddressAccountType,
@@ -45,7 +54,10 @@ import Avatar, {
 } from '../../../../../../component-library/components/Avatars/Avatar';
 import Identicon from '../../../../../UI/Identicon';
 import TransactionTypes from '../../../../../../core/TransactionTypes';
-import { showAlert } from '../../../../../../actions/alert';
+import {
+  showAlert,
+  type ShowAlertParams,
+} from '../../../../../../actions/alert';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import TransactionHeader from '../../../../../UI/TransactionHeader';
 import TransactionReviewDetailsCard from '../TransactionReview/TransactionReviewDetailsCard';
@@ -109,191 +121,128 @@ import SmartTransactionsMigrationBanner from '../SmartTransactionsMigrationBanne
 const { ORIGIN_DEEPLINK, ORIGIN_QR_CODE } = AppConstants.DEEPLINKS;
 const POLLING_INTERVAL_ESTIMATED_L1_FEE = 30000;
 
-let intervalIdForEstimatedL1Fee;
+let intervalIdForEstimatedL1Fee: ReturnType<typeof setInterval> | undefined;
 
 const {
   ASSET: { ERC20 },
 } = TransactionTypes;
 
+interface ApproveTokenInfo {
+  tokenSymbol?: string;
+  tokenDecimals?: number | string;
+  tokenName?: string;
+  tokenValue?: string;
+  tokenStandard?: string;
+  tokenBalance?: string;
+  iconUrl?: string;
+  tokenImage?: string;
+}
+
+interface ApproveTransactionReviewOwnProps {
+  /**
+   * Callback triggered when this transaction is cancelled
+   */
+  onCancel?: () => void;
+  /**
+   * Callback triggered when this transaction is confirmed
+   */
+  onConfirm?: () => void;
+  /**
+   * Called when a user changes modes
+   */
+  onModeChange?: (mode: string) => void;
+  /**
+   * Gas estimation error
+   */
+  gasError?: string;
+  /**
+   * Object that represents the navigator
+   */
+  navigation: NavigationProp<ParamListBase>;
+  /**
+   * True if transaction is over the available funds
+   */
+  over?: boolean;
+  /**
+   * Function to set analytics params
+   */
+  onSetAnalyticsParams?: (params: Record<string, unknown>) => void;
+  gasEstimateType?: string;
+  onUpdatingValuesStart?: () => void;
+  onUpdatingValuesEnd?: () => void;
+  animateOnChange?: boolean;
+  isAnimating?: boolean;
+  gasEstimationReady?: boolean;
+  transactionConfirmed?: boolean;
+  toggleModal: (address?: string) => void;
+  nickname?: string;
+  nicknameExists?: boolean;
+  isSigningQRObject?: boolean;
+  QRState?: IQRState;
+  gasSelected?: string;
+  updateTransactionState?: (gas: unknown) => void;
+  legacyGasObject?: Record<string, unknown>;
+  eip1559GasObject?: Record<string, unknown>;
+  showBlockExplorer: () => void;
+  showVerifyContractDetails: () => void;
+  savedContactListToArray?: { address: string }[];
+  closeVerifyContractDetails: () => void;
+  shouldVerifyContractDetails?: boolean;
+  updateTokenAllowanceState: (value: unknown) => void;
+  tokenAllowanceState?: ApproveTokenInfo & {
+    isReadyToApprove?: boolean;
+    tokenSpendValue?: string;
+    originalApproveAmount?: string;
+  };
+  isGasEstimateStatusIn?: boolean;
+}
+
+type ApproveTransactionReviewProps = ApproveTransactionReviewOwnProps &
+  IWithMetricsAwarenessProps &
+  ConnectedProps<typeof connector>;
+
+interface ApproveTransactionReviewState {
+  viewData: boolean;
+  host?: string;
+  originalApproveAmount?: string;
+  spendLimitCustomValue?: string;
+  ticker: string;
+  viewDetails: boolean;
+  spenderAddress: string;
+  transaction: ApproveTransactionReviewProps['transaction'];
+  token: ApproveTokenInfo;
+  isReadyToApprove: boolean;
+  tokenSpendValue: string;
+  showGasTooltip: boolean;
+  gasTransactionObject: Record<string, unknown>;
+  multiLayerL1FeeTotal: string;
+  fetchingUpdateDone: boolean;
+  showBlockExplorerModal: boolean;
+  address: string;
+  isCustomSpendInputValid: boolean;
+  unroundedAccountBalance: string | null;
+  encodedHexAmount?: string;
+  method?: string;
+  learnMoreURL?: string | null;
+  data?: string;
+}
+
 /**
  * PureComponent that manages ERC20 approve from the dapp browser
  */
-class ApproveTransactionReview extends PureComponent {
-  static navigationOptions = ({ navigation }) =>
+class ApproveTransactionReview extends PureComponent<
+  ApproveTransactionReviewProps,
+  ApproveTransactionReviewState
+> {
+  static navigationOptions = ({
+    navigation,
+  }: {
+    navigation: NavigationProp<ParamListBase>;
+  }) =>
+    // @ts-expect-error -- getApproveNavbar ignores the extra navigation argument passed by the JS implementation
     getApproveNavbar('approve.title', navigation);
 
-  static propTypes = {
-    /**
-     * Callback triggered when this transaction is cancelled
-     */
-    onCancel: PropTypes.func,
-    /**
-     * Callback triggered when this transaction is confirmed
-     */
-    onConfirm: PropTypes.func,
-    /**
-     * Transaction state
-     */
-    transaction: PropTypes.object.isRequired,
-    /**
-     * Action that shows the global alert
-     */
-    showAlert: PropTypes.func,
-    /**
-     * Current provider ticker
-     */
-    ticker: PropTypes.string,
-    /**
-     * Number of tokens
-     */
-    tokensLength: PropTypes.number,
-    /**
-     * Number of accounts
-     */
-    accountsLength: PropTypes.number,
-    /**
-     * A string representing the network name
-     */
-    providerType: PropTypes.string,
-    /**
-     * Function to change the mode
-     */
-    onModeChange: PropTypes.func,
-    /**
-     * Error coming from gas component
-     */
-    gasError: PropTypes.string,
-    /**
-     * Primary currency, either ETH or Fiat
-     */
-    primaryCurrency: PropTypes.string,
-    /**
-     * Active tab URL, the currently active tab url
-     */
-    activeTabUrl: PropTypes.string,
-    /**
-     * Object that represents the navigator
-     */
-    navigation: PropTypes.object,
-    /**
-     * True if transaction is over the available funds
-     */
-    over: PropTypes.bool,
-    /**
-     * Function to set analytics params
-     */
-    onSetAnalyticsParams: PropTypes.func,
-    /**
-     * A string representing the network chainId
-     */
-    chainId: PropTypes.string,
-    /**
-     * Estimate type returned by the gas fee controller, can be market-fee, legacy or eth_gasPrice
-     */
-    gasEstimateType: PropTypes.string,
-    /**
-     * Function to call when update animation starts
-     */
-    onUpdatingValuesStart: PropTypes.func,
-    /**
-     * Function to call when update animation ends
-     */
-    onUpdatingValuesEnd: PropTypes.func,
-    /**
-     * If the values should animate upon update or not
-     */
-    animateOnChange: PropTypes.bool,
-    /**
-     * Boolean to determine if the animation is happening
-     */
-    isAnimating: PropTypes.bool,
-    /**
-     * If the gas estimations are ready
-     */
-    gasEstimationReady: PropTypes.bool,
-    /**
-     * List of tokens from TokenListController
-     */
-    tokenList: PropTypes.object,
-    /**
-     * Whether the transaction was confirmed or not
-     */
-    transactionConfirmed: PropTypes.bool,
-    /**
-     * Dispatch set transaction object from transaction action
-     */
-    setTransactionObject: PropTypes.func,
-    /**
-     * toggle nickname modal
-     */
-    toggleModal: PropTypes.func,
-    /**
-     * The saved nickname of the address
-     */
-    nickname: PropTypes.string,
-    /**
-     * Check if nickname is saved
-     */
-    nicknameExists: PropTypes.bool,
-    isSigningQRObject: PropTypes.bool,
-    QRState: PropTypes.object,
-    /**
-     * The selected gas value (low, medium, high). Gas value can be null when the advanced option is modified.
-     */
-    gasSelected: PropTypes.string,
-    /**
-     * update gas transaction state to parent
-     */
-    updateTransactionState: PropTypes.func,
-    /**
-     * legacy gas object for calculating the legacy transaction
-     */
-    legacyGasObject: PropTypes.object,
-    /**
-     * eip1559 gas object for calculating eip1559 transaction
-     */
-    eip1559GasObject: PropTypes.object,
-    showBlockExplorer: PropTypes.func,
-    /**
-     * function to toggle the verify contract details modal
-     */
-    showVerifyContractDetails: PropTypes.func,
-    savedContactListToArray: PropTypes.array,
-    closeVerifyContractDetails: PropTypes.func,
-    shouldVerifyContractDetails: PropTypes.bool,
-    networkConfigurations: PropTypes.object,
-    providerRpcTarget: PropTypes.string,
-    /**
-     * Boolean that indicates if the native token buy is supported
-     */
-    isNativeTokenBuySupported: PropTypes.bool,
-    /**
-     * Function to update token allowance state in Approve component
-     */
-    updateTokenAllowanceState: PropTypes.func,
-    /**
-     * Token allowance state from Approve component
-     */
-    tokenAllowanceState: PropTypes.object,
-    /**
-     * Boolean that indicates gas estimated value is confirmed before approving
-     */
-    isGasEstimateStatusIn: PropTypes.bool,
-    /**
-     * Metrics injected by withMetricsAwareness HOC
-     */
-    metrics: PropTypes.object,
-    /**
-     * Boolean that indicates if smart transaction should be used
-     */
-    shouldUseSmartTransaction: PropTypes.bool,
-    /**
-     * Object containing blockaid validation response for confirmation
-     */
-    securityAlertResponse: PropTypes.object,
-  };
-
-  state = {
+  state: ApproveTransactionReviewState = {
     viewData: false,
     host: undefined,
     originalApproveAmount: undefined,
@@ -337,10 +286,10 @@ class ApproveTransactionReview extends PureComponent {
         chainId,
       });
       this.setState({
-        multiLayerL1FeeTotal: result,
+        multiLayerL1FeeTotal: result as string,
       });
     } catch (e) {
-      Logger.error(e, 'fetchEstimatedMultiLayerL1Fee call failed');
+      Logger.error(e as Error, 'fetchEstimatedMultiLayerL1Fee call failed');
       this.setState({
         multiLayerL1FeeTotal: '0x0',
       });
@@ -363,28 +312,29 @@ class ApproveTransactionReview extends PureComponent {
     if (!this.originIsMMSDKRemoteConn) {
       // Check if it is walletConnect origin
       WC2Manager.getInstance().then((wc2) => {
-        this.originIsWalletConnect = wc2.getSessions().some((session) => {
-          // Otherwise, compare the origin with the metadata URL
-          if (
-            session.peer.metadata.url === origin ||
-            origin.startsWith(WALLET_CONNECT_ORIGIN)
-          ) {
-            DevLogger.log(
-              `ApproveTransactionReview::componentDidMount Found matching session for origin ${origin}`,
-            );
-            return true;
-          }
-          return false;
-        });
+        (this as { originIsWalletConnect?: boolean }).originIsWalletConnect =
+          wc2.getSessions().some((session) => {
+            // Otherwise, compare the origin with the metadata URL
+            if (
+              session.peer.metadata.url === origin ||
+              origin.startsWith(WALLET_CONNECT_ORIGIN)
+            ) {
+              DevLogger.log(
+                `ApproveTransactionReview::componentDidMount Found matching session for origin ${origin}`,
+              );
+              return true;
+            }
+            return false;
+          });
       });
     }
 
-    let tokenSymbol,
-      tokenDecimals,
-      tokenName,
-      tokenStandard,
-      tokenBalance,
-      createdSpendCap,
+    let tokenSymbol: string | undefined,
+      tokenDecimals: string | number | undefined,
+      tokenName: string | undefined,
+      tokenStandard: string | undefined,
+      tokenBalance: string | undefined,
+      createdSpendCap: boolean | undefined,
       unroundedAccountBalance = '';
 
     const { spenderAddress, encodedAmount: encodedHexAmount } =
@@ -429,11 +379,11 @@ class ApproveTransactionReview extends PureComponent {
           tokenName = name;
           tokenBalance = renderFromTokenMinimalUnit(
             erc20TokenBalance,
-            decimals,
+            decimals as string,
           );
           unroundedAccountBalance = fromTokenMinimalUnit(
             erc20TokenBalance || 0,
-            decimals,
+            decimals as string,
           );
         }
       } catch (e) {
@@ -444,12 +394,12 @@ class ApproveTransactionReview extends PureComponent {
 
     const approveAmount = fromTokenMinimalUnit(
       hexToBN(encodedHexAmount),
-      tokenDecimals,
+      tokenDecimals as string | number,
       false,
     );
 
     const { name: method } = await getMethodData(data);
-    const minTokenAllowance = minimumTokenAllowance(tokenDecimals);
+    const minTokenAllowance = minimumTokenAllowance(tokenDecimals as number);
 
     const approvalData = generateApprovalData({
       spender: spenderAddress,
@@ -485,9 +435,9 @@ class ApproveTransactionReview extends PureComponent {
         spenderAddress,
         encodedHexAmount,
         fetchingUpdateDone: true,
-        isReadyToApprove: createdSpendCap,
+        isReadyToApprove: createdSpendCap as boolean,
         tokenSpendValue: tokenAllowanceState
-          ? tokenAllowanceState?.tokenSpendValue
+          ? (tokenAllowanceState?.tokenSpendValue as string)
           : '',
         spendLimitCustomValue: minTokenAllowance,
         unroundedAccountBalance,
@@ -510,7 +460,10 @@ class ApproveTransactionReview extends PureComponent {
     }
   };
 
-  componentDidUpdate = (_, prevState) => {
+  componentDidUpdate = (
+    _: ApproveTransactionReviewProps,
+    prevState: ApproveTransactionReviewState,
+  ) => {
     const { transaction, setTransactionObject } = this.props;
     const {
       tokenSpendValue,
@@ -521,7 +474,7 @@ class ApproveTransactionReview extends PureComponent {
     if (prevState?.tokenSpendValue !== tokenSpendValue) {
       const newApprovalTransaction = generateTxWithNewTokenAllowance(
         tokenSpendValue || '0',
-        tokenDecimals,
+        tokenDecimals as string | number,
         spenderAddress,
         transaction,
       );
@@ -540,7 +493,10 @@ class ApproveTransactionReview extends PureComponent {
     clearInterval(intervalIdForEstimatedL1Fee);
   };
 
-  getTrustMessage = (originIsDeeplink, isMethodSetApprovalForAll) => {
+  getTrustMessage = (
+    originIsDeeplink: boolean,
+    isMethodSetApprovalForAll: boolean,
+  ) => {
     if (isMethodSetApprovalForAll) {
       return strings('spend_limit_edition.you_trust_this_third_party');
     }
@@ -551,9 +507,9 @@ class ApproveTransactionReview extends PureComponent {
   };
 
   getTrustTitle = (
-    originIsDeeplink,
-    isNonFungibleToken,
-    isMethodSetApprovalForAll,
+    originIsDeeplink: boolean,
+    isNonFungibleToken: boolean,
+    isMethodSetApprovalForAll: boolean,
   ) => {
     if (isMethodSetApprovalForAll) {
       return strings('spend_limit_edition.allow_to_transfer_all');
@@ -576,7 +532,7 @@ class ApproveTransactionReview extends PureComponent {
     } = this.props;
 
     const {
-      token: { tokenSymbol } = {},
+      token: { tokenSymbol } = {} as ApproveTokenInfo,
       originalApproveAmount,
       encodedHexAmount,
     } = this.state || {};
@@ -597,7 +553,7 @@ class ApproveTransactionReview extends PureComponent {
       referral_type: 'unknown',
       request_source: this.originIsMMSDKRemoteConn
         ? AppConstants.REQUEST_SOURCES.SDK_REMOTE_CONN
-        : this.originIsWalletConnect
+        : (this as { originIsWalletConnect?: boolean }).originIsWalletConnect
         ? AppConstants.REQUEST_SOURCES.WC
         : AppConstants.REQUEST_SOURCES.IN_APP_BROWSER,
       is_smart_transaction: shouldUseSmartTransaction || false,
@@ -620,12 +576,12 @@ class ApproveTransactionReview extends PureComponent {
 
       return params;
     } catch (error) {
-      Logger.error(error, 'Error in getAnalyticsParams:');
+      Logger.error(error as Error, 'Error in getAnalyticsParams:');
       return baseParams;
     }
   };
 
-  trackApproveEvent = (event) => {
+  trackApproveEvent = (event: IMetaMetricsEvent) => {
     const { transaction, tokensLength, accountsLength, providerType } =
       this.props;
 
@@ -657,7 +613,7 @@ class ApproveTransactionReview extends PureComponent {
     this.setState({ viewDetails: !viewDetails });
   };
 
-  copyContractAddress = async (address) => {
+  copyContractAddress = async (address: string) => {
     await ClipboardManager.setString(address);
     this.props.showAlert({
       isVisible: true,
@@ -722,17 +678,21 @@ class ApproveTransactionReview extends PureComponent {
         toggleModal={this.toggleGasTooltip}
         body={
           <View>
+            {/* @ts-expect-error -- legacy Text props kept as in the JS implementation */}
             <Text grey infoModal>
               {strings('transaction.gas_education_1')}
               {strings(
                 `transaction.gas_education_2${isMainnet ? '_ethereum' : ''}`,
               )}{' '}
+              {/* @ts-expect-error -- legacy Text props kept as in the JS implementation */}
               <Text bold>{strings('transaction.gas_education_3')}</Text>
             </Text>
+            {/* @ts-expect-error -- legacy Text props kept as in the JS implementation */}
             <Text grey infoModal>
               {strings('transaction.gas_education_4')}
             </Text>
             <TouchableOpacity onPress={this.openLinkAboutGas}>
+              {/* @ts-expect-error -- legacy Text props kept as in the JS implementation */}
               <Text grey link infoModal>
                 {strings('transaction.gas_education_learn_more')}
               </Text>
@@ -744,24 +704,24 @@ class ApproveTransactionReview extends PureComponent {
   };
 
   getStyles = () => {
-    const colors = this.context.colors || mockTheme.colors;
+    const colors = (this.context as Theme).colors || mockTheme.colors;
     return createStyles(colors);
   };
 
   goToSpendCap = () => this.setState({ isReadyToApprove: false });
 
-  handleSetIsCustomSpendInputValid = (value) => {
+  handleSetIsCustomSpendInputValid = (value: boolean) => {
     this.setState({ isCustomSpendInputValid: value });
   };
 
-  toggleLearnMoreWebPage = (url) => {
+  toggleLearnMoreWebPage = (url: string) => {
     this.setState({
       showBlockExplorerModal: !this.state.showBlockExplorerModal,
       learnMoreURL: url,
     });
   };
 
-  handleCustomSpendOnInputChange = (value) => {
+  handleCustomSpendOnInputChange = (value: string) => {
     if (isNumber(value)) {
       this.setState({
         tokenSpendValue: value.replace(regex.nonNumber, ''),
@@ -865,7 +825,7 @@ class ApproveTransactionReview extends PureComponent {
     const hasBlockExplorer = isNonEvmChainId(chainId)
       ? false
       : shouldShowBlockExplorer(
-          providerType,
+          providerType as NetworkType,
           providerRpcTarget,
           networkConfigurations,
         );
@@ -902,12 +862,12 @@ class ApproveTransactionReview extends PureComponent {
             <ApproveTransactionHeader
               dontWatchAsset
               origin={origin}
-              url={activeTabUrl}
+              url={activeTabUrl as string}
               from={from}
               asset={{
                 address: to,
-                symbol: tokenSymbol,
-                decimals: tokenDecimals,
+                symbol: tokenSymbol as string,
+                decimals: tokenDecimals as number,
                 standard: tokenStandard,
               }}
             />
@@ -931,7 +891,10 @@ class ApproveTransactionReview extends PureComponent {
                   >
                     <TransactionBlockaidBanner
                       transactionId={transactionId}
-                      style={styles.blockaidWarning}
+                      style={
+                        (styles as unknown as Record<string, ViewStyle>)
+                          .blockaidWarning
+                      }
                       onContactUsClicked={this.onContactUsClicked}
                     />
                     <SmartTransactionsMigrationBanner
@@ -993,6 +956,7 @@ class ApproveTransactionReview extends PureComponent {
                       ) : null}
                     </View>
                     {isNonFungibleToken && (
+                      // @ts-expect-error -- legacy Text props kept as in the JS implementation
                       <Text reset style={styles.explanation}>
                         {`${this.getTrustMessage(
                           originIsDeeplink,
@@ -1001,6 +965,7 @@ class ApproveTransactionReview extends PureComponent {
                       </Text>
                     )}
                     <ButtonLink
+                      // @ts-expect-error -- variant is not a ButtonLink prop; kept as in the JS implementation
                       variant={TextVariant.BodyMD}
                       onPress={showVerifyContractDetails}
                       style={styles.verifyContractLink}
@@ -1015,12 +980,16 @@ class ApproveTransactionReview extends PureComponent {
                         ) : (
                           isERC2OToken && (
                             <CustomSpendCap
-                              ticker={tokenSymbol}
-                              dappProposedValue={originalApproveAmount}
+                              ticker={tokenSymbol as string}
+                              dappProposedValue={
+                                originalApproveAmount as string
+                              }
                               tokenSpendValue={tokenSpendValue}
-                              accountBalance={tokenBalance}
-                              unroundedAccountBalance={unroundedAccountBalance}
-                              tokenDecimal={tokenDecimals}
+                              accountBalance={tokenBalance as string}
+                              unroundedAccountBalance={
+                                unroundedAccountBalance as string
+                              }
+                              tokenDecimal={tokenDecimals as number}
                               toggleLearnMoreWebPage={
                                 this.toggleLearnMoreWebPage
                               }
@@ -1030,7 +999,10 @@ class ApproveTransactionReview extends PureComponent {
                                 this.handleCustomSpendOnInputChange
                               }
                               isInputValid={
-                                this.handleSetIsCustomSpendInputValid
+                                this
+                                  .handleSetIsCustomSpendInputValid as unknown as (
+                                  value: boolean,
+                                ) => boolean
                               }
                             />
                           )
@@ -1038,6 +1010,7 @@ class ApproveTransactionReview extends PureComponent {
                         {((isERC2OToken && isReadyToApprove) ||
                           isNonFungibleToken) && (
                           <View style={styles.transactionWrapper}>
+                            {/* @ts-expect-error -- originWarning is not passed, as in the JS implementation */}
                             <TransactionReview
                               gasSelected={gasSelected}
                               primaryCurrency={primaryCurrency}
@@ -1068,12 +1041,14 @@ class ApproveTransactionReview extends PureComponent {
                             {isTestNetworkWithFaucet(chainId) ||
                             isNativeTokenBuySupported ? (
                               <TouchableOpacity onPress={errorPress}>
+                                {/* @ts-expect-error -- legacy Text props kept as in the JS implementation */}
                                 <Text reset style={styles.error}>
                                   {gasError}
                                 </Text>
 
                                 {over && (
                                   <Text
+                                    // @ts-expect-error -- legacy Text props kept as in the JS implementation
                                     reset
                                     style={[styles.error, styles.underline]}
                                   >
@@ -1082,6 +1057,7 @@ class ApproveTransactionReview extends PureComponent {
                                 )}
                               </TouchableOpacity>
                             ) : (
+                              // @ts-expect-error -- legacy Text props kept as in the JS implementation
                               <Text reset style={styles.error}>
                                 {gasError}
                               </Text>
@@ -1095,6 +1071,7 @@ class ApproveTransactionReview extends PureComponent {
                             testID="view-transaction-details"
                           >
                             <View style={styles.iconContainer}>
+                              {/* @ts-expect-error -- legacy Text props kept as in the JS implementation */}
                               <Text reset style={styles.viewDetailsText}>
                                 {strings(
                                   'spend_limit_edition.view_transaction_details',
@@ -1169,7 +1146,7 @@ class ApproveTransactionReview extends PureComponent {
       token: { tokenSymbol },
     } = this.state;
 
-    const toggleBlockExplorerModal = (address) => {
+    const toggleBlockExplorerModal = (address: string) => {
       closeVerifyContractDetails();
       this.setState({
         showBlockExplorerModal: !showBlockExplorerModal,
@@ -1177,7 +1154,7 @@ class ApproveTransactionReview extends PureComponent {
       });
     };
 
-    const showNickname = (address) => {
+    const showNickname = (address: string) => {
       toggleModal(address);
     };
 
@@ -1188,13 +1165,15 @@ class ApproveTransactionReview extends PureComponent {
         contractAddress={spenderAddress}
         tokenAddress={to}
         showNickname={showNickname}
-        savedContactListToArray={savedContactListToArray}
+        savedContactListToArray={
+          savedContactListToArray as { address: string }[]
+        }
         copyAddress={this.copyContractAddress}
-        providerType={providerType}
-        tokenSymbol={tokenSymbol}
+        providerType={providerType as string}
+        tokenSymbol={tokenSymbol as string}
         providerRpcTarget={providerRpcTarget}
         networkConfigurations={networkConfigurations}
-        tokenStandard={this.state.token?.tokenStandard}
+        tokenStandard={this.state.token?.tokenStandard as string}
       />
     );
   };
@@ -1220,14 +1199,14 @@ class ApproveTransactionReview extends PureComponent {
     return (
       <ShowBlockExplorer
         setIsBlockExplorerVisible={closeModal}
-        type={providerType}
+        type={providerType as string}
         address={address}
         headerWrapperStyle={styles.headerWrapper}
         headerTextStyle={styles.headerText}
         iconStyle={styles.icon}
         providerRpcTarget={providerRpcTarget}
         networkConfigurations={networkConfigurations}
-        learnMoreURL={learnMoreURL}
+        learnMoreURL={learnMoreURL as string | undefined}
       />
     );
   };
@@ -1239,7 +1218,10 @@ class ApproveTransactionReview extends PureComponent {
     try {
       navigation.navigate(...createBuyNavigationDetails());
     } catch (error) {
-      Logger.error(error, 'Navigation: Error when navigating to buy ETH.');
+      Logger.error(
+        error as Error,
+        'Navigation: Error when navigating to buy ETH.',
+      );
     }
 
     this.props.metrics.trackEvent(
@@ -1291,7 +1273,7 @@ class ApproveTransactionReview extends PureComponent {
     InteractionManager.runAfterInteractions(() => {
       this.onCancelPress();
       this.props.navigation.navigate(Routes.BROWSER.VIEW, {
-        newTabUrl: TESTNET_FAUCETS[chainId],
+        newTabUrl: TESTNET_FAUCETS[chainId as keyof typeof TESTNET_FAUCETS],
         timestamp: Date.now(),
       });
     });
@@ -1312,11 +1294,11 @@ class ApproveTransactionReview extends PureComponent {
             origin,
             spenderAddress,
             title: host,
-            url: activeTabUrl,
+            url: activeTabUrl as string,
           }}
         />
         <QRSigningDetails
-          QRState={QRState}
+          QRState={QRState as IQRState}
           tighten
           showHint={false}
           showCancelButton
@@ -1349,7 +1331,7 @@ class ApproveTransactionReview extends PureComponent {
   };
 }
 
-const mapStateToProps = (state) => {
+const mapStateToProps = (state: RootState) => {
   const transaction = getNormalizedTxState(state);
   const chainId = transaction?.chainId;
 
@@ -1374,19 +1356,29 @@ const mapStateToProps = (state) => {
   };
 };
 
-const mapDispatchToProps = (dispatch) => ({
-  setTransactionObject: (transaction) =>
+const mapDispatchToProps = (dispatch: Dispatch) => ({
+  setTransactionObject: (transaction: Record<string, unknown>) =>
     dispatch(setTransactionObject(transaction)),
-  showAlert: (config) => dispatch(showAlert(config)),
+  showAlert: (config: ShowAlertParams) => dispatch(showAlert(config)),
 });
 
 ApproveTransactionReview.contextType = ThemeContext;
 
-export default connect(
-  mapStateToProps,
-  mapDispatchToProps,
-)(
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export default connector(
+  // withNavigation's generics cannot infer the props of the wrapped component
   withNavigation(
-    withQRHardwareAwareness(withMetricsAwareness(ApproveTransactionReview)),
-  ),
+    withQRHardwareAwareness(
+      // The HOCs only declare their injected props and forward the rest untyped
+      withMetricsAwareness(
+        ApproveTransactionReview as unknown as React.ComponentType<IWithMetricsAwarenessProps>,
+      ) as unknown as ComponentClass<{ isSigningQRObject?: boolean }>,
+    ) as unknown as Parameters<typeof withNavigation>[0],
+  ) as unknown as React.ComponentType<
+    Omit<
+      ApproveTransactionReviewOwnProps,
+      'navigation' | 'isSigningQRObject' | 'QRState'
+    >
+  >,
 );
