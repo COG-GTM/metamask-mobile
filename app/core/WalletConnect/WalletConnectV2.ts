@@ -88,10 +88,14 @@ export class WC2Manager {
           this.getSession(event.topic) || this.sessions[event.topic]?.session;
         if (session && deeplinkSessions[session?.pairingTopic]) {
           delete deeplinkSessions[session.pairingTopic];
-          await StorageWrapper.setItem(
-            AppConstants.WALLET_CONNECT.DEEPLINK_SESSIONS,
-            JSON.stringify(this.deeplinkSessions),
-          );
+          try {
+            await StorageWrapper.setItem(
+              AppConstants.WALLET_CONNECT.DEEPLINK_SESSIONS,
+              JSON.stringify(this.deeplinkSessions),
+            );
+          } catch (err) {
+            DevLogger.log(`WC2::session_delete failed to save deeplinks`, err);
+          }
         }
         // Remove session from local list
         this.revokeUnverifiedPermissions(event.topic);
