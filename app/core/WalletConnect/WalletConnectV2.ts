@@ -382,6 +382,13 @@ export class WC2Manager {
     if (!permissionOrigin || !isUnverifiedWCPermissionOrigin(permissionOrigin)) {
       return;
     }
+    // Sessions on the same pairing share the grant; keep it while one remains.
+    const isShared = Object.entries(this.sessions).some(
+      ([otherTopic, other]) =>
+        otherTopic !== topic &&
+        other.getPermissionOrigin() === permissionOrigin,
+    );
+    if (isShared) return;
     const permissionsController = (
       Engine.context as {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -412,9 +419,10 @@ export class WC2Manager {
     });
 
     // Clear local sessions
-    Object.keys(this.sessions).forEach((topic) =>
-      this.revokeUnverifiedPermissions(topic),
-    );
+    Object.keys(this.sessions).forEach((topic) => {
+      this.revokeUnverifiedPermissions(topic);
+      delete this.sessions[topic];
+    });
     this.sessions = {};
 
     await StorageWrapper.setItem(

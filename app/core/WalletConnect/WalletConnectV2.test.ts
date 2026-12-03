@@ -562,6 +562,21 @@ describe('WC2Manager', () => {
       ).toHaveBeenCalledWith(unverifiedOrigin);
     });
 
+    it('keeps a synthetic grant still used by another session on the pairing', async () => {
+      (
+        manager as unknown as { sessions: Record<string, unknown> }
+      ).sessions['other-topic'] = {
+        removeListeners: jest.fn(),
+        getPermissionOrigin: () => unverifiedOrigin,
+      };
+      const session = manager.getSession('test-topic');
+      await manager.removeSession(session as SessionTypes.Struct);
+
+      expect(
+        Engine.context.PermissionController.revokeAllPermissions,
+      ).not.toHaveBeenCalledWith(unverifiedOrigin);
+    });
+
     it('revokes the synthetic grant when all sessions are removed', async () => {
       await manager.removeAll();
 
