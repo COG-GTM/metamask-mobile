@@ -92,10 +92,17 @@ export class WC2Manager {
             JSON.stringify(this.deeplinkSessions),
           );
         }
-        await WC2Manager.setStoredPermissionOrigin(event.topic);
         // Remove session from local list
         this.sessions[event.topic]?.removeListeners();
         delete this.sessions[event.topic];
+        try {
+          await WC2Manager.setStoredPermissionOrigin(event.topic);
+        } catch (err) {
+          DevLogger.log(
+            `WC2::session_delete failed to clear permission origin`,
+            err,
+          );
+        }
       },
     );
 
