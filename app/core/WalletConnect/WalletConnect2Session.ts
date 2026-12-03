@@ -486,16 +486,13 @@ class WalletConnect2Session {
         requestEvent.verifyContext?.verified,
       );
       this._isHandlingRequest = false;
-      await this.web3Wallet.respondSessionRequest({
-        topic: this.session.topic,
-        response: {
-          id: requestEvent.id,
-          jsonrpc: '2.0',
-          error: {
-            code: ERROR_CODES.USER_REJECT_CODE,
-            message: ERROR_MESSAGES.UNVERIFIED_ORIGIN,
-          },
-        },
+      // Return deep-linked users to the dApp, as for any other signing denial.
+      if (METHODS_TO_REDIRECT[requestEvent.params.request.method]) {
+        this.requestsToRedirect[requestEvent.id] = true;
+      }
+      await this.rejectRequest({
+        id: `${requestEvent.id}`,
+        error: ERROR_MESSAGES.UNVERIFIED_ORIGIN,
       });
       return;
     }
