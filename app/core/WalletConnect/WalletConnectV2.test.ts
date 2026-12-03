@@ -812,6 +812,21 @@ describe('WC2Manager', () => {
       expect(alertSpy).toHaveBeenCalled();
     });
 
+    it('phishing-scans claimed urls with mixed-case schemes as given', async () => {
+      (getPhishingTestResultAsync as jest.Mock).mockClear();
+      const proposal = buildProposal({
+        origin: 'https://evil.example',
+        validation: 'UNKNOWN',
+      });
+      proposal.params.proposer.metadata.url = 'HTTPS://evil.example';
+
+      await manager.onSessionProposal(proposal);
+
+      expect(getPhishingTestResultAsync).toHaveBeenCalledWith(
+        'HTTPS://evil.example',
+      );
+    });
+
     it('keys permissions for verified proposals by the verified hostname', async () => {
       mockApproveSession.mockResolvedValueOnce({
         topic: 'new-topic',
@@ -937,6 +952,36 @@ describe('WC2Manager', () => {
           'unrecorded-topic'
         ],
       ).toBeUndefined();
+    });
+
+    it('keeps every entry when permission origins are written concurrently', async () => {
+      let stored: string | undefined;
+      (StorageWrapper.getItem as jest.Mock).mockImplementation(
+        async () => stored,
+      );
+      (StorageWrapper.setItem as jest.Mock).mockImplementation(
+        async (_key: string, value: string) => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          stored = value;
+        },
+      );
+      const setStored = (
+        WC2Manager as unknown as {
+          setStoredPermissionOrigin: (t: string, o?: string) => Promise<void>;
+        }
+      ).setStoredPermissionOrigin;
+
+      await Promise.all([
+        setStored('topic-a', 'wc-a.unverified.invalid'),
+        setStored('topic-b', 'wc-b.unverified.invalid'),
+      ]);
+
+      expect(JSON.parse(stored as string)).toEqual({
+        'topic-a': 'wc-a.unverified.invalid',
+        'topic-b': 'wc-b.unverified.invalid',
+      });
+      (StorageWrapper.getItem as jest.Mock).mockReset();
+      (StorageWrapper.setItem as jest.Mock).mockReset();
     });
 
     it('restores active sessions with their recorded permission origin', async () => {
