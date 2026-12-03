@@ -716,7 +716,7 @@ describe('WalletConnect2Session', () => {
 
   describe('WalletConnect Verify', () => {
     const buildRequest = (verified: Record<string, unknown>) => ({
-      id: '7',
+      id: 7,
       topic: mockSession.topic,
       params: {
         chainId: 'eip155:1',
@@ -750,7 +750,7 @@ describe('WalletConnect2Session', () => {
       expect(respondSpy).toHaveBeenCalledWith({
         topic: mockSession.topic,
         response: {
-          id: '7',
+          id: 7,
           jsonrpc: '2.0',
           error: {
             code: 5000,
