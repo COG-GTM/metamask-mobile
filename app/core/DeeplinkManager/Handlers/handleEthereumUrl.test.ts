@@ -173,6 +173,7 @@ describe('handleEthereumUrl', () => {
       expect.any(Object),
       origin,
     );
+    expect(deeplinkManager._handleNetworkSwitch).not.toHaveBeenCalled();
   });
 
   it('navigates to SendFlowView for default action', () => {

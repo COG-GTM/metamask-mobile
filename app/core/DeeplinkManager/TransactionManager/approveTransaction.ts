@@ -1,4 +1,3 @@
-import { getNetworkTypeById } from '../../../util/networks';
 import { generateApprovalData } from '../../../util/transactions';
 import { ParseOutput } from 'eth-url-parser';
 import { strings } from '../../../../locales/i18n';
@@ -8,8 +7,8 @@ import DeeplinkManager from '../DeeplinkManager';
 import Engine from '../../Engine';
 import NotificationManager from '../../NotificationManager';
 import { WalletDevice } from '@metamask/transaction-controller';
-import { toChecksumHexAddress } from '@metamask/controller-utils';
-import { Hex } from '@metamask/utils';
+import { toChecksumHexAddress, toHex } from '@metamask/controller-utils';
+import { getGlobalNetworkClientId } from '../../../util/networks/global-network';
 
 async function approveTransaction({
   deeplinkManager,
@@ -23,11 +22,11 @@ async function approveTransaction({
   const { parameters, target_address, chain_id } = ethUrl;
   const { AccountsController, NetworkController } = Engine.context;
 
-  if (chain_id) {
-    const newNetworkType = getNetworkTypeById(chain_id);
-    // @ts-expect-error TODO: Consolidate the network types used here with the controller-utils types
-    NetworkController.setProviderType(newNetworkType);
-  }
+  // Scope the approval to the requested chain without switching the
+  // wallet's globally selected network. Throws for unknown chains.
+  const networkClientId = chain_id
+    ? NetworkController.findNetworkClientIdByChainId(toHex(chain_id))
+    : getGlobalNetworkClientId(NetworkController);
 
   const uint256Number = Number(parameters?.uint256);
 
@@ -51,6 +50,7 @@ async function approveTransaction({
       description: strings('transaction.invalid_recipient_description'),
     });
     deeplinkManager.navigation.navigate('WalletView');
+    return;
   }
 
   const selectedAccount = AccountsController.getSelectedAccount();
@@ -61,10 +61,6 @@ async function approveTransaction({
     value: '0x0',
     data: generateApprovalData({ spender: spenderAddress, value }),
   };
-
-  const networkClientId = NetworkController.findNetworkClientIdByChainId(
-    chain_id as Hex,
-  );
 
   addTransaction(txParams, {
     deviceConfirmedOn: WalletDevice.MM_MOBILE,
