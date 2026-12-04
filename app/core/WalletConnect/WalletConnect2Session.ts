@@ -207,7 +207,18 @@ class WalletConnect2Session {
     setTimeout(() => {
       if (Device.isIos() && parseInt(Platform.Version as string) >= 17) {
         const redirect = this.session.peer.metadata.redirect;
-        const peerLink = redirect?.native || redirect?.universal;
+        // Peer redirect metadata is dapp-controlled: only follow https links.
+        const peerLink = [redirect?.native, redirect?.universal].find(
+          (link): link is string => {
+            if (typeof link !== 'string') return false;
+            try {
+              const url = new URL(link);
+              return url.protocol === 'https:' && Boolean(url.hostname);
+            } catch {
+              return false;
+            }
+          },
+        );
         if (peerLink) {
           Linking.openURL(peerLink).catch((error) => {
             DevLogger.log(

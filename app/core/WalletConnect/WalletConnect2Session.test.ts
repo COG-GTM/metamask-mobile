@@ -573,6 +573,87 @@ describe('WalletConnect2Session', () => {
         );
       });
 
+      it.each([
+        'evil-scheme://x',
+        'metamask://wc?uri=x',
+        'wc:abc@2',
+        'javascript:alert(1)',
+        'file:///etc/passwd',
+        'http://example.com',
+        'not a url',
+      ])('does not open non-https peer redirect %s', (link) => {
+        session.session = {
+          ...mockSession,
+          peer: {
+            metadata: {
+              ...mockSession.peer.metadata,
+              redirect: {
+                native: link,
+              },
+            },
+          },
+        } as any;
+
+        session.redirect('test');
+        jest.runAllTimers();
+
+        expect(Linking.openURL).not.toHaveBeenCalled();
+        expect(mockNavigation.navigate).toHaveBeenCalledWith(
+          Routes.MODAL.ROOT_MODAL_FLOW,
+          {
+            screen: Routes.SHEET.RETURN_TO_DAPP_MODAL,
+          },
+        );
+      });
+
+      it('falls back to https universal link when native link is not https', () => {
+        const mockUniversalLink = 'https://universal.example.com';
+        session.session = {
+          ...mockSession,
+          peer: {
+            metadata: {
+              ...mockSession.peer.metadata,
+              redirect: {
+                native: 'evil-scheme://x',
+                universal: mockUniversalLink,
+              },
+            },
+          },
+        } as any;
+
+        session.redirect('test');
+        jest.runAllTimers();
+
+        expect(Linking.openURL).toHaveBeenCalledTimes(1);
+        expect(Linking.openURL).toHaveBeenCalledWith(mockUniversalLink);
+      });
+
+      it('ignores non-string redirect values', () => {
+        session.session = {
+          ...mockSession,
+          peer: {
+            metadata: {
+              ...mockSession.peer.metadata,
+              redirect: {
+                native: 'evil-scheme://x',
+                universal: ['https://universal.example.com'],
+              },
+            },
+          },
+        } as any;
+
+        session.redirect('test');
+        jest.runAllTimers();
+
+        expect(Linking.openURL).not.toHaveBeenCalled();
+        expect(mockNavigation.navigate).toHaveBeenCalledWith(
+          Routes.MODAL.ROOT_MODAL_FLOW,
+          {
+            screen: Routes.SHEET.RETURN_TO_DAPP_MODAL,
+          },
+        );
+      });
+
       it('skips iOS specific logic for iOS versions below 17', () => {
         jest.spyOn(Platform, 'Version', 'get').mockReturnValue('16.0');
 
