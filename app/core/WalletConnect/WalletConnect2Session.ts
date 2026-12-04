@@ -209,8 +209,8 @@ class WalletConnect2Session {
         const redirect = this.session.peer.metadata.redirect;
         // Peer redirect metadata is dapp-controlled: only follow https links.
         const peerLink = [redirect?.native, redirect?.universal].find(
-          (link) => {
-            if (!link) return false;
+          (link): link is string => {
+            if (typeof link !== 'string') return false;
             try {
               const url = new URL(link);
               return url.protocol === 'https:' && Boolean(url.hostname);
