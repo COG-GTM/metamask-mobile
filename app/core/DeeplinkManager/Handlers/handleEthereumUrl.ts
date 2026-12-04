@@ -54,9 +54,13 @@ async function handleEthereumUrl({
     }
 
     /**
-     * Validate and switch network before performing any other action
+     * Validate and switch network before performing any other action.
+     * Approvals are scoped to the requested chain's network client instead,
+     * so they never change the globally selected network.
      */
-    deeplinkManager._handleNetworkSwitch(ethUrl.chain_id);
+    if (ethUrl.function_name !== ETH_ACTIONS.APPROVE) {
+      deeplinkManager._handleNetworkSwitch(ethUrl.chain_id);
+    }
 
     switch (ethUrl.function_name) {
       case ETH_ACTIONS.TRANSFER: {

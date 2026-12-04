@@ -9,6 +9,7 @@ import { addTransaction } from '../../../util/transaction-controller';
 import { createMockInternalAccount } from '../../../util/test/accountsControllerTestUtils';
 
 const MOCK_SENDER_ADDRESS = '0xMockSenderAddress';
+const MOCK_NETWORK_CLIENT_ID = 'mockNetworkClientId';
 const MOCK_TARGET_ADDRESS = '0xTargetAddress';
 
 const MOCK_INTERNAL_ACCOUNT = createMockInternalAccount(
@@ -24,6 +25,7 @@ jest.mock('../../Engine', () => ({
     NetworkController: {
       setProviderType: jest.fn(),
       findNetworkClientIdByChainId: jest.fn(),
+      state: { selectedNetworkClientId: 'selectedNetworkClientId' },
     },
     PreferencesController: {
       state: { selectedAddress: MOCK_SENDER_ADDRESS },
@@ -75,6 +77,11 @@ describe('approveTransaction', () => {
     'setProviderType',
   );
 
+  const spyFindNetworkClientIdByChainId = jest.spyOn(
+    Engine.context.NetworkController,
+    'findNetworkClientIdByChainId',
+  );
+
   const spyAddTransaction = addTransaction as jest.Mock;
 
   const spyGetAddress = jest.spyOn(AddressUtilsModule, 'getAddress');
@@ -89,26 +96,49 @@ describe('approveTransaction', () => {
 
     spyGetNetworkTypeById.mockReturnValue('fakeNetworkType');
     spyGenerateApproveData.mockReturnValue('fakeApproveData');
+    spyFindNetworkClientIdByChainId.mockReturnValue(MOCK_NETWORK_CLIENT_ID);
+    spyGetAddress.mockResolvedValue('0xMockAddress');
   });
 
-  it('should call setProviderType with the correct network type', async () => {
-    const fakeNetworkType = 'fakeNetworkType';
-
-    spyGetNetworkTypeById.mockReturnValue(fakeNetworkType);
-
+  it('does not switch the globally selected network', async () => {
     await approveTransaction({
-      // TODO: Replace "any" with type
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       deeplinkManager: mockDeeplinkManager as any,
-      // TODO: Replace "any" with type
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       ethUrl: mockEthUrl as any,
       origin: mockOrigin,
     });
 
-    expect(
-      Engine.context.NetworkController.setProviderType,
-    ).toHaveBeenCalledWith(fakeNetworkType);
+    expect(spySetProviderType).not.toHaveBeenCalled();
+    expect(spyGetNetworkTypeById).not.toHaveBeenCalled();
+  });
+
+  it('resolves the network client for the requested chain id', async () => {
+    await approveTransaction({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      deeplinkManager: mockDeeplinkManager as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ethUrl: mockEthUrl as any,
+      origin: mockOrigin,
+    });
+
+    expect(spyFindNetworkClientIdByChainId).toHaveBeenCalledWith('0x1');
+  });
+
+  it('uses the selected network client when no chain id is provided', async () => {
+    await approveTransaction({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      deeplinkManager: mockDeeplinkManager as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ethUrl: { ...mockEthUrl, chain_id: undefined } as any,
+      origin: mockOrigin,
+    });
+
+    expect(spyFindNetworkClientIdByChainId).not.toHaveBeenCalled();
+    expect(spyAddTransaction).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ networkClientId: 'selectedNetworkClientId' }),
+    );
   });
 
   it('calls generateApprovalData with the correct parameters', async () => {
@@ -150,6 +180,7 @@ describe('approveTransaction', () => {
       },
       {
         deviceConfirmedOn: 'metamask_mobile',
+        networkClientId: MOCK_NETWORK_CLIENT_ID,
         origin: mockOrigin,
       },
     );
@@ -281,26 +312,38 @@ describe('approveTransaction', () => {
     ).rejects.toThrow('The parameter uint256 should be an integer');
   });
 
-  it('should spySetProviderType with the correct network type', async () => {
-    const mockEthUrlWithInvalidChainId = {
-      ...mockEthUrl,
-      chain_id: 'invalidChainId',
-    };
+  it('rejects without switching network or adding a transaction for an unknown chain id', async () => {
+    spyFindNetworkClientIdByChainId.mockImplementation(() => {
+      throw new Error('Invalid chain ID "0x539"');
+    });
 
-    const fakeNetworkType = 'fakeNetworkType';
+    await expect(
+      approveTransaction({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        deeplinkManager: mockDeeplinkManager as any,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ethUrl: { ...mockEthUrl, chain_id: '1337' } as any,
+        origin: mockOrigin,
+      }),
+    ).rejects.toThrow('Invalid chain ID');
 
-    spyGetNetworkTypeById.mockReturnValue(fakeNetworkType);
+    expect(spySetProviderType).not.toHaveBeenCalled();
+    expect(spyAddTransaction).not.toHaveBeenCalled();
+  });
+
+  it('does not add a transaction if the spender address is invalid', async () => {
+    spyGetAddress.mockResolvedValue('');
 
     await approveTransaction({
-      // TODO: Replace "any" with type
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       deeplinkManager: mockDeeplinkManager as any,
-      // TODO: Replace "any" with type
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ethUrl: mockEthUrlWithInvalidChainId as any,
+      ethUrl: mockEthUrl as any,
       origin: mockOrigin,
     });
 
-    expect(spySetProviderType).toHaveBeenCalledWith(fakeNetworkType);
+    expect(spyGenerateApproveData).not.toHaveBeenCalled();
+    expect(spyAddTransaction).not.toHaveBeenCalled();
+    expect(spySetProviderType).not.toHaveBeenCalled();
   });
 });
