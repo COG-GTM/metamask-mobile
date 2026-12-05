@@ -34,7 +34,7 @@
    - Personal Message Signature requests are handled by [PersonalMessageManager](https://github.com/MetaMask/core/blob/main/packages/message-manager/src/PersonalMessageManager.ts)
    - Typed Message Signature requests are handled by [TypedMessageManager](https://github.com/MetaMask/core/blob/main/packages/message-manager/src/TypedMessageManager.ts)
 
-2. When this was written, `RootRPCMethodsUI` had event listeners for new un-approved messages that opened the signature modal. It no longer does: today [SignatureApproval](../../../app/components/Approvals/SignatureApproval/SignatureApproval.tsx) reads the pending approval request (`useApprovalRequest`) and renders [SignatureRequest/Root](../../../app/components/Views/confirmations/legacy/components/SignatureRequest/Root), which picks one of the following components:
+2. When this was written, `RootRPCMethodsUI` had event listeners for new un-approved messages that opened the signature modal. It no longer does: today [SignatureApproval](../../../app/components/Approvals/SignatureApproval/SignatureApproval.tsx) reads the pending approval request (`useApprovalRequest`) and renders [SignatureRequest/Root](../../../app/components/Views/confirmations/legacy/components/SignatureRequest/Root), which picks one of the following components. When the signature redesign is on (the default), `SignatureRequest/Root` renders nothing and [ConfirmRoot](../../../app/components/Views/confirmations/components/confirm/confirm-root.tsx) opens the redesigned confirmation instead.
 
    - MessageSign (since removed)
    - [PersonalSign](../../../app/components/Views/confirmations/legacy/components/PersonalSign)
