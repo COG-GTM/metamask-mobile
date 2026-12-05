@@ -210,6 +210,7 @@ const renderComponent = (state: any = {}) =>
         {(props) => (
           <Amount
             {...props}
+            // @ts-expect-error -- partial navigation mock
             navigation={{
               navigate: mockNavigate,
               setOptions: jest.fn(),

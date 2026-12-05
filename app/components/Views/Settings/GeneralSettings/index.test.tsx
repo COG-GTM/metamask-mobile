@@ -1,6 +1,6 @@
 import React from 'react';
 import { shallow } from 'enzyme';
-import GeneralSettings, {
+import GeneralSettingsConnected, {
   updateUserTraitsWithCurrentCurrency,
   updateUserTraitsWithCurrencyType,
 } from './';
@@ -9,8 +9,15 @@ import { Provider } from 'react-redux';
 import { AppThemeKey } from '../../../../util/theme/models';
 import { backgroundState } from '../../../../util/test/initial-root-state';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
+import type { IUseMetricsHook } from '../../../hooks/useMetrics/useMetrics.types';
 import { UserProfileProperty } from '../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import { MetricsEventBuilder } from '../../../../core/Analytics/MetricsEventBuilder';
+
+// Fixtures render the component without all of its required props, as in the JS tests
+const GeneralSettings =
+  GeneralSettingsConnected as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
 
 jest.mock('../../../../core/Analytics');
 
@@ -55,7 +62,10 @@ describe('updateUserTraitsWithCurrentCurrency', () => {
   it('adds selected currency trait', () => {
     const mockCurrency = 'USD';
 
-    updateUserTraitsWithCurrentCurrency(mockCurrency, mockMetrics);
+    updateUserTraitsWithCurrentCurrency(
+      mockCurrency,
+      mockMetrics as unknown as IUseMetricsHook,
+    );
 
     expect(mockMetrics.addTraitsToUser).toHaveBeenCalledWith({
       [UserProfileProperty.CURRENT_CURRENCY]: mockCurrency,
@@ -65,7 +75,10 @@ describe('updateUserTraitsWithCurrentCurrency', () => {
   it('tracks currency changed event', () => {
     const mockCurrency = 'USD';
 
-    updateUserTraitsWithCurrentCurrency(mockCurrency, mockMetrics);
+    updateUserTraitsWithCurrentCurrency(
+      mockCurrency,
+      mockMetrics as unknown as IUseMetricsHook,
+    );
 
     // Check if trackEvent was called with the correct event and properties
     expect(mockMetrics.trackEvent).toHaveBeenCalledWith(
@@ -82,7 +95,10 @@ describe('updateUserTraitsWithCurrentCurrency', () => {
     const mockCurrency = 'USD';
 
     expect(() => {
-      updateUserTraitsWithCurrentCurrency(mockCurrency, mockMetrics);
+      updateUserTraitsWithCurrentCurrency(
+        mockCurrency,
+        mockMetrics as unknown as IUseMetricsHook,
+      );
     }).not.toThrow();
   });
 });
@@ -95,7 +111,10 @@ describe('updateUserTraitsWithCurrencyType', () => {
   it('adds the primary currency preference', () => {
     const primaryCurrency = 'fiat';
 
-    updateUserTraitsWithCurrencyType(primaryCurrency, mockMetrics);
+    updateUserTraitsWithCurrencyType(
+      primaryCurrency,
+      mockMetrics as unknown as IUseMetricsHook,
+    );
 
     expect(mockMetrics.addTraitsToUser).toHaveBeenCalledWith({
       [UserProfileProperty.PRIMARY_CURRENCY]: primaryCurrency,
@@ -105,7 +124,10 @@ describe('updateUserTraitsWithCurrencyType', () => {
   it('tracks the primary currency toggle event', () => {
     const primaryCurrency = 'crypto';
 
-    updateUserTraitsWithCurrencyType(primaryCurrency, mockMetrics);
+    updateUserTraitsWithCurrencyType(
+      primaryCurrency,
+      mockMetrics as unknown as IUseMetricsHook,
+    );
 
     // Check if trackEvent was called with the correct event and properties
     expect(mockMetrics.trackEvent).toHaveBeenCalledWith(
@@ -124,7 +146,10 @@ describe('updateUserTraitsWithCurrencyType', () => {
     const primaryCurrency = 'fiat';
 
     expect(() => {
-      updateUserTraitsWithCurrencyType(primaryCurrency, mockMetrics);
+      updateUserTraitsWithCurrencyType(
+        primaryCurrency,
+        mockMetrics as unknown as IUseMetricsHook,
+      );
     }).not.toThrow();
   });
 });

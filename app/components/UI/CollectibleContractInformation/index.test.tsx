@@ -7,6 +7,8 @@ import { backgroundState } from '../../../util/test/initial-root-state';
 import { mockTheme, ThemeContext } from '../../../util/theme';
 import { fireEvent, render } from '@testing-library/react-native';
 import { InteractionManager } from 'react-native';
+import type { ParamListBase } from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
 
 jest.mock('react-native', () => ({
   InteractionManager: {
@@ -65,7 +67,9 @@ describe('CollectibleContractInformation', () => {
       <Provider store={store}>
         <ThemeContext.Provider value={mockTheme}>
           <CollectibleContractInformation
-            navigation={navigationMock}
+            navigation={
+              navigationMock as unknown as StackNavigationProp<ParamListBase>
+            }
             onClose={onCloseMock}
             collectibleContract={collectibleContract}
           />
@@ -92,7 +96,9 @@ describe('CollectibleContractInformation', () => {
       <Provider store={store}>
         <ThemeContext.Provider value={mockTheme}>
           <CollectibleContractInformation
-            navigation={navigationMock}
+            navigation={
+              navigationMock as unknown as StackNavigationProp<ParamListBase>
+            }
             onClose={onCloseMock}
             collectibleContract={collectibleContract}
           />

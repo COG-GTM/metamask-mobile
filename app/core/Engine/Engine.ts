@@ -104,7 +104,7 @@ import {
   getCaveatSpecifications,
   getPermissionSpecifications,
   unrestrictedMethods,
-} from '../Permissions/specifications.js';
+} from '../Permissions/specifications';
 import { backupVault } from '../BackupVault';
 import { Hex, Json } from '@metamask/utils';
 import { providerErrors } from '@metamask/rpc-errors';
@@ -1608,13 +1608,13 @@ export class Engine {
         0;
 
       const { accountsByChainId } = AccountTrackerController.state;
-      const chainIdHex = toHexadecimal(chainId);
+      const chainIdHex = toHexadecimal(chainId) as Hex;
       const tokens =
         TokensController.state.allTokens?.[chainIdHex]?.[
         selectedInternalAccount.address
         ] || [];
       const { marketData } = TokenRatesController.state;
-      const tokenExchangeRates = marketData?.[toHexadecimal(chainId)];
+      const tokenExchangeRates = marketData?.[toHexadecimal(chainId) as Hex];
 
       let ethFiat = 0;
       let ethFiat1dAgo = 0;
