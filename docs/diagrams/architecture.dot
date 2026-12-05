@@ -80,9 +80,10 @@ digraph metamask_mobile {
   dapp -> bridge [label="postMessage streams"];
   sdk -> bridge;
   wc -> bridge;
-  wc -> engine [style=dashed, label="switch chain,\nsend tx"];
+  wc -> engine [style=dashed, label="chain switch,\nsend tx"];
   deeplink -> nav;
   deeplink -> sdk [style=dashed];
+  deeplink -> wc [style=dashed, label="pairing"];
   bridge -> engine [label="RPC requests"];
 
   engine -> net [lhead=cluster_ctrl, label="init + messenger"];
