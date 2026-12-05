@@ -28,7 +28,7 @@
 
 <img src="https://github.com/MetaMask/metamask-mobile/blob/signature_request_refactoring_doc/docs/confirmation-refactoring/signature-requests/signature_request_flow.png?raw=true"/>
 
-1. RPC request coming from DAPP is handled by [Message Managers](https://github.com/MetaMask/core/tree/main/packages/message-manager) defined in [@metamask/core](https://github.com/MetaMask/core)
+1. (Today `RPCMethodMiddleware` routes `personal_sign` and `eth_signTypedData*` to `SignatureController` from `@metamask/signature-controller`; the message managers below describe the flow when this proposal was written.) RPC request coming from DAPP is handled by [Message Managers](https://github.com/MetaMask/core/tree/main/packages/message-manager) defined in [@metamask/core](https://github.com/MetaMask/core)
 
    - ETH Signature requests are handled by [MessageManager](https://github.com/MetaMask/core/blob/main/packages/message-manager/src/MessageManager.ts)
    - Personal Message Signature requests are handled by [PersonalMessageManager](https://github.com/MetaMask/core/blob/main/packages/message-manager/src/PersonalMessageManager.ts)
