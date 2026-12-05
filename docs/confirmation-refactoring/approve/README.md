@@ -1,5 +1,7 @@
 # Approve
 
+> **Historical proposal.** This page is an upstream MetaMask refactoring plan from 2023. Links pinned to a commit show the code as it was then. The legacy confirmation screens it discusses now live under [`app/components/Views/confirmations/legacy`](../../../app/components/Views/confirmations/legacy) and, like the rest of `app/`, are TypeScript; links to current code below point at this repository.
+
 This confirmation page allows user to give approval to their assets:
 
 1. Giving approval to token:
@@ -8,11 +10,11 @@ This confirmation page allows user to give approval to their assets:
 2. Giving approval to collectibles:
    <img src="https://github.com/MetaMask/metamask-mobile/blob/approve_architectural_doc/docs/confirmation-refactoring/approve/approve_collectible.png?raw=true" width="150"/>
 
-The component responsible for rendering this view is: [/Views/ApproveView/Approve](https://github.com/MetaMask/metamask-mobile/blob/main/app/components/Views/ApproveView/Approve)
+The component responsible for rendering this view is: [/Views/ApproveView/Approve](../../../app/components/Views/confirmations/legacy/ApproveView/Approve)
 
 ### Refactoring `/Views/ApproveView/Approve`
 
-This is a well defined component. The components also includes 3 small child components: - [ShowBlockExplorer](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/UI/ApproveTransactionReview/ShowBlockExplorer) - [AddNickName](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/UI/ApproveTransactionReview/AddNickname) - [ApproveTransactionReview](https://github.com/MetaMask/metamask-mobile/blob/main/app/components/UI/ApproveTransactionReview/index.js)
+This is a well defined component. The components also includes 3 small child components: - [ShowBlockExplorer](../../../app/components/Views/confirmations/legacy/components/ApproveTransactionReview/ShowBlockExplorer) - [AddNickName](../../../app/components/Views/confirmations/legacy/components/ApproveTransactionReview/AddNickname) - [ApproveTransactionReview](../../../app/components/Views/confirmations/legacy/components/ApproveTransactionReview/index.tsx)
 Following are the improveement areas:
 
 1. The file path can be improved to `/Views/Approve` as it is the only component in `/Views/ApproveView` folder.

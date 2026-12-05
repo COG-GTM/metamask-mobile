@@ -23,6 +23,7 @@ The Engine singleton is the core of the MetaMask Mobile app. It is responsible f
 
   - This state change event is responsible for propagating the controller's state to Redux
   - Add the controller's state change event name to `BACKGROUND_STATE_CHANGE_EVENT_NAMES` in `Engine/constants.ts`
+  - Expose the controller's state in the `Engine.state` getter in `Engine.ts`; the engine reducer reads it from there
 
 - Add the controller to the Engine's context
 
