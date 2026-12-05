@@ -26,7 +26,7 @@ Detox serves as our primary mobile automation framework, with most of our tests 
 #### Default Devices
 
 - **iOS**: iPhone 15 Pro
-- **Android**: Pixel 5 API 34
+- **Android**: Pixel 5 Pro API 34 (AVD name `Pixel_5_Pro_API_34`)
 
 Ensure that these devices are set up. You can change the default devices at any time by updating `device.type` (iOS) or `device.avdName` (Android) in the Detox config located at `.detoxrc.js` in the repository root.
 

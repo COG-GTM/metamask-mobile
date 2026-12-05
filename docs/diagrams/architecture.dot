@@ -33,7 +33,7 @@ digraph metamask_mobile {
 
   subgraph cluster_core {
     label="Core  (app/core)"; style="rounded,filled"; fillcolor="#fff7e6"; color="#d6a64f";
-    bridge  [label="BackgroundBridge (one per connection)\nJsonRpcEngine: origin, selected-network, filters,\nEIP-1193, permissions, Snaps methods,\nRPCMethodMiddleware, sanitization"];
+    bridge  [label="BackgroundBridge (one per connection)\nJsonRpcEngine: origin, selected-network, filters,\nEIP-1193, permissions, Snaps methods,\nRPCMethodMiddleware (wallet methods),\nsanitization (provider fallthrough)"];
     service [label="EngineService\nstarts Engine, relays controller\nstate changes to Redux"];
     engine  [label="Engine singleton (core/Engine)\nControllerMessenger + ComposableController", fillcolor="#ffe8b3"];
   }
