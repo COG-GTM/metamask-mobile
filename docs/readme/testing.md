@@ -28,7 +28,7 @@ Detox serves as our primary mobile automation framework, with most of our tests 
 - **iOS**: iPhone 15 Pro
 - **Android**: Pixel 5 API 34
 
-Ensure that these devices are set up. You can change the default devices at any time by updating the `device.type` in the Detox config located at `.detoxrc.js` in the repository root.
+Ensure that these devices are set up. You can change the default devices at any time by updating `device.type` (iOS) or `device.avdName` (Android) in the Detox config located at `.detoxrc.js` in the repository root.
 
 #### Commands
 

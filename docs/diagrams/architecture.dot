@@ -28,7 +28,7 @@ digraph metamask_mobile {
     label="State  (app/store, app/reducers)"; style="rounded,filled"; fillcolor="#eefaf0"; color="#7fb08a";
     redux   [label="Redux store\nreducers + engine.backgroundState"];
     sagas   [label="redux-saga\nauth / app-lock state machines,\nstartAppServices"];
-    persist [label="redux-persist + migrations\nFilesystemStorage, MMKV"];
+    persist [label="redux-persist + migrations\nFilesystemStorage\n(AsyncStorage fallback)"];
   }
 
   subgraph cluster_core {
@@ -72,7 +72,7 @@ digraph metamask_mobile {
   views -> redux [label="dispatch / select"];
   views -> engine [label="Engine.context\ncontroller calls"];
   redux -> sagas [dir=both];
-  redux -> persist [label="rehydrate"];
+  persist -> redux [label="rehydrate"];
   sagas -> service [label="startAppServices"];
   service -> engine [label=" Engine.init(backgroundState);\n state change events back", dir=both, arrowtail=normal];
   service -> redux [headlabel="UPDATE_BG_STATE", labelangle=25, labeldistance=7, style=dashed];
