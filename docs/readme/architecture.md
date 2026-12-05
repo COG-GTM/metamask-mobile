@@ -6,6 +6,10 @@ This page describes how the app on `main` is put together today. The diagram is 
 
 > The older `architecture.svg` in the repository root is a 2020 draw.io diagram (GABA controllers, InstaPay, a single JSON-RPC engine). It no longer matches the code; use the diagram above.
 
+#### Language
+
+`app/` is TypeScript. The remaining JavaScript there was migrated in phases ([#2419](https://github.com/COG-GTM/metamask-mobile/pull/2419) to [#2469](https://github.com/COG-GTM/metamask-mobile/pull/2469)); the only `.js` files left under `app/` are the Blockaid version stamp `app/lib/ppom/blockaid-version.js`, the Jest transformer `app/util/test/assetFileTransformer.js` and the generated, gitignored `app/lib/ppom/ppom.html.js`. Type declarations for untyped third-party modules are in `app/declarations`. The `javascript-additions` fitness function (`.github/scripts/fitness-functions`, run by the `fitness-functions` workflow) fails a PR that adds a new `.js` or `.jsx` file under `app/`.
+
 #### Layers
 
 | Layer | Where | What it does |
@@ -18,7 +22,7 @@ This page describes how the app on `main` is put together today. The diagram is 
 | Entry points | `app/components/Views/BrowserTab`, `app/core/SDKConnect`, `app/core/WalletConnect`, `app/core/DeeplinkManager` | In-app browser tabs (WebView with the provider injected by `EntryScriptWeb3`, built from `scripts/inpage-bridge`), MetaMask SDK connections (deeplink and Android service), WalletConnect v2 sessions, and Branch/universal deeplinks. |
 | Snaps | `app/core/Snaps`, `app/lib/snaps`, `Engine/controllers/snaps` | `SnapController`, `ExecutionService` (`WebViewExecutionService`), `CronjobController`, `SnapInterfaceController` and `SnapsRegistry` (build-time flags `preinstalled-snaps`, `external-snaps`). Snaps run inside the hidden `SnapsExecutionWebView`; keyring snaps power non-EVM accounts through `SnapKeyring` and the multichain controllers. |
 | Transaction security | `app/lib/ppom`, `ppom/` | `PPOMController` (`@metamask/ppom-validator`) validates requests with Blockaid's PPOM, which runs in the hidden `PPOMView` WebView. `ppom/` is a separate webpack project that bundles the PPOM WASM into `app/lib/ppom/ppom.html.js`; `yarn setup` builds it. |
-| Keys and secrets | `app/core/Vault.js`, `app/core/Encryptor`, `app/core/SecureKeychain.js`, `app/core/Authentication` | `KeyringController` stores the encrypted vault; the password is kept in the device keychain via `react-native-keychain`. Ledger and QR (Keystone) hardware keyrings are supported. |
+| Keys and secrets | `app/core/Vault.ts`, `app/core/Encryptor`, `app/core/SecureKeychain.ts`, `app/core/Authentication` | `KeyringController` stores the encrypted vault; the password is kept in the device keychain via `react-native-keychain`. Ledger and QR (Keystone) hardware keyrings are supported. |
 
 #### Controllers
 
@@ -42,5 +46,5 @@ This page describes how the app on `main` is put together today. The diagram is 
 | `wdio/` | Appium + WebdriverIO + Cucumber tests for app launch times and upgrades (`wdio.conf.js`, `wdio/config`). |
 | `locales/` | i18n strings. |
 | `scripts/` | Setup (`setup.mjs`), build, release and CI helpers. |
-| `.github/scripts/` | GitHub Actions helpers and fitness functions. |
+| `.github/scripts/` | GitHub Actions helpers and fitness functions (for example, no new JavaScript files under `app/`). |
 | `bitrise.yml` | Bitrise CI pipelines for builds and E2E runs. |

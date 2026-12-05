@@ -1,5 +1,7 @@
 # DAPP Transactions
 
+> **Historical proposal.** This page is an upstream MetaMask refactoring plan from 2023. Links pinned to a commit show the code as it was then. The legacy confirmation screens it discusses now live under [`app/components/Views/confirmations/legacy`](../../../app/components/Views/confirmations/legacy) and, like the rest of `app/`, are TypeScript; links to current code below point at this repository.
+
 For all transactions coming from the DAPP (except approve) this view is shown, these transactions include:
 
 1. Transfer ETH or other token
@@ -11,7 +13,7 @@ For all transactions coming from the DAPP (except approve) this view is shown, t
 
 <img src="https://github.com/MetaMask/metamask-mobile/blob/dapp_transaction_architectural_doc/docs/confirmation-refactoring/dapp-transaction/transfer_token.png?raw=true" width="150"/>
 
-The component responsible for rendering this view is: [/Views/Approval](https://github.com/MetaMask/metamask-mobile/blob/main/app/components/Views/Approval)
+The component responsible for rendering this view is: [/Views/Approval](../../../app/components/Views/confirmations/legacy/Approval)
 
 ### Refactoring `/Views/Approval`
 
@@ -38,8 +40,8 @@ Most of these points are covered in previous documents, but addding these here a
 
 1. Code to start / stop gas polling is duplicated at couple of places and should be moved to a re-usable hook.
 2. As detailed in refactoring send flow document, a lot of components have logic to `updateNavBar` as [here](https://github.com/MetaMask/metamask-mobile/blob/e3f89a49a672b7c74419b4c6c9fc34a3ae9be023/app/components/Views/Approval/index.js#L121). This can be refactored out into a reusable hook.
-3. Component [AnimatedTransactionModal](https://github.com/MetaMask/metamask-mobile/blob/main/app/components/UI/AnimatedTransactionModal/index.tsx) needs to be converted into a functional component using TypeScript.
-4. Component [WatchAssetRequest](https://github.com/MetaMask/metamask-mobile/blob/main/app/components/UI/WatchAssetRequest/index.js) to be refactored into functional component using TypeScript.
+3. Component [AnimatedTransactionModal](../../../app/components/UI/AnimatedTransactionModal/index.tsx) needs to be converted into a functional component using TypeScript.
+4. Component [WatchAssetRequest](../../../app/components/Views/confirmations/legacy/components/WatchAssetRequest/index.tsx) to be refactored into functional component using TypeScript.
 5. At a lot of places we display gas selection modals like [this](https://github.com/MetaMask/metamask-mobile/blob/a803bec1d941f92062349f1edb619f447819f932/app/components/Views/ApproveView/Approve/index.js#L690). We should be able to create a single component which takes transaction and depending on the type legacy or EIP-1559 display gas options.
 6. All react native components should be converted to functional typescript components with unit test coverage.
 7. Components which are possibly re-usable should be placed in folder [/components/UI](https://github.com/MetaMask/metamask-mobile/blob/main/app/components/UI) and not nested in sub-folders.

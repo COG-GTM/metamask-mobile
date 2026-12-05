@@ -31,7 +31,7 @@ This repository is the COG-GTM fork of [MetaMask/metamask-mobile](https://github
 
 | Path | Contents |
 | --- | --- |
-| `app/` | The React Native app: `components/` (screens and navigation), `core/` (Engine, controllers, dApp connections, Snaps), `store/` and `reducers/` (Redux), `selectors/`, `lib/` (PPOM and Snaps WebViews), `util/` |
+| `app/` | The React Native app, in TypeScript: `components/` (screens and navigation), `core/` (Engine, controllers, dApp connections, Snaps), `store/` and `reducers/` (Redux), `selectors/`, `lib/` (PPOM and Snaps WebViews), `util/` |
 | `android/`, `ios/` | Native projects |
 | `ppom/` | Blockaid PPOM WebView bundle, built by `yarn setup` |
 | `e2e/` | Detox end-to-end tests |

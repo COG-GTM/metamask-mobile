@@ -1,9 +1,11 @@
 # Send
 
+> **Historical proposal.** This page is an upstream MetaMask refactoring plan from 2023. Links pinned to a commit show the code as it was then. The legacy confirmation screens it discusses now live under [`app/components/Views/confirmations/legacy`](../../../app/components/Views/confirmations/legacy) and, like the rest of `app/`, are TypeScript; links to current code below point at this repository.
+
 Metamask mobile supports send flow for ETH and other assets. This view is rendered by components:
 
-- [/Views/SendFlow](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/Views/SendFlow/SendTo)
-- [/Views/Send](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/Views/Send)
+- [/Views/SendFlow](../../../app/components/Views/confirmations/legacy/SendFlow/SendTo)
+- [/Views/Send](../../../app/components/Views/confirmations/legacy/Send)
 
 ### Folder Structure
 
@@ -36,7 +38,7 @@ There will be more components added to the list above as we do refactoring to br
 
 ### SendTo Component
 
-[/Views/SendFlow/SendTo](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/Views/SendFlow/SendTo) is responsible to render first send page where receipient address is selected:
+[/Views/SendFlow/SendTo](../../../app/components/Views/confirmations/legacy/SendFlow/SendTo) is responsible to render first send page where receipient address is selected:
 
 <img src="https://github.com/MetaMask/metamask-mobile/blob/send_architectural_doc/docs/confirmation-refactoring/send/send_to.png?raw=true" width="150"/>
 
@@ -62,7 +64,7 @@ The component is taking care to do following:
 
 ### Send Component
 
-[/Views/Send](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/Views/Send) component is responsible to render following 2 pages:
+[/Views/Send](../../../app/components/Views/confirmations/legacy/Send) component is responsible to render following 2 pages:
 
 1. Transaction amount is entered:
    <img src="https://github.com/MetaMask/metamask-mobile/blob/send_architectural_doc/docs/confirmation-refactoring/send/send_amount.png?raw=true" width="150"/>
@@ -72,7 +74,7 @@ The component is taking care to do following:
 
 #### Amount Page
 
-Amount page is rendered by [/Views/SendFlow/Amount](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/Views/SendFlow/Amount) component. The page is again quite huge and taking care of 2 different categories inputs:
+Amount page is rendered by [/Views/SendFlow/Amount](../../../app/components/Views/confirmations/legacy/SendFlow/Amount) component. The page is again quite huge and taking care of 2 different categories inputs:
 
 - token amount input
 - asset input
@@ -84,7 +86,7 @@ Additionally the components has a lot of different transaction / gas related met
 1. Code [here](https://github.com/MetaMask/metamask-mobile/blob/e8f8544e64a71d3846153a65e75149687324df31/app/components/Views/SendFlow/Amount/index.js#L476) to estimate total gas for both Legacy and EIP-1559 gas estimates.
 2. Function [ValidateCollectibleOwnership](https://github.com/MetaMask/metamask-mobile/blob/e8f8544e64a71d3846153a65e75149687324df31/app/components/Views/SendFlow/Amount/index.js#L546)
 3. Function [getCollectibleTranferTransactionProperties](https://github.com/MetaMask/metamask-mobile/blob/e8f8544e64a71d3846153a65e75149687324df31/app/components/Views/SendFlow/Amount/index.js#L630)
-4. Functions [updateTransaction](https://github.com/MetaMask/metamask-mobile/blob/e8f8544e64a71d3846153a65e75149687324df31/app/components/Views/SendFlow/Amount/index.js#L671), [prepareTransaction](https://github.com/MetaMask/metamask-mobile/blob/e8f8544e64a71d3846153a65e75149687324df31/app/components/Views/SendFlow/Amount/index.js#L711). It might be useful to add these to [transaction reducer](https://github.com/MetaMask/metamask-mobile/blob/main/app/reducers/transaction/index.js) or move it to [util/transactions](https://github.com/MetaMask/metamask-mobile/blob/main/app/util/transactions/index.js).
+4. Functions [updateTransaction](https://github.com/MetaMask/metamask-mobile/blob/e8f8544e64a71d3846153a65e75149687324df31/app/components/Views/SendFlow/Amount/index.js#L671), [prepareTransaction](https://github.com/MetaMask/metamask-mobile/blob/e8f8544e64a71d3846153a65e75149687324df31/app/components/Views/SendFlow/Amount/index.js#L711). It might be useful to add these to [transaction reducer](../../../app/reducers/transaction/index.ts) or move it to [util/transactions](../../../app/util/transactions/index.ts).
 5. Function [validateAmount](https://github.com/MetaMask/metamask-mobile/blob/e8f8544e64a71d3846153a65e75149687324df31/app/components/Views/SendFlow/Amount/index.js#L746)
 6. Function [estimateGasLimit](https://github.com/MetaMask/metamask-mobile/blob/e8f8544e64a71d3846153a65e75149687324df31/app/components/Views/SendFlow/Amount/index.js#L782)
 7. Function [useMax](https://github.com/MetaMask/metamask-mobile/blob/e8f8544e64a71d3846153a65e75149687324df31/app/components/Views/SendFlow/Amount/index.js#L795)
@@ -93,7 +95,7 @@ Additionally the components has a lot of different transaction / gas related met
 
 #### Confirm Page
 
-Confirm page is rendered by [/Views/SendFlow/Confirm](https://github.com/MetaMask/metamask-mobile/tree/main/app/components/Views/SendFlow/Confirm) component.
+Confirm page is rendered by [/Views/SendFlow/Confirm](../../../app/components/Views/confirmations/legacy/SendFlow/Confirm) component.
 
 This component is again taking care to render a lot of different sections of the page. These should be extracted out into smaller well tested sub-components:
 
@@ -136,8 +138,8 @@ The component also has a lot of different transaction / gas related methods defi
    As we make components functional this can be converted to a tested re-usable hook used across all the components.
 2. Code to start / stop gas polling is used at a few places; it can be converted to a re-usable hook.
 
-3. Different send pages have functions to update transaction - there is [reducer](https://github.com/MetaMask/metamask-mobile/blob/main/app/reducers/transaction/index.js) defined for updating transaction we should use this to add any transaction update related methods to ensure that all transaction update logic is at one place.
+3. Different send pages have functions to update transaction - there is [reducer](../../../app/reducers/transaction/index.ts) defined for updating transaction we should use this to add any transaction update related methods to ensure that all transaction update logic is at one place.
 
-4. Also, there is a transaction [utility file](https://github.com/MetaMask/metamask-mobile/blob/main/app/util/transactions/index.js) any re-usable transaction utility methods should be moved to it.
+4. Also, there is a transaction [utility file](../../../app/util/transactions/index.ts) any re-usable transaction utility methods should be moved to it.
 
 5. A requirement for all the editing is to write Functional React components using TypeScript and ensure Test coverage.
