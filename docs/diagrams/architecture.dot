@@ -90,7 +90,7 @@ digraph metamask_mobile {
 
   keys -> vault;
   snaps -> snapwv [label="executes snaps"];
-  sec -> ppomwv [label="local PPOM\n(fallback)"];
+  sec -> ppomwv [label="local PPOM (direct,\nor API fallback)"];
   net -> rpc;
   tx -> rpc;
   assets -> apis; more -> apis; sec -> apis [style=dashed, label="security alerts API\n(first, when enabled)"];

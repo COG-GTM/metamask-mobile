@@ -434,24 +434,24 @@
 <!-- sec&#45;&gt;ppomwv -->
 <g id="edge26" class="edge">
 <title>sec&#45;&gt;ppomwv</title>
-<path fill="none" stroke="#5f6b7a" d="M620.14,-155.41C644.52,-150.55 670.02,-145.81 694,-142 1042.81,-86.52 1455.02,-64.09 1689.26,-55.32"/>
-<polygon fill="#5f6b7a" stroke="#5f6b7a" points="1689.72,-58.81 1699.59,-54.94 1689.47,-51.81 1689.72,-58.81"/>
-<text text-anchor="middle" x="1020.5" y="-119.6" font-family="DejaVu Sans" font-size="13.00">local PPOM</text>
-<text text-anchor="middle" x="1020.5" y="-105.6" font-family="DejaVu Sans" font-size="13.00">(fallback)</text>
+<path fill="none" stroke="#5f6b7a" d="M620.2,-155.78C644.58,-150.89 670.06,-146.05 694,-142 1042.49,-83.02 1455.24,-61.77 1689.58,-54.17"/>
+<polygon fill="#5f6b7a" stroke="#5f6b7a" points="1690.03,-57.66 1699.91,-53.84 1689.8,-50.67 1690.03,-57.66"/>
+<text text-anchor="middle" x="1046" y="-119.6" font-family="DejaVu Sans" font-size="13.00">local PPOM (direct,</text>
+<text text-anchor="middle" x="1046" y="-105.6" font-family="DejaVu Sans" font-size="13.00">or API fallback)</text>
 </g>
 <!-- sec&#45;&gt;apis -->
 <g id="edge31" class="edge">
 <title>sec&#45;&gt;apis</title>
-<path fill="none" stroke="#5f6b7a" stroke-dasharray="5,2" d="M464.21,-149.7C444.62,-133.15 418.94,-114.01 393,-102 366.33,-89.65 336.55,-80.15 307.45,-72.87"/>
-<polygon fill="#5f6b7a" stroke="#5f6b7a" points="308.15,-69.44 297.61,-70.48 306.5,-76.24 308.15,-69.44"/>
-<text text-anchor="middle" x="506.5" y="-119.6" font-family="DejaVu Sans" font-size="13.00">security alerts API</text>
-<text text-anchor="middle" x="506.5" y="-105.6" font-family="DejaVu Sans" font-size="13.00">(first, when enabled)</text>
+<path fill="none" stroke="#5f6b7a" stroke-dasharray="5,2" d="M459.27,-150C437.08,-133.53 408.28,-114.38 380,-102 357.17,-92.01 332.11,-83.77 307.37,-77.02"/>
+<polygon fill="#5f6b7a" stroke="#5f6b7a" points="308.1,-73.6 297.54,-74.42 306.31,-80.36 308.1,-73.6"/>
+<text text-anchor="middle" x="498.5" y="-119.6" font-family="DejaVu Sans" font-size="13.00">security alerts API</text>
+<text text-anchor="middle" x="498.5" y="-105.6" font-family="DejaVu Sans" font-size="13.00">(first, when enabled)</text>
 </g>
 <!-- more&#45;&gt;apis -->
 <g id="edge30" class="edge">
 <title>more&#45;&gt;apis</title>
-<path fill="none" stroke="#5f6b7a" d="M1118.89,-149.97C1077.61,-132.63 1023.86,-112.63 974,-102 851.04,-75.79 506.76,-60.9 307.87,-54.26"/>
-<polygon fill="#5f6b7a" stroke="#5f6b7a" points="307.74,-50.75 297.63,-53.92 307.51,-57.75 307.74,-50.75"/>
+<path fill="none" stroke="#5f6b7a" d="M1119.92,-149.96C1079.22,-132.61 1026.22,-112.61 977,-102 853.56,-75.4 507.6,-60.66 308.01,-54.14"/>
+<polygon fill="#5f6b7a" stroke="#5f6b7a" points="307.85,-50.63 297.74,-53.81 307.62,-57.63 307.85,-50.63"/>
 </g>
 </g>
 </svg>
