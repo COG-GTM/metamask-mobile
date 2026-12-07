@@ -636,6 +636,7 @@
       "@metamask/sdk-communication-layer>eciesjs>secp256k1": false,
       "detox>ws>utf-8-validate": false,
       "ganache>@trufflesuite/uws-js-unofficial>utf-8-validate": false,
+      "ganache>@trufflesuite/uws-js-unofficial>bufferutil": false,
       "@react-native-firebase/app>firebase>@firebase/firestore>@grpc/proto-loader>protobufjs": false,
       "ethereumjs-util>ethereum-cryptography>keccak": true,
       "appium": false,
