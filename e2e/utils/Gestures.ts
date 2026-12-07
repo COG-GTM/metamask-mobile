@@ -1,5 +1,11 @@
 import { waitFor } from 'detox';
 
+type MaybePromise<T> = T | Promise<T>;
+type TappableElement =
+  | Detox.NativeElement
+  | Detox.WebElement
+  | Detox.SystemElement;
+
 /**
  * Class for handling user actions (Gestures)
  */
@@ -10,10 +16,13 @@ class Gestures {
    * @param {Promise<Detox.IndexableNativeElement>} elementID - ID of the element to tap
    * @param {number} timeout - Timeout for waiting (default: 2000ms)
    */
-  static async tapAndLongPress(elementID, timeout = 2000) {
-    const element = await elementID;
+  static async tapAndLongPress(
+    elementID: MaybePromise<Detox.NativeElement>,
+    timeout = 2000,
+  ): Promise<void> {
+    const el = await elementID;
 
-    await element.longPress(timeout);
+    await el.longPress(timeout);
   }
 
   /**
@@ -22,9 +31,12 @@ class Gestures {
    * @param {Promise<Detox.IndexableNativeElement>} elementID - ID of the element to tap
    * @param {Object} point - Coordinates { x, y } where the element will be tapped
    */
-  static async tapAtPoint(elementID, point) {
-    const element = await elementID;
-    await element.tap(point);
+  static async tapAtPoint(
+    elementID: MaybePromise<Detox.NativeElement>,
+    point: Detox.Point2D,
+  ): Promise<void> {
+    const el = await elementID;
+    await el.tap(point);
   }
 
   /**
@@ -33,9 +45,9 @@ class Gestures {
    * @param {Promise<Detox.IndexableNativeElement>} elementID - ID of the element to tap
 
    */
-  static async tap(elementID) {
-    const element = await elementID;
-    await element.tap();
+  static async tap(elementID: MaybePromise<TappableElement>): Promise<void> {
+    const el = await elementID;
+    await el.tap();
   }
 
   /**
@@ -43,7 +55,7 @@ class Gestures {
    *
    * @param {string} textPattern - Regular expression pattern to match the text
    */
-  static async tapTextBeginingWith(textPattern) {
+  static async tapTextBeginingWith(textPattern: string): Promise<void> {
     await element(by.text(new RegExp(`^/${textPattern} .*$/`))).tap();
   }
 
@@ -53,10 +65,16 @@ class Gestures {
    * @param {Promise<Detox.IndexableNativeElement | Detox.SystemElement>} elementID - ID of the element to tap
    * @param {number} timeout - Timeout for waiting (default: 8000ms)
    */
-  static async waitAndTap(elementID, timeout = 15000) {
-    const element = await elementID;
-    await waitFor(element).toBeVisible().withTimeout(timeout);
-    await element.tap();
+  static async waitAndTap(
+    elementID: MaybePromise<Detox.NativeElement | Detox.SystemElement>,
+    timeout = 15000,
+  ): Promise<void> {
+    const el = await elementID;
+    // Detox only types waitFor() for native elements; callers also pass system elements.
+    await waitFor(el as Detox.NativeElement)
+      .toBeVisible()
+      .withTimeout(timeout);
+    await el.tap();
   }
 
   /**
@@ -66,10 +84,14 @@ class Gestures {
    * @param {number} index - Index of the element to tap
    * @param {number} timeout - Timeout for waiting (default: 15000ms)
    */
-  static async TapAtIndex(elementID, index, timeout = 15000) {
-    const element = (await elementID).atIndex(index);
-    await waitFor(element).toBeVisible().withTimeout(timeout);
-    await element.tap();
+  static async TapAtIndex(
+    elementID: MaybePromise<Detox.IndexableNativeElement>,
+    index: number,
+    timeout = 15000,
+  ): Promise<void> {
+    const el = (await elementID).atIndex(index);
+    await waitFor(el).toBeVisible().withTimeout(timeout);
+    await el.tap();
   }
 
   /**
@@ -77,9 +99,11 @@ class Gestures {
    *
    * @param {Promise<Detox.IndexableWebElement>} elementID - ID of the element to tap
    */
-  static async tapWebElement(elementID) {
-    const element = await elementID;
-    await element.tap();
+  static async tapWebElement(
+    elementID: MaybePromise<Detox.WebElement>,
+  ): Promise<void> {
+    const el = await elementID;
+    await el.tap();
   }
 
   /**
@@ -87,10 +111,12 @@ class Gestures {
    *
    * @param {Promise<Detox.IndexableNativeElement>} elementID - Text of the element to double tap
    */
-  static async doubleTap(elementID) {
-    const element = await elementID;
+  static async doubleTap(
+    elementID: MaybePromise<Detox.NativeElement>,
+  ): Promise<void> {
+    const el = await elementID;
 
-    await element.multiTap(2);
+    await el.multiTap(2);
   }
 
   /**
@@ -100,11 +126,14 @@ class Gestures {
    * @param {number} timeout - Timeout for waiting (default: 8000ms)
 
   */
-  static async clearField(elementID, timeout = 2500) {
-    const element = await elementID;
-    await waitFor(element).toBeVisible().withTimeout(timeout);
+  static async clearField(
+    elementID: MaybePromise<Detox.NativeElement>,
+    timeout = 2500,
+  ): Promise<void> {
+    const el = await elementID;
+    await waitFor(el).toBeVisible().withTimeout(timeout);
 
-    await element.replaceText('');
+    await el.replaceText('');
   }
 
   /**
@@ -113,11 +142,14 @@ class Gestures {
    * @param {Promise<Detox.IndexableNativeElement>} elementID - ID of the element to type into
    * @param {string} text - Text to be typed into the element
    */
-  static async typeTextAndHideKeyboard(elementID, text) {
-    const element = await elementID;
+  static async typeTextAndHideKeyboard(
+    elementID: MaybePromise<Detox.NativeElement>,
+    text: string,
+  ): Promise<void> {
+    const el = await elementID;
     await this.clearField(elementID);
 
-    await element.typeText(text + '\n');
+    await el.typeText(text + '\n');
   }
 
   /**
@@ -126,11 +158,15 @@ class Gestures {
    * @param {Promise<Detox.IndexableNativeElement>} elementID - ID of the element to replace the text in
    * @param {string} text - Text to replace the existing text in the element
    */
-  static async replaceTextInField(elementID, text, timeout = 10000) {
-    const element = await elementID;
-    await waitFor(element).toBeVisible().withTimeout(timeout);
+  static async replaceTextInField(
+    elementID: MaybePromise<Detox.NativeElement>,
+    text: string,
+    timeout = 10000,
+  ): Promise<void> {
+    const el = await elementID;
+    await waitFor(el).toBeVisible().withTimeout(timeout);
 
-    await element.replaceText(text);
+    await el.replaceText(text);
   }
 
   /**
@@ -143,10 +179,17 @@ class Gestures {
    * @param {number} [xStart] - X-coordinate to start the swipe
    * @param {number} [yStart] - Y-coordinate to start the swipe
    */
-  static async swipe(elementID, direction, speed, percentage, xStart, yStart) {
-    const element = await elementID;
+  static async swipe(
+    elementID: MaybePromise<Detox.NativeElement>,
+    direction: Detox.Direction,
+    speed?: Detox.Speed,
+    percentage?: number,
+    xStart?: number,
+    yStart?: number,
+  ): Promise<void> {
+    const el = await elementID;
 
-    await element.swipe(direction, speed, percentage, xStart, yStart);
+    await el.swipe(direction, speed, percentage, xStart, yStart);
   }
 
   /**
@@ -161,28 +204,28 @@ class Gestures {
    * @param {number} index - Index of the element (default 0)
    */
   static async swipeAtIndex(
-    elementID,
-    direction,
-    speed,
-    percentage,
-    xStart,
-    yStart,
+    elementID: MaybePromise<Detox.IndexableNativeElement>,
+    direction: Detox.Direction,
+    speed?: Detox.Speed,
+    percentage?: number,
+    xStart?: number,
+    yStart?: number,
     index = 0,
-  ) {
-    const element = await elementID;
+  ): Promise<void> {
+    const el = await elementID;
 
-    await element
-      .atIndex(index)
-      .swipe(direction, speed, percentage, xStart, yStart);
+    await el.atIndex(index).swipe(direction, speed, percentage, xStart, yStart);
   }
 
   /**
    * Scrolls the web element until its top is at the top of the viewport.
    * @param {Promise<Element>} elementID - A promise resolving to the target element.
    */
-  static async scrollToWebViewPort(elem) {
-    const element = await elem;
-    await element.scrollToView();
+  static async scrollToWebViewPort(
+    elem: MaybePromise<Detox.WebElement>,
+  ): Promise<void> {
+    const el = await elem;
+    await el.scrollToView();
   }
 
   /**
@@ -193,11 +236,11 @@ class Gestures {
    * @param {Detox.Direction} direction - Direction of the scroll (up, down, left, right). The default is down.
    * @param {number} [scrollAmount=350] - The amount to scroll (default is 350). Optional parameter.   */
   static async scrollToElement(
-    destinationElementID,
-    scrollIdentifier,
-    direction = 'down',
+    destinationElementID: MaybePromise<Detox.NativeElement>,
+    scrollIdentifier: MaybePromise<Detox.NativeMatcher>,
+    direction: Detox.Direction = 'down',
     scrollAmount = 350,
-  ) {
+  ): Promise<void> {
     const destinationElement = await destinationElementID;
     const scrollableElement = await scrollIdentifier;
 
