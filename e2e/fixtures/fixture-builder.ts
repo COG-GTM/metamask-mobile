@@ -5,7 +5,9 @@ import { merge } from 'lodash';
 import { CustomNetworks, PopularNetworksList } from '../resources/networks.e2e';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { SolScope } from '@metamask/keyring-api';
+import type { Hex } from '@metamask/utils';
 import {
+  Caip25CaveatValue,
   Caip25CaveatType,
   Caip25EndowmentPermissionName,
   setEthAccounts,
@@ -23,16 +25,46 @@ export const DEFAULT_IMPORTED_FIXTURE_ACCOUNT =
 
 const DAPP_URL = 'localhost';
 
+// The fixture mirrors the persisted redux store, whose deeply nested shape is
+// not modelled here; builder methods read and mutate arbitrary controller state.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type FixtureState = Record<string, any>;
+
+export interface Fixture {
+  state: FixtureState;
+  asyncState: Record<string, string>;
+}
+
+interface ProviderConfig {
+  chainId: Hex;
+  rpcUrl: string;
+  type: string;
+  nickname: string;
+  ticker: string;
+}
+
+interface PermissionCaveat {
+  type: string;
+  value: Caip25CaveatValue;
+}
+
+type AdditionalPermissions = Record<
+  string,
+  { caveats?: PermissionCaveat[]; [key: string]: unknown }
+>;
+
 /**
  * FixtureBuilder class provides a fluent interface for building fixture data.
  */
 class FixtureBuilder {
+  fixture!: Fixture;
+
   /**
    * Create a new instance of FixtureBuilder.
    * @param {Object} options - Options for the fixture builder.
    * @param {boolean} options.onboarding - Flag indicating if onboarding fixture should be used.
    */
-  constructor({ onboarding = false } = {}) {
+  constructor({ onboarding = false }: { onboarding?: boolean } = {}) {
     // Initialize the fixture based on the onboarding flag
     onboarding === true
       ? this.withOnboardingFixture()
@@ -44,7 +76,7 @@ class FixtureBuilder {
    * @param {any} asyncState - The value to set for asyncState.
    * @returns {FixtureBuilder} - The FixtureBuilder instance for method chaining.
    */
-  withAsyncState(asyncState) {
+  withAsyncState(asyncState: Record<string, string>): this {
     this.fixture.asyncState = asyncState;
     return this;
   }
@@ -54,7 +86,7 @@ class FixtureBuilder {
    * @param {any} state - The value to set for state.
    * @returns {FixtureBuilder} - The FixtureBuilder instance for method chaining.
    */
-  withState(state) {
+  withState(state: FixtureState): this {
     this.fixture.state = state;
     return this;
   }
@@ -63,7 +95,7 @@ class FixtureBuilder {
    * Set the default fixture values.
    * @returns {FixtureBuilder} - The FixtureBuilder instance for method chaining.
    */
-  withDefaultFixture() {
+  withDefaultFixture(): this {
     this.fixture = {
       state: {
         legalNotices: {
@@ -657,7 +689,7 @@ class FixtureBuilder {
    * @param {object} data - Data to merge into the PermissionController's state.
    * @returns {FixtureBuilder} - The FixtureBuilder instance for method chaining.
    */
-  withPermissionController(data) {
+  withPermissionController(data: object): this {
     merge(this.fixture.state.engine.backgroundState.PermissionController, data);
     return this;
   }
@@ -667,7 +699,7 @@ class FixtureBuilder {
    * @param {object} data - Data to merge into the NetworkController's state.
    * @returns {FixtureBuilder} - The FixtureBuilder instance for method chaining.
    */
-  withNetworkController(data) {
+  withNetworkController(data: { providerConfig: ProviderConfig }): this {
     const networkController =
       this.fixture.state.engine.backgroundState.NetworkController;
 
@@ -712,7 +744,9 @@ class FixtureBuilder {
    * @param {Object} additionalPermissions - Additional permissions to merge with permission
    * @returns {Object} Permission controller configuration object
    */
-  createPermissionControllerConfig(additionalPermissions = {}) {
+  createPermissionControllerConfig(
+    additionalPermissions: AdditionalPermissions = {},
+  ) {
     const caip25CaveatValue = additionalPermissions?.[
       Caip25EndowmentPermissionName
     ]?.caveats?.find((caveat) => caveat.type === Caip25CaveatType)?.value ?? {
@@ -754,14 +788,16 @@ class FixtureBuilder {
    * @param {Object} additionalPermissions - Additional permissions to merge.
    * @returns {FixtureBuilder} - The FixtureBuilder instance for method chaining.
    */
-  withPermissionControllerConnectedToTestDapp(additionalPermissions = {}) {
+  withPermissionControllerConnectedToTestDapp(
+    additionalPermissions: AdditionalPermissions = {},
+  ): this {
     this.withPermissionController(
       this.createPermissionControllerConfig(additionalPermissions),
     );
     return this;
   }
 
-  withRampsSelectedRegion(region = null) {
+  withRampsSelectedRegion(region: object | null = null): this {
     const defaultRegion = {
       currencies: ['/currencies/fiat/xcd'],
       emoji: '🇱🇨',
@@ -777,7 +813,7 @@ class FixtureBuilder {
     this.fixture.state.fiatOrders.selectedRegionAgg = region ?? defaultRegion;
     return this;
   }
-  withRampsSelectedPaymentMethod() {
+  withRampsSelectedPaymentMethod(): this {
     const paymentType = '/payments/debit-credit-card';
 
     // Use the provided region or fallback to the default
@@ -790,12 +826,12 @@ class FixtureBuilder {
    * @param {string[]} chainIds - Array of chain IDs to permit (defaults to ['0x1']), other nexts like linea mainnet 0xe708
    * @returns {FixtureBuilder} - The FixtureBuilder instance for method chaining.
    */
-  withChainPermission(chainIds = ['0x1']) {
+  withChainPermission(chainIds: Hex[] = ['0x1']): this {
     const optionalScopes = chainIds
       .map((id) => ({
         [`eip155:${parseInt(id)}`]: { accounts: [] },
       }))
-      .reduce(((acc, obj) => ({ ...acc, ...obj })));
+      .reduce((acc, obj) => ({ ...acc, ...obj }));
 
     const defaultCaip25CaveatValue = {
       optionalScopes,
@@ -829,14 +865,15 @@ class FixtureBuilder {
    * Set the fixture to an empty object for onboarding.
    * @returns {FixtureBuilder} - The FixtureBuilder instance for method chaining.
    */
-  withOnboardingFixture() {
+  withOnboardingFixture(): this {
+    // The onboarding fixture intentionally has no persisted state
     this.fixture = {
       asyncState: {},
-    };
+    } as Fixture;
     return this;
   }
 
-  withGanacheNetwork() {
+  withGanacheNetwork(): this {
     const fixtures = this.fixture.state.engine.backgroundState;
 
     // Generate a unique key for the new network client ID
@@ -873,7 +910,7 @@ class FixtureBuilder {
     return this;
   }
 
-  withSepoliaNetwork() {
+  withSepoliaNetwork(): this {
     const fixtures = this.fixture.state.engine.backgroundState;
 
     // Extract Sepolia network configuration from CustomNetworks
@@ -913,7 +950,7 @@ class FixtureBuilder {
     return this;
   }
 
-  withPopularNetworks() {
+  withPopularNetworks(): this {
     const fixtures = this.fixture.state.engine.backgroundState;
     const networkConfigurationsByChainId = {
       ...fixtures.NetworkController.networkConfigurationsByChainId,
@@ -921,7 +958,8 @@ class FixtureBuilder {
 
     // Loop through each network in PopularNetworksList
     for (const key in PopularNetworksList) {
-      const network = PopularNetworksList[key];
+      const network =
+        PopularNetworksList[key as keyof typeof PopularNetworksList];
       const {
         rpcUrl: rpcTarget,
         chainId,
@@ -964,7 +1002,7 @@ class FixtureBuilder {
     return this;
   }
 
-  withPreferencesController(data) {
+  withPreferencesController(data: object): this {
     merge(
       this.fixture.state.engine.backgroundState.PreferencesController,
       data,
@@ -972,7 +1010,7 @@ class FixtureBuilder {
     return this;
   }
 
-  withKeyringController() {
+  withKeyringController(): this {
     merge(this.fixture.state.engine.backgroundState.KeyringController, {
       keyrings: [
         {
@@ -987,7 +1025,7 @@ class FixtureBuilder {
     return this;
   }
 
-  withImportedAccountKeyringController() {
+  withImportedAccountKeyringController(): this {
     merge(this.fixture.state.engine.backgroundState.KeyringController, {
       keyrings: [
         {
@@ -1005,7 +1043,7 @@ class FixtureBuilder {
     return this;
   }
 
-  withImportedHdKeyringController() {
+  withImportedHdKeyringController(): this {
     merge(this.fixture.state.engine.backgroundState.KeyringController, {
       keyrings: [
         {
@@ -1033,7 +1071,7 @@ class FixtureBuilder {
     return this;
   }
 
-  withImportedHdKeyringAndTwoDefaultAccountsOneImportedHdAccountKeyringController() {
+  withImportedHdKeyringAndTwoDefaultAccountsOneImportedHdAccountKeyringController(): this {
     merge(this.fixture.state.engine.backgroundState.KeyringController, {
       keyrings: [
         {
@@ -1061,7 +1099,7 @@ class FixtureBuilder {
     return this;
   }
 
-  withTokens(tokens) {
+  withTokens(tokens: unknown[]): this {
     merge(this.fixture.state.engine.backgroundState.TokensController, {
       allTokens: {
         [CHAIN_IDS.MAINNET]: {
@@ -1072,14 +1110,16 @@ class FixtureBuilder {
     return this;
   }
 
-  withIncomingTransactionPreferences(incomingTransactionPreferences) {
+  withIncomingTransactionPreferences(
+    incomingTransactionPreferences: Record<string, boolean>,
+  ): this {
     merge(this.fixture.state.engine.backgroundState.PreferencesController, {
       showIncomingTransactions: incomingTransactionPreferences,
     });
     return this;
   }
 
-  withTransactions(transactions) {
+  withTransactions(transactions: unknown[]): this {
     merge(this.fixture.state.engine.backgroundState.TransactionController, {
       transactions,
     });
@@ -1090,7 +1130,7 @@ class FixtureBuilder {
    * Build and return the fixture object.
    * @returns {Object} - The built fixture object.
    */
-  build() {
+  build(): Fixture {
     return this.fixture;
   }
 }

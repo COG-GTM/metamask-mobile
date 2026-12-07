@@ -1,22 +1,37 @@
 /* eslint-disable no-console */
-import { getLocal } from 'mockttp';
+import { getLocal, Headers as MockttpHeaders, Mockttp } from 'mockttp';
 import portfinder from 'portfinder';
 import _ from 'lodash';
+// eslint-disable-next-line @typescript-eslint/no-shadow
 import { device } from 'detox';
+
+export interface MockEvent {
+  urlEndpoint: string;
+  response: unknown;
+  responseCode: number;
+  requestBody?: object;
+}
+
+export type MockEventsByMethod = Record<string, MockEvent[] | undefined>;
 
 /**
  * Utility function to handle direct fetch requests
- * @param {string} url - The URL to fetch from
- * @param {string} method - The HTTP method
- * @param {Headers} headers - Request headers
- * @param {Object} requestBody - The request body object
- * @returns {Promise<{statusCode: number, body: string}>} Response object
+ * @param url - The URL to fetch from
+ * @param method - The HTTP method
+ * @param headers - Request headers
+ * @param requestBody - The request body
+ * @returns Response object
  */
-const handleDirectFetch = async (url, method, headers, requestBody) => {
+const handleDirectFetch = async (
+  url: string,
+  method: string,
+  headers: MockttpHeaders,
+  requestBody?: string,
+): Promise<{ statusCode: number; body: string }> => {
   try {
     const response = await global.fetch(url, {
       method,
-      headers,
+      headers: headers as Record<string, string>,
       body: ['POST', 'PUT', 'PATCH'].includes(method) ? requestBody : undefined,
     });
 
@@ -37,11 +52,14 @@ const handleDirectFetch = async (url, method, headers, requestBody) => {
 /**
  * Starts the mock server and sets up mock events.
  *
- * @param {Object} events - The events to mock, organised by method.
- * @param {number} [port] - Optional port number. If not provided, a free port will be used.
- * @returns {Promise} Resolves to the running mock server.
+ * @param events - The events to mock, organised by method.
+ * @param port - Optional port number. If not provided, a free port will be used.
+ * @returns Resolves to the running mock server.
  */
-export const startMockServer = async (events, port) => {
+export const startMockServer = async (
+  events: MockEventsByMethod,
+  port?: number,
+): Promise<Mockttp> => {
   const mockServer = getLocal();
   port = port || (await portfinder.getPortPromise());
 
@@ -127,33 +145,37 @@ export const startMockServer = async (events, port) => {
       // If no matching mock found, pass through to actual endpoint
       const updatedUrl =
         device.getPlatform() === 'android'
-          ? urlEndpoint.replace('localhost', '127.0.0.1')
-          : urlEndpoint;
+          ? (urlEndpoint as string).replace('localhost', '127.0.0.1')
+          : (urlEndpoint as string);
 
       return handleDirectFetch(
         updatedUrl,
         method,
         request.headers,
-        method === 'POST' ? await request.body.getText() : undefined
+        method === 'POST' ? await request.body.getText() : undefined,
       );
     });
 
   // In case any other requests are made, pass them through to the actual endpoint
-  await mockServer.forUnmatchedRequest().thenCallback(async (request) => handleDirectFetch(
-      request.url,
-      request.method,
-      request.headers,
-      await request.body.getText()
-    ));
+  await mockServer
+    .forUnmatchedRequest()
+    .thenCallback(async (request) =>
+      handleDirectFetch(
+        request.url,
+        request.method,
+        request.headers,
+        await request.body.getText(),
+      ),
+    );
 
   return mockServer;
 };
 
 /**
  * Stops the mock server.
- * @param {import('mockttp').Mockttp} mockServer
+ * @param mockServer - The running mock server.
  */
-export const stopMockServer = async (mockServer) => {
+export const stopMockServer = async (mockServer: Mockttp): Promise<void> => {
   await mockServer.stop();
   console.log('Mock server shutting down');
 };

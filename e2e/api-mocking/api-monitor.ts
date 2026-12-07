@@ -1,11 +1,29 @@
 /* eslint-disable import/no-nodejs-modules */
 /* eslint-disable no-console */
-import { getLocal } from 'mockttp';
+import { getLocal, CompletedBody, CompletedRequest, Mockttp } from 'mockttp';
 import portfinder from 'portfinder';
 import { readFile, writeFile, access, mkdir } from 'fs/promises';
 import path from 'path';
 
 const LOGS_DIR = 'api-monitor-logs';
+
+interface RequestLog {
+  timestamp: string;
+  type: 'request';
+  method: string;
+  url: string;
+  headers: unknown;
+  body?: unknown;
+}
+
+interface ResponseLog {
+  timestamp: string;
+  type: 'response';
+  statusCode: number;
+  statusMessage?: string;
+  headers: unknown;
+  body: unknown;
+}
 
 const CONSOLE_LOG_CONFIG = {
   showHeaders: false,
@@ -16,10 +34,10 @@ const CONSOLE_LOG_CONFIG = {
 /**
  * Checks if a directory exists at the specified path.
  *
- * @param {string} dir - The path of the directory to check.
- * @returns {Promise<boolean>} A promise that resolves to `true` if the directory exists, or `false` otherwise.
+ * @param dir - The path of the directory to check.
+ * @returns A promise that resolves to `true` if the directory exists, or `false` otherwise.
  */
-const dirExists = async (dir) => {
+const dirExists = async (dir: string): Promise<boolean> => {
   try {
     await access(dir);
     return true;
@@ -30,9 +48,9 @@ const dirExists = async (dir) => {
 
 /**
  * Creates a new log file name with timestamp
- * @returns {string} The log file path
+ * @returns The log file path
  */
-const createLogFile = async () => {
+const createLogFile = async (): Promise<string> => {
   const logsDirExists = await dirExists(LOGS_DIR);
   if (!logsDirExists) {
     await mkdir(LOGS_DIR, { recursive: true });
@@ -50,14 +68,13 @@ const createLogFile = async () => {
 };
 
 // For locking files during write operations
-const fileLocks = new Map();
+const fileLocks = new Map<string, boolean>();
 
 /**
  * Acquire a lock for a file
- * @param {string} filePath - The path to the file
- * @returns {Promise<void>}
+ * @param filePath - The path to the file
  */
-const acquireLock = async (filePath) => {
+const acquireLock = async (filePath: string): Promise<void> => {
   while (fileLocks.get(filePath)) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
@@ -66,26 +83,30 @@ const acquireLock = async (filePath) => {
 
 /**
  * Release a lock for a file
- * @param {string} filePath - The path to the file
+ * @param filePath - The path to the file
  */
-const releaseLock = (filePath) => {
+const releaseLock = (filePath: string): void => {
   fileLocks.delete(filePath);
 };
 
 /**
  * Write log entry to JSON file with retry mechanism
- * @param {string} logFile - The path to the log file
- * @param {Object} logEntry - The log entry to write
- * @param {number} retries - Number of retries for file operations
+ * @param logFile - The path to the log file
+ * @param logEntry - The log entry to write
+ * @param retries - Number of retries for file operations
  */
-const writeToLogFile = async (logFile, logEntry, retries = 3) => {
+const writeToLogFile = async (
+  logFile: string,
+  logEntry: RequestLog | ResponseLog,
+  retries = 3,
+): Promise<void> => {
   await acquireLock(logFile);
 
   try {
     for (let i = 0; i < retries; i++) {
       try {
         const fileContent = await readFile(logFile, 'utf8');
-        let logs;
+        let logs: unknown[];
 
         try {
           logs = JSON.parse(fileContent);
@@ -124,10 +145,10 @@ const writeToLogFile = async (logFile, logEntry, retries = 3) => {
 /**
  * Starts the API monitoring server to log all API calls.
  *
- * @param {number} [port] - Optional port number. If not provided, a free port will be used.
- * @returns {Promise} Resolves to the running mock server.
+ * @param port - Optional port number. If not provided, a free port will be used.
+ * @returns Resolves to the running mock server.
  */
-export const startApiMonitor = async (port) => {
+export const startApiMonitor = async (port?: number): Promise<Mockttp> => {
   const mockServer = getLocal();
   port = port || (await portfinder.getPortPromise());
 
@@ -142,10 +163,15 @@ export const startApiMonitor = async (port) => {
     .thenReply(200, 'API Monitor is running');
 
   await mockServer.forUnmatchedRequest().thenPassThrough({
-    beforeRequest: async ({ url, method, rawHeaders, requestBody }) => {
+    beforeRequest: async ({
+      url,
+      method,
+      rawHeaders,
+      requestBody,
+    }: CompletedRequest & { requestBody?: CompletedBody }) => {
       const returnUrl = new URL(url).searchParams.get('url') || url;
 
-      const requestLog = {
+      const requestLog: RequestLog = {
         timestamp: new Date().toISOString(),
         type: 'request',
         method,
@@ -158,7 +184,7 @@ export const startApiMonitor = async (port) => {
           const bodyText = await requestBody.getText();
           console.log('bodyText:', bodyText);
           try {
-            requestLog.body = JSON.parse(bodyText);
+            requestLog.body = JSON.parse(bodyText as string);
           } catch (e) {
             requestLog.body = bodyText;
           }
@@ -201,15 +227,15 @@ export const startApiMonitor = async (port) => {
     beforeResponse: async ({ statusCode, headers, body, statusMessage }) => {
       try {
         const responseBody = await body.getText();
-        let parsedBody = responseBody;
+        let parsedBody: unknown = responseBody;
 
         try {
-          parsedBody = JSON.parse(responseBody);
+          parsedBody = JSON.parse(responseBody as string);
         } catch (e) {
           // Keep as raw text if not JSON
         }
 
-        const responseLog = {
+        const responseLog: ResponseLog = {
           timestamp: new Date().toISOString(),
           type: 'response',
           statusCode,
@@ -244,8 +270,9 @@ export const startApiMonitor = async (port) => {
 /**
  * Stops the API monitoring server.
  *
+ * @param mockServer - The running API monitor server.
  */
-export const stopApiMonitor = async (mockServer) => {
+export const stopApiMonitor = async (mockServer: Mockttp): Promise<void> => {
   await mockServer.stop();
   console.log('🛑 API Monitor shutting down');
 };
