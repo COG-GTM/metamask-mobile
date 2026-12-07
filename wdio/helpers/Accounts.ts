@@ -5,8 +5,23 @@ const CORRECT_PASSWORD = `12345678`;
 const SHORT_PASSWORD = `1234567`;
 const INCORRECT_PASSWORD = `12345679`;
 
+interface ValidAccount {
+  seedPhrase: string;
+  address: string;
+  password: string;
+}
+
+interface InvalidAccount {
+  seedPhrase: string;
+  password: string;
+}
+
+interface AccountPrivateKey {
+  keys: string;
+}
+
 class Accounts {
-  static getValidAccount() {
+  static getValidAccount(): ValidAccount {
     return {
       // A correct BIP39 SRP that can be used for testing. Requires the var to be set in the environment.
       seedPhrase: process.env.MM_TEST_ACCOUNT_SRP || 'undefined SRP env var',
@@ -17,14 +32,14 @@ class Accounts {
     };
   }
 
-  static getInvalidAccount() {
+  static getInvalidAccount(): InvalidAccount {
     return {
       seedPhrase: INCORRECT_SECRET_RECOVERY_PHRASE,
       password: INCORRECT_PASSWORD,
     };
   }
 
-  static getAccountPrivateKey() {
+  static getAccountPrivateKey(): AccountPrivateKey {
     return {
       keys:
         process.env.MM_TEST_ACCOUNT_PRIVATE_KEY ||
@@ -32,7 +47,7 @@ class Accounts {
     };
   }
 
-  static getShortPasswordAccount() {
+  static getShortPasswordAccount(): ValidAccount {
     const account = Accounts.getValidAccount();
     account.password = SHORT_PASSWORD;
     return account;

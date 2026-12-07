@@ -1,4 +1,8 @@
-import { config } from '../../wdio.conf';
+import { config as baseConfig } from '../../wdio.conf';
+
+const config = baseConfig as WebdriverIO.Config & {
+  cucumberOpts: WebdriverIO.CucumberOpts;
+};
 
 // Appium capabilities
 // https://appium.io/docs/en/writing-running-appium/caps/
@@ -18,5 +22,5 @@ config.capabilities = [
 config.cucumberOpts.tagExpression = '@performance and @androidApp'; // pass tag to run tests specific to android
 
 const _config = config;
- 
+
 export { _config as config };

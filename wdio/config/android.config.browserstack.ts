@@ -1,8 +1,14 @@
 import { removeSync } from 'fs-extra';
+import { Local } from 'browserstack-local';
 import generateTestReports from '../../wdio/utils/generateTestReports';
-import { config } from '../../wdio.conf';
+import { config as baseConfig } from '../../wdio.conf';
 
-const browserstack = require('browserstack-local');
+type BrowserStackConfig = WebdriverIO.Config & {
+  cucumberOpts: WebdriverIO.CucumberOpts;
+};
+
+const config = baseConfig as BrowserStackConfig;
+let bsLocal: Local;
 
 // Appium capabilities
 // https://appium.io/docs/en/writing-running-appium/caps/
@@ -21,7 +27,7 @@ const defaultCapabilities = [
     device: process.env.BROWSERSTACK_DEVICE || 'Samsung Galaxy S23 Ultra',
     os_version: process.env.BROWSERSTACK_OS_VERSION || '13.0',
     app: process.env.BROWSERSTACK_ANDROID_APP_URL,
-  }
+  },
 ];
 
 // Define capabilities for app upgrade tests
@@ -37,7 +43,9 @@ const upgradeCapabilities = [
     app: process.env.PRODUCTION_APP_URL,
     'browserstack.debug': true,
     'browserstack.local': true,
-    'browserstack.midSessionInstallApps' : [process.env.BROWSERSTACK_ANDROID_APP_URL],
+    'browserstack.midSessionInstallApps': [
+      process.env.BROWSERSTACK_ANDROID_APP_URL,
+    ],
   },
 ];
 
@@ -47,39 +55,39 @@ const isPerformance = process.argv.includes('--performance') || false;
 
 // Consolidating the conditional logic for capabilities and tag expression
 const { selectedCapabilities, defaultTagExpression } = (() => {
-    if (isAppUpgrade) {
-        return {
-            selectedCapabilities: upgradeCapabilities,
-            defaultTagExpression: '@upgrade and @androidApp',
-        };
-    } else if (isPerformance) {
-        return {
-            selectedCapabilities: defaultCapabilities,
-            defaultTagExpression: '@performance and @androidApp',
-        };
-    } else {
-        return {
-            selectedCapabilities: defaultCapabilities,
-            defaultTagExpression: '@smoke and @androidApp',
-        };
-    }
+  if (isAppUpgrade) {
+    return {
+      selectedCapabilities: upgradeCapabilities,
+      defaultTagExpression: '@upgrade and @androidApp',
+    };
+  } else if (isPerformance) {
+    return {
+      selectedCapabilities: defaultCapabilities,
+      defaultTagExpression: '@performance and @androidApp',
+    };
+  } else {
+    return {
+      selectedCapabilities: defaultCapabilities,
+      defaultTagExpression: '@smoke and @androidApp',
+    };
+  }
 })();
 
 // Apply the selected configuration
 config.capabilities = selectedCapabilities;
-config.cucumberOpts.tagExpression = process.env.BROWSERSTACK_TAG_EXPRESSION || defaultTagExpression;
+config.cucumberOpts.tagExpression =
+  process.env.BROWSERSTACK_TAG_EXPRESSION || defaultTagExpression;
 
 config.waitforTimeout = 10000;
 config.connectionRetryTimeout = 90000;
 config.connectionRetryCount = 3;
 
-
-config.onPrepare = function (config, capabilities) {
+config.onPrepare = function (config) {
   removeSync('./wdio/reports');
   console.log('Connecting local');
-  return new Promise((resolve, reject) => {
-    exports.bs_local = new browserstack.Local();
-    exports.bs_local.start({ key: config.key }, (error) => {
+  return new Promise<void>((resolve, reject) => {
+    bsLocal = new Local();
+    bsLocal.start({ key: config.key }, (error?: Error) => {
       if (error) return reject(error);
       console.log('Connected. Now testing...');
 
@@ -87,11 +95,11 @@ config.onPrepare = function (config, capabilities) {
     });
   });
 };
-config.onComplete = function (exitCode, config, capabilities, results) {
+config.onComplete = function () {
   generateTestReports();
   console.log('Closing local tunnel');
-  return new Promise((resolve, reject) => {
-    exports.bs_local.stop((error) => {
+  return new Promise<void>((resolve, reject) => {
+    bsLocal.stop((error?: Error) => {
       if (error) return reject(error);
       console.log('Stopped BrowserStackLocal');
 
@@ -104,4 +112,4 @@ delete config.port;
 delete config.path;
 delete config.services;
 
-module.exports = { config };
+export { config };

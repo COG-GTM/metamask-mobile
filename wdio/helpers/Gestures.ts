@@ -1,5 +1,18 @@
 import Selectors from './Selectors';
 
+type ElementLike = WebdriverIO.Element | PromiseLike<WebdriverIO.Element>;
+type TapType = 'TAP' | 'LONGPRESS' | 'RELEASE' | 'WAIT' | 'MOVETO';
+
+interface Coordinates {
+  x: number;
+  y: number;
+}
+
+interface ScreenSize {
+  width: number;
+  height: number;
+}
+
 /**
  * To make a Gesture methods more robust for multiple devices and also
  * multiple screen sizes the advice is to work with percentages instead of
@@ -7,7 +20,7 @@ import Selectors from './Selectors';
  * screen based on the SCREEN_SIZE which will be determined once if needed
  * multiple times.
  */
-let SCREEN_SIZE;
+let SCREEN_SIZE: ScreenSize | undefined;
 
 /**
  * The values in the below object are percentages of the screen
@@ -62,16 +75,19 @@ const Actions = {
   MOVETO: 'moveTo',
   WAIT: 'wait',
   RELEASE: 'release',
-};
+} as const;
 
 class Gestures {
-  static async waitAndTap(element) {
+  static async waitAndTap(element: ElementLike): Promise<void> {
     const elem = await element;
-    await elem.waitForDisplayed({timeout: 25000});
+    await elem.waitForDisplayed({ timeout: 25000 });
     (await elem).touchAction(Actions.TAP);
   }
 
-  static async tap(element, tapType = 'TAP') {
+  static async tap(
+    element: ElementLike,
+    tapType: TapType = 'TAP',
+  ): Promise<void> {
     // simple touch action on element
     const elem = await element;
     await elem.isDisplayed();
@@ -96,8 +112,13 @@ class Gestures {
     }
   }
 
-  static async tapTextByXpath(text, tapType = 'TAP') {
-    const elem = await Selectors.getXpathElementByText(text);
+  static async tapTextByXpath(
+    text: string,
+    tapType: TapType = 'TAP',
+  ): Promise<void> {
+    const elem = (await Selectors.getXpathElementByText(
+      text,
+    )) as WebdriverIO.Element;
     await elem.waitForDisplayed();
     switch (tapType) {
       case 'TAP':
@@ -114,8 +135,13 @@ class Gestures {
     }
   }
 
-  static async tapByTextContaining(text, tapType = 'TAP') {
-    const elem = await Selectors.getXpathElementByTextContains(text);
+  static async tapByTextContaining(
+    text: string,
+    tapType: TapType = 'TAP',
+  ): Promise<void> {
+    const elem = (await Selectors.getXpathElementByTextContains(
+      text,
+    )) as WebdriverIO.Element;
     await elem.isDisplayed();
     switch (tapType) {
       case 'TAP':
@@ -133,10 +159,10 @@ class Gestures {
   }
 
   static async tapByCoordinatesPercentage(
-    xAxisPercent,
-    yAxisPercentage,
+    xAxisPercent: number,
+    yAxisPercentage: number,
     tapCount = 1,
-  ) {
+  ): Promise<void> {
     const { width, height } = await driver.getWindowSize();
     const widthPoint = (width * xAxisPercent) / 100;
     const heightPoint = (height * yAxisPercentage) / 100;
@@ -152,7 +178,10 @@ class Gestures {
     ]);
   }
 
-  static async longPress(element, waitTime) {
+  static async longPress(
+    element: ElementLike,
+    waitTime: number,
+  ): Promise<void> {
     const elem = await element;
     (await elem).touchAction([
       Actions.PRESS,
@@ -161,27 +190,34 @@ class Gestures {
     ]);
   }
 
-  static async typeText(element, text) {
+  static async typeText(element: ElementLike, text: string): Promise<void> {
     const elem = await element;
     await elem.waitForDisplayed();
     (await elem).touchAction(Actions.TAP);
     await elem.clearValue();
-    await elem.setValue(text, +'\n');
+    await elem.setValue(text);
   }
 
-  static async setValueWithoutTap(element, text) {
+  static async setValueWithoutTap(
+    element: ElementLike,
+    text: string,
+  ): Promise<void> {
     //Some instances typeText above does not work because of tap
     const elem = await element;
     await elem.waitForDisplayed();
     await elem.clearValue();
-    await elem.setValue(text, +'\n');
+    await elem.setValue(text);
   }
 
   /**
    * Check if an element is visible and if not wipe up a portion of the screen to
    * check if it visible after x amount of scrolls
    */
-  static async checkIfDisplayedWithSwipeUp(element, maxScrolls, amount = 0) {
+  static async checkIfDisplayedWithSwipeUp(
+    element: ElementLike,
+    maxScrolls: number,
+    amount = 0,
+  ): Promise<void> {
     // If the element is not displayed and we haven't scrolled the max amount of scrolls
     // then scroll and execute the method again
     const elem = await element;
@@ -199,7 +235,7 @@ class Gestures {
    * Swipe down based on a percentage
    */
 
-  static async swipeDown(percentage = 1) {
+  static async swipeDown(percentage = 1): Promise<void> {
     await this.swipeOnPercentage(
       this.calculateXY(SWIPE_DIRECTION.down.start, percentage),
       this.calculateXY(SWIPE_DIRECTION.down.end, percentage),
@@ -209,7 +245,7 @@ class Gestures {
    * Swipe Up based on a percentage
    */
 
-  static async swipeUp(percentage = 1) {
+  static async swipeUp(percentage = 1): Promise<void> {
     await this.swipeOnPercentage(
       this.calculateXY(SWIPE_DIRECTION.up.start, percentage),
       this.calculateXY(SWIPE_DIRECTION.up.end, percentage),
@@ -219,7 +255,7 @@ class Gestures {
    * Swipe left based on a percentage
    */
 
-  static async swipeLeft(percentageX = 1, percentageY = 1) {
+  static async swipeLeft(percentageX = 1, percentageY = 1): Promise<void> {
     await this.swipeOnPercentage(
       this.calculateXY(SWIPE_DIRECTION.left.start, percentageX),
       this.calculateXY(SWIPE_DIRECTION.left.end, percentageY),
@@ -229,7 +265,7 @@ class Gestures {
    * Swipe right based on a percentage
    */
 
-  static async swipeRight(percentage = 1) {
+  static async swipeRight(percentage = 1): Promise<void> {
     await this.swipeOnPercentage(
       this.calculateXY(SWIPE_DIRECTION.right.start, percentage),
       this.calculateXY(SWIPE_DIRECTION.right.end, percentage),
@@ -240,7 +276,10 @@ class Gestures {
    * percentages of the screen.
    */
 
-  static async swipeOnPercentage(from, to) {
+  static async swipeOnPercentage(
+    from: Coordinates,
+    to: Coordinates,
+  ): Promise<void> {
     // Get the screen size and store it so it can be re-used.
     // This will save a lot of webdriver calls if this methods is used multiple times.
     SCREEN_SIZE = SCREEN_SIZE || (await driver.getWindowSize()); // Get the start position on the screen for the swipe
@@ -257,7 +296,7 @@ class Gestures {
    * Swipe from coordinates (from) to the new coordinates (to). The given coordinates are in pixels.
    */
 
-  static async improvedSwipe() {
+  static async improvedSwipe(): Promise<void> {
     // TODO
     const startPercentage = 98;
     const endPercentage = 0;
@@ -295,7 +334,7 @@ class Gestures {
     ]);
   }
 
-  static async swipe(from, to) {
+  static async swipe(from: Coordinates, to: Coordinates): Promise<void> {
     // TODO
     await driver.performActions([
       {
@@ -327,7 +366,10 @@ class Gestures {
    * Get the screen coordinates based on a device his screen size
    */
 
-  static getDeviceScreenCoordinates(screenSize, coordinates) {
+  static getDeviceScreenCoordinates(
+    screenSize: ScreenSize,
+    coordinates: Coordinates,
+  ): Coordinates {
     return {
       x: Math.round(screenSize.width * (coordinates.x / 100)),
       y: Math.round(screenSize.height * (coordinates.y / 100)),
@@ -337,7 +379,7 @@ class Gestures {
    * Calculate the x y coordinates based on a percentage
    */
 
-  static calculateXY({ x, y }, percentage) {
+  static calculateXY({ x, y }: Coordinates, percentage: number): Coordinates {
     return {
       x: x * percentage,
       y: y * percentage,
