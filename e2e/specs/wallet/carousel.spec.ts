@@ -14,6 +14,8 @@ import Assertions from '../../utils/Assertions';
 import WalletView from '../../pages/wallet/WalletView';
 import Gestures from '../../utils/Gestures';
 
+// Element casts compensate for the narrow JSDoc param types in e2e/utils (still JS).
+
 const fixtureServer = new FixtureServer();
 
 describe(Regression('Carousel Tests'), () => {
@@ -30,7 +32,10 @@ describe(Regression('Carousel Tests'), () => {
   beforeEach(async () => {
     jest.setTimeout(150000);
     const carouselContainer = await WalletView.carouselContainer;
-    await Assertions.checkIfVisible(carouselContainer, 5000);
+    await Assertions.checkIfVisible(
+      carouselContainer as unknown as Promise<Detox.IndexableNativeElement>,
+      5000,
+    );
   });
   afterAll(async () => {
     await stopFixtureServer(fixtureServer);
@@ -41,30 +46,52 @@ describe(Regression('Carousel Tests'), () => {
     const carouselFirstSlide = await WalletView.carouselFirstSlide;
     const carouselFirstSlideTitle = await WalletView.carouselFirstSlideTitle;
     const carouselProgressDots = await WalletView.carouselProgressDots;
-    await Assertions.checkIfVisible(carouselContainer, 5000);
-    await Assertions.checkIfVisible(carouselFirstSlide, 5000);
+    await Assertions.checkIfVisible(
+      carouselContainer as unknown as Promise<Detox.IndexableNativeElement>,
+      5000,
+    );
+    await Assertions.checkIfVisible(
+      carouselFirstSlide as unknown as Promise<Detox.IndexableNativeElement>,
+      5000,
+    );
     await Assertions.checkIfElementToHaveText(
-      carouselFirstSlideTitle,
+      carouselFirstSlideTitle as unknown as Promise<Detox.IndexableNativeElement>,
       'MetaMask Card',
       5000,
     );
-    await Assertions.checkIfVisible(carouselProgressDots, 5000);
+    await Assertions.checkIfVisible(
+      carouselProgressDots as unknown as Promise<Detox.IndexableNativeElement>,
+      5000,
+    );
   });
   it('should navigate between slides', async () => {
     const carouselContainer = await WalletView.carouselContainer;
     const carouselSecondSlide = await WalletView.carouselSecondSlide;
     const carouselSecondSlideTitle = await WalletView.carouselSecondSlideTitle;
     const carouselFirstSlideTitle = await WalletView.carouselFirstSlideTitle;
-    await Gestures.swipe(carouselContainer, 'left', 'slow', 0.7);
-    await Assertions.checkIfVisible(carouselSecondSlide, 5000);
+    await Gestures.swipe(
+      carouselContainer as unknown as Promise<Detox.IndexableNativeElement>,
+      'left',
+      'slow',
+      0.7,
+    );
+    await Assertions.checkIfVisible(
+      carouselSecondSlide as unknown as Promise<Detox.IndexableNativeElement>,
+      5000,
+    );
     await Assertions.checkIfElementToHaveText(
-      carouselSecondSlideTitle,
+      carouselSecondSlideTitle as unknown as Promise<Detox.IndexableNativeElement>,
       'Fund your wallet',
       5000,
     );
-    await Gestures.swipe(carouselContainer, 'right', 'slow', 0.7);
+    await Gestures.swipe(
+      carouselContainer as unknown as Promise<Detox.IndexableNativeElement>,
+      'right',
+      'slow',
+      0.7,
+    );
     await Assertions.checkIfElementToHaveText(
-      carouselFirstSlideTitle,
+      carouselFirstSlideTitle as unknown as Promise<Detox.IndexableNativeElement>,
       'MetaMask Card',
       5000,
     );
@@ -74,11 +101,16 @@ describe(Regression('Carousel Tests'), () => {
     const carouselSecondSlideTitle = await WalletView.carouselSecondSlideTitle;
     const firstSlideCloseButton =
       await WalletView.carouselFirstSlideCloseButton;
-    await Assertions.checkIfVisible(firstSlideCloseButton, 5000);
-    await Gestures.waitAndTap(firstSlideCloseButton);
+    await Assertions.checkIfVisible(
+      firstSlideCloseButton as unknown as Promise<Detox.IndexableNativeElement>,
+      5000,
+    );
+    await Gestures.waitAndTap(
+      firstSlideCloseButton as unknown as Promise<Detox.IndexableNativeElement>,
+    );
     await TestHelpers.delay(5000);
     await Assertions.checkIfElementToHaveText(
-      carouselSecondSlideTitle,
+      carouselSecondSlideTitle as unknown as Promise<Detox.IndexableNativeElement>,
       'Fund your wallet',
       5000,
     );
@@ -87,9 +119,13 @@ describe(Regression('Carousel Tests'), () => {
   it('should handle slide interactions', async () => {
     await device.disableSynchronization();
     const carouselSecondSlide = await WalletView.carouselSecondSlide;
-    const container = await WalletView.container;
-    await Assertions.checkIfVisible(carouselSecondSlide, 5000);
-    await Gestures.waitAndTap(carouselSecondSlide);
+    await Assertions.checkIfVisible(
+      carouselSecondSlide as unknown as Promise<Detox.IndexableNativeElement>,
+      5000,
+    );
+    await Gestures.waitAndTap(
+      carouselSecondSlide as unknown as Promise<Detox.IndexableNativeElement>,
+    );
     // await Assertions.checkIfVisible(container, 5000);
     // await TestHelpers.delay(5000);
     // await device.enableSynchronization();

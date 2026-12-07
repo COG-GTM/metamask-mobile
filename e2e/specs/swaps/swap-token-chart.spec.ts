@@ -29,6 +29,8 @@ import { ActivitiesViewSelectorsText } from '../../selectors/Transactions/Activi
 import Tenderly from '../../tenderly';
 import AdvancedSettingsView from '../../pages/Settings/AdvancedView';
 
+// Element casts compensate for the narrow JSDoc param types in e2e/utils (still JS).
+
 const fixtureServer = new FixtureServer();
 
 describe(Regression('Swap from Token view'), () => {
@@ -129,7 +131,9 @@ describe(Regression('Swap from Token view'), () => {
       ActivitiesView.swapActivityTitle(sourceTokenSymbol, destTokenSymbol),
     );
     await Assertions.checkIfElementToHaveText(
-      ActivitiesView.transactionStatus(FIRST_ROW),
+      ActivitiesView.transactionStatus(
+        FIRST_ROW,
+      ) as Promise<Detox.IndexableNativeElement>,
       ActivitiesViewSelectorsText.CONFIRM_TEXT,
       120000,
     );

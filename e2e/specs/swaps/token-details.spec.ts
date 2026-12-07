@@ -10,6 +10,8 @@ import Assertions from '../../utils/Assertions';
 import CommonView from '../../pages/CommonView';
 import TestHelpers from '../../helpers';
 
+// Element casts compensate for the narrow JSDoc param types in e2e/utils (still JS).
+
 describe(SmokeTrade('Token Chart Tests'), () => {
   beforeAll(async () => {
     jest.setTimeout(150000);
@@ -23,7 +25,7 @@ describe(SmokeTrade('Token Chart Tests'), () => {
   it('should view the token chart', async () => {
     await WalletView.tapOnToken();
     await Assertions.checkIfElementNotToHaveText(
-      TokenOverview.tokenPrice,
+      TokenOverview.tokenPrice as Promise<Detox.IndexableNativeElement>,
       '$0',
     );
 
@@ -53,6 +55,9 @@ describe(SmokeTrade('Token Chart Tests'), () => {
     await switchToSepoliaNetwork();
     await WalletView.tapOnToken(sepoliaTokenSymbol);
     await Assertions.checkIfVisible(TokenOverview.noChartData, 60000);
-    await Assertions.checkIfElementToHaveText(TokenOverview.tokenPrice, '$0');
+    await Assertions.checkIfElementToHaveText(
+      TokenOverview.tokenPrice as Promise<Detox.IndexableNativeElement>,
+      '$0',
+    );
   });
 });

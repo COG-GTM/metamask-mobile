@@ -14,6 +14,8 @@ import ImportTokensView from '../../pages/wallet/ImportTokenFlow/ImportTokensVie
 import Assertions from '../../utils/Assertions';
 import { CustomNetworks } from '../../resources/networks.e2e';
 
+// Element casts compensate for the narrow JSDoc param types in e2e/utils (still JS).
+
 const TOKEN_ADDRESS = '0x779877A7B0D9E8603169DdbD7836e478b4624789';
 const SEND_ADDRESS = '0xebe6CcB6B55e1d094d9c58980Bc10Fed69932cAb';
 
@@ -25,7 +27,7 @@ describe(Regression('Send ERC Token'), () => {
 
   it('should import wallet and go to the wallet view', async () => {
     await importWalletWithRecoveryPhrase({
-      seedPhrase: process.env.MM_TEST_WALLET_SRP
+      seedPhrase: process.env.MM_TEST_WALLET_SRP,
     });
   });
 
@@ -35,7 +37,9 @@ describe(Regression('Send ERC Token'), () => {
     await NetworkListModal.scrollToBottomOfNetworkList();
     await NetworkListModal.tapTestNetworkSwitch();
     await NetworkListModal.scrollToBottomOfNetworkList();
-    await Assertions.checkIfToggleIsOn(NetworkListModal.testNetToggle);
+    await Assertions.checkIfToggleIsOn(
+      NetworkListModal.testNetToggle as Promise<Detox.IndexableNativeElement>,
+    );
     await NetworkListModal.changeNetworkTo(
       CustomNetworks.Sepolia.providerConfig.nickname,
     );
@@ -44,7 +48,9 @@ describe(Regression('Send ERC Token'), () => {
   it('should dismiss network education modal', async () => {
     await Assertions.checkIfVisible(NetworkEducationModal.container);
     await NetworkEducationModal.tapGotItButton();
-    await Assertions.checkIfNotVisible(NetworkEducationModal.container);
+    await Assertions.checkIfNotVisible(
+      NetworkEducationModal.container as Promise<Detox.IndexableNativeElement>,
+    );
   });
 
   it('should Import custom token', async () => {

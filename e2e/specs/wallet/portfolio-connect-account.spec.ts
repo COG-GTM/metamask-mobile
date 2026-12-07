@@ -16,12 +16,16 @@ import BrowserView from '../../pages/Browser/BrowserView';
 import PortfolioHomePage from '../../pages/Browser/PortfolioHomePage';
 import Assertions from '../../utils/Assertions';
 import ConnectBottomSheet from '../../pages/Browser/ConnectBottomSheet';
+
+// Element casts compensate for the narrow JSDoc param types in e2e/utils (still JS).
 const fixtureServer = new FixtureServer();
 
 describe(SmokeNetworkAbstractions('Connect account to Portfolio'), () => {
   beforeAll(async () => {
     await TestHelpers.reverseServerPort();
-    const fixture = new FixtureBuilder().withKeyringController().build();
+    const fixture = new FixtureBuilder().withKeyringController().build() as {
+      state: { user: { seedphraseBackedUp: boolean } };
+    };
     fixture.state.user.seedphraseBackedUp = false;
     await startFixtureServer(fixtureServer);
     await loadFixture(fixtureServer, { fixture });
@@ -59,10 +63,16 @@ describe(SmokeNetworkAbstractions('Connect account to Portfolio'), () => {
   });
 
   it('should not open additional browser tabs to portfolio', async () => {
-    await Assertions.checkIfElementToHaveText(BrowserView.tabsNumber, '1');
+    await Assertions.checkIfElementToHaveText(
+      BrowserView.tabsNumber as Promise<Detox.IndexableNativeElement>,
+      '1',
+    );
     await TabBarComponent.tapWallet();
     await WalletView.tapPortfolio();
     await BrowserView.waitForBrowserPageToLoad();
-    await Assertions.checkIfElementToHaveText(BrowserView.tabsNumber, '1');
+    await Assertions.checkIfElementToHaveText(
+      BrowserView.tabsNumber as Promise<Detox.IndexableNativeElement>,
+      '1',
+    );
   });
 });
