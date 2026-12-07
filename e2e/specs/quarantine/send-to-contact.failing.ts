@@ -31,6 +31,7 @@ describe(SmokeConfirmations('Send ETH'), () => {
     await TestHelpers.reverseServerPort();
     const fixture = new FixtureBuilder()
       .withNetworkController(CustomNetworks.Tenderly)
+      // @ts-expect-error FixtureBuilder no longer has withAddressBookController; quarantined spec
       .withAddressBookController({
         addressBook: {
           '0x1': {

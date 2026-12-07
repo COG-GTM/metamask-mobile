@@ -22,11 +22,9 @@ describe(SmokeNetworkExpansion('Import account via private to wallet'), () => {
   });
 
   it('should import wallet and go to the wallet view', async () => {
-    await importWalletWithRecoveryPhrase(
-      {
-        seedPhrase: process.env.MM_TEST_WALLET_SRP,
-      },
-    );
+    await importWalletWithRecoveryPhrase({
+      seedPhrase: process.env.MM_TEST_WALLET_SRP,
+    });
   });
 
   it('should be able to import account', async () => {
@@ -44,7 +42,7 @@ describe(SmokeNetworkExpansion('Import account via private to wallet'), () => {
     await AccountListBottomSheet.swipeToDismissAccountsModal();
     await Assertions.checkIfVisible(WalletView.container);
     await Assertions.checkIfElementNotToHaveText(
-      WalletView.accountName,
+      WalletView.accountName as Promise<Detox.IndexableNativeElement>,
       'Account 1',
     );
   });
