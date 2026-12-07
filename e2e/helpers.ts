@@ -1,4 +1,5 @@
-import { waitFor, web, system } from 'detox';
+// eslint-disable-next-line @typescript-eslint/no-shadow
+import { waitFor, web, expect } from 'detox';
 import {
   getFixturesServerPort,
   getGanachePort,
@@ -12,7 +13,11 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async waitAndTap(elementId, timeout, index) {
+  static async waitAndTap(
+    elementId: string,
+    timeout?: number,
+    index?: number,
+  ): Promise<void> {
     await waitFor(element(by.id(elementId)))
       .toBeVisible()
       .withTimeout(timeout || 8000);
@@ -24,7 +29,7 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async waitAndTapText(text, timeout) {
+  static async waitAndTapText(text: string, timeout?: number): Promise<void> {
     await waitFor(element(by.text(text)))
       .toBeVisible()
       .withTimeout(timeout || 8000);
@@ -34,13 +39,16 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static tap(elementId) {
+  static tap(elementId: string): Promise<void> {
     return element(by.id(elementId)).tap();
   }
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static tapByDescendentTestID(parentElement, ChildElement) {
+  static tapByDescendentTestID(
+    parentElement: string,
+    ChildElement: string,
+  ): Promise<void> {
     return element(
       by.id(parentElement).withDescendant(by.id(ChildElement)),
     ).tap();
@@ -48,7 +56,7 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static tapByText(text, index) {
+  static tapByText(text: string, index?: number): Promise<void> {
     return element(by.text(text))
       .atIndex(index || 0)
       .tap();
@@ -56,7 +64,7 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static doubleTapByText(text, index) {
+  static doubleTapByText(text: string, index?: number): Promise<void> {
     return element(by.text(text))
       .atIndex(index || 0)
       .multiTap(2);
@@ -64,13 +72,13 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static tapAtPoint(elementId, point) {
+  static tapAtPoint(elementId: string, point: Detox.Point2D): Promise<void> {
     return element(by.id(elementId)).tap(point);
   }
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static tapItemAtIndex(elementID, index) {
+  static tapItemAtIndex(elementID: string, index?: number): Promise<void> {
     return element(by.id(elementID))
       .atIndex(index || 0)
       .tap();
@@ -78,29 +86,39 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static tapItemAtIndexByLabel(elementID, index) {
-    return element(by.label(elementID, index))
+  static tapItemAtIndexByLabel(
+    elementID: string,
+    index?: number,
+  ): Promise<void> {
+    return element(by.label(elementID))
       .atIndex(index || 0)
       .tap();
   }
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async typeText(elementId, text) {
+  static async typeText(elementId: string, text: string): Promise<void> {
     await TestHelpers.tap(elementId);
     return element(by.id(elementId)).typeText(text);
   }
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async typeNumbers(elementId, text, submitLabel) {
+  static async typeNumbers(
+    elementId: string,
+    text: string,
+    submitLabel: string,
+  ): Promise<void> {
     await element(by.id(elementId)).replaceText(text.replace('\n', ''));
     return element(by.label(submitLabel)).atIndex(0).tap();
   }
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async typeTextAndHideKeyboard(elementId, text) {
+  static async typeTextAndHideKeyboard(
+    elementId: string,
+    text: string,
+  ): Promise<void> {
     if (device.getPlatform() === 'android') {
       await TestHelpers.clearField(elementId);
     }
@@ -109,14 +127,14 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async clearField(elementId) {
+  static async clearField(elementId: string): Promise<void> {
     return element(by.id(elementId)).replaceText('');
   }
 
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async tapAndLongPress(elementId) {
+  static async tapAndLongPress(elementId: string): Promise<void> {
     await TestHelpers.tap(elementId);
     return element(by.id(elementId)).longPress(2000);
   }
@@ -124,7 +142,10 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async tapAndLongPressAtIndex(elementId, index) {
+  static async tapAndLongPressAtIndex(
+    elementId: string,
+    index?: number,
+  ): Promise<void> {
     return element(by.id(elementId))
       .atIndex(index || 0)
       .longPress(2000);
@@ -133,14 +154,17 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async replaceTextInField(elementId, text) {
+  static async replaceTextInField(
+    elementId: string,
+    text: string,
+  ): Promise<void> {
     return element(by.id(elementId)).replaceText(text);
   }
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
 
-  static tapAlertWithButton(text, index) {
+  static tapAlertWithButton(text: string, index?: number): Promise<void> {
     if (device.getPlatform() === 'android') {
       return element(by.text(text))
         .atIndex(index || 0)
@@ -153,7 +177,11 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async waitAndTapByLabel(text, timeout, index) {
+  static async waitAndTapByLabel(
+    text: string,
+    timeout?: number,
+    index?: number,
+  ): Promise<void> {
     await waitFor(element(by.label(text)))
       .toBeVisible()
       .withTimeout(timeout || 15000);
@@ -165,14 +193,21 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async tapWebviewElement(elementId) {
+  static async tapWebviewElement(elementId: string): Promise<void> {
     // this method only words on android: https://wix.github.io/Detox/docs/api/webviews/
     return web.element(by.web.id(elementId)).tap();
   }
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async swipe(elementId, direction, speed, percentage, xStart, yStart) {
+  static async swipe(
+    elementId: string,
+    direction: Detox.Direction,
+    speed?: Detox.Speed,
+    percentage?: number,
+    xStart?: number,
+    yStart?: number,
+  ): Promise<void> {
     await element(by.id(elementId)).swipe(
       direction,
       speed,
@@ -184,32 +219,49 @@ export default class TestHelpers {
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async swipeByLabel(elementId, direction, speed, percentage) {
+  static async swipeByLabel(
+    elementId: string,
+    direction: Detox.Direction,
+    speed?: Detox.Speed,
+    percentage?: number,
+  ): Promise<void> {
     await element(by.label(elementId)).swipe(direction, speed, percentage);
   }
 
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async swipeByText(text, direction, speed, percentage) {
+  static async swipeByText(
+    text: string,
+    direction: Detox.Direction,
+    speed?: Detox.Speed,
+    percentage?: number,
+  ): Promise<void> {
     await element(by.text(text)).atIndex(0).swipe(direction, speed, percentage);
   }
 
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async scrollTo(scrollViewId, edge) {
+  static async scrollTo(
+    scrollViewId: string,
+    edge: Detox.Direction,
+  ): Promise<void> {
     await element(by.id(scrollViewId)).scrollTo(edge);
   }
 
   /**
    * @deprecated Use Guestures Class to accomplish this.
    */
-  static async scrollUpTo(elementId, distance, direction) {
+  static async scrollUpTo(
+    elementId: string,
+    distance: number,
+    direction: Detox.Direction,
+  ): Promise<void> {
     await element(by.id(elementId)).scroll(distance, direction);
   }
 
-  static async openDeepLink(inputURL) {
+  static async openDeepLink(inputURL: string): Promise<void> {
     await device.launchApp({
       newInstance: true,
       url: inputURL,
@@ -224,7 +276,7 @@ export default class TestHelpers {
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static async checkIfVisible(elementId) {
+  static async checkIfVisible(elementId: string): Promise<void> {
     return await waitFor(element(by.id(elementId)))
       .toBeVisible()
       .withTimeout(15000);
@@ -233,7 +285,7 @@ export default class TestHelpers {
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static async checkIfNotVisible(elementId) {
+  static async checkIfNotVisible(elementId: string): Promise<void> {
     return await waitFor(element(by.id(elementId)))
       .not.toBeVisible()
       .withTimeout(10000);
@@ -242,14 +294,17 @@ export default class TestHelpers {
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static async checkIfElementWithTextIsNotVisible(text) {
+  static async checkIfElementWithTextIsNotVisible(text: string): Promise<void> {
     return await expect(element(by.text(text)).atIndex(0)).not.toBeVisible();
   }
 
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static async checkIfElementNotToHaveText(elementId, text) {
+  static async checkIfElementNotToHaveText(
+    elementId: string,
+    text: string,
+  ): Promise<void> {
     await waitFor(element(by.id(elementId)))
       .toBeVisible()
       .withTimeout(10000);
@@ -260,7 +315,7 @@ export default class TestHelpers {
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static async checkIfExists(elementId) {
+  static async checkIfExists(elementId: string): Promise<void> {
     await waitFor(element(by.id(elementId)))
       .toBeVisible()
       .withTimeout(10000);
@@ -270,7 +325,7 @@ export default class TestHelpers {
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static async checkIfHasText(elementId, text) {
+  static async checkIfHasText(elementId: string, text: string): Promise<void> {
     await waitFor(element(by.id(elementId)))
       .toBeVisible()
       .withTimeout(10000);
@@ -281,7 +336,10 @@ export default class TestHelpers {
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static async checkIfElementWithTextIsVisible(text, index) {
+  static async checkIfElementWithTextIsVisible(
+    text: string,
+    index?: number,
+  ): Promise<void> {
     return await waitFor(element(by.text(text)).atIndex(index || 0))
       .toBeVisible()
       .withTimeout(10000);
@@ -290,7 +348,10 @@ export default class TestHelpers {
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static async checkIfElementByTextIsVisible(text, timeout = 25000) {
+  static async checkIfElementByTextIsVisible(
+    text: string,
+    timeout = 25000,
+  ): Promise<void> {
     return await waitFor(element(by.text(text)))
       .toBeVisible()
       .withTimeout(timeout);
@@ -299,25 +360,28 @@ export default class TestHelpers {
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static async checkIfElementHasString(elementID, text) {
-    return expect(element(by.id(elementID))).toString(text);
+  static async checkIfElementHasString(
+    elementID: string,
+    _text: string,
+  ): Promise<string> {
+    return expect(element(by.id(elementID))).toString();
   }
 
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static checkIfToggleIsOn(elementID) {
+  static checkIfToggleIsOn(elementID: string): Promise<void> {
     return expect(element(by.id(elementID))).toHaveToggleValue(true);
   }
 
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static checkIfToggleIsOff(elementID) {
+  static checkIfToggleIsOff(elementID: string): Promise<void> {
     return expect(element(by.id(elementID))).toHaveToggleValue(false);
   }
 
-  static relaunchApp() {
+  static relaunchApp(): Promise<void> {
     return this.launchApp({
       newInstance: true,
       launchArgs: {
@@ -326,7 +390,7 @@ export default class TestHelpers {
     });
   }
 
-  static delay(ms) {
+  static delay(ms: number): Promise<void> {
     return new Promise((resolve) => {
       setTimeout(() => {
         resolve();
@@ -337,7 +401,10 @@ export default class TestHelpers {
   /**
    * @deprecated Use Assertion Class to accomplish this.
    */
-  static async waitForWebElementToBeVisibleById(elementId, timeout = 15000) {
+  static async waitForWebElementToBeVisibleById(
+    elementId: string,
+    timeout = 15000,
+  ): Promise<void> {
     const start = Date.now();
     while (Date.now() - start < timeout) {
       try {
@@ -354,7 +421,10 @@ export default class TestHelpers {
    * @deprecated Use Assertion Class to accomplish this.
    */
 
-  static async retry(maxAttempts, testLogic) {
+  static async retry(
+    maxAttempts: number,
+    testLogic: () => Promise<void>,
+  ): Promise<void> {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         await testLogic();
@@ -373,7 +443,7 @@ export default class TestHelpers {
     }
   }
 
-  static async reverseServerPort() {
+  static async reverseServerPort(): Promise<void> {
     if (device.getPlatform() === 'android') {
       await device.reverseTcpPort(getGanachePort());
       await device.reverseTcpPort(getFixturesServerPort());
@@ -382,7 +452,9 @@ export default class TestHelpers {
     }
   }
 
-  static async launchApp(launchOptions) {
+  static async launchApp(
+    launchOptions?: Detox.DeviceLaunchAppConfig,
+  ): Promise<void> {
     const config = await resolveConfig();
     const platform = device.getPlatform();
     if (config.configurationName.endsWith('debug')) {
@@ -392,7 +464,10 @@ export default class TestHelpers {
     return device.launchApp(launchOptions);
   }
 
-  static async launchAppForDebugBuild(platform, launchOptions) {
+  static async launchAppForDebugBuild(
+    platform: string,
+    launchOptions?: Detox.DeviceLaunchAppConfig,
+  ): Promise<void> {
     const deepLinkUrl = this.getDeepLinkUrl(
       this.getDevLauncherPackagerUrl(platform),
     );
@@ -410,13 +485,13 @@ export default class TestHelpers {
     });
   }
 
-  static getDeepLinkUrl(url) {
+  static getDeepLinkUrl(url: string): string {
     return `expo-metamask://expo-development-client/?url=${encodeURIComponent(
       url,
     )}`;
   }
 
-  static getDevLauncherPackagerUrl(platform) {
+  static getDevLauncherPackagerUrl(platform: string): string {
     return `http://localhost:8081/index.bundle?platform=${platform}&dev=true&minify=false&disableOnboarding=1`;
   }
 }

@@ -1,12 +1,14 @@
 /* eslint-disable no-console, import/no-nodejs-modules */
 import FixtureServer, { DEFAULT_FIXTURE_SERVER_PORT } from './fixture-server';
-import FixtureBuilder from './fixture-builder';
+import FixtureBuilder, { Fixture } from './fixture-builder';
 import { AnvilManager, defaultOptions } from '../seeder/anvil-manager';
 import Ganache from '../../app/util/test/ganache';
 
 import GanacheSeeder from '../../app/util/test/ganache-seeder';
 import axios from 'axios';
 import path from 'path';
+import type { Server } from 'http';
+import type { Mockttp } from 'mockttp';
 import createStaticServer from '../create-static-server';
 import {
   DEFAULT_MOCKSERVER_PORT,
@@ -16,7 +18,44 @@ import {
 } from './utils';
 import Utilities from '../utils/Utilities';
 import TestHelpers from '../helpers';
-import { startMockServer, stopMockServer } from '../api-mocking/mock-server';
+import {
+  MockEventsByMethod,
+  startMockServer,
+  stopMockServer,
+} from '../api-mocking/mock-server';
+
+interface LocalNodeConfig {
+  type: string;
+  options: Record<string, unknown>;
+}
+
+type LocalNodeOptions =
+  | string
+  | (string | { type?: string; options?: Record<string, unknown> })[]
+  | Record<string, unknown>;
+
+type LocalNode = AnvilManager | Ganache;
+
+export interface WithFixturesOptions {
+  fixture?: Fixture;
+  restartDevice?: boolean;
+  ganacheOptions?: Record<string, unknown>;
+  smartContract?: string;
+  disableGanache?: boolean;
+  dapp?: boolean;
+  localNodeOptions?: LocalNodeOptions;
+  dappOptions?: { numberOfDapps?: number };
+  dappPath?: string;
+  dappPaths?: string[];
+  testSpecificMock?: MockEventsByMethod;
+  launchArgs?: Record<string, unknown>;
+}
+
+export interface TestSuiteParams {
+  contractRegistry?: ReturnType<GanacheSeeder['getContractRegistry']>;
+  mockServer?: Mockttp;
+  localNodes: LocalNode[];
+}
 
 export const DEFAULT_DAPP_SERVER_PORT = 8085;
 
@@ -28,7 +67,7 @@ const getFixturesPort =
 const FIXTURE_SERVER_URL = `http://localhost:${getFixturesPort()}/state.json`;
 
 // checks if server has already been started
-const isFixtureServerStarted = async () => {
+const isFixtureServerStarted = async (): Promise<boolean> => {
   try {
     const response = await axios.get(FIXTURE_SERVER_URL);
     return response.status === 200;
@@ -51,15 +90,17 @@ export const defaultGanacheOptions = {
  * Case 2: Array of strings: localNodeOptions = ['anvil', 'bitcoin']
  * Case 3: Array of objects: localNodeOptions =
  * [
- *  { type: 'anvil', options: {anvilOpts}},
- *  { type: 'bitcoin',options: {bitcoinOpts}},
+ * { type: 'anvil', options: {anvilOpts}},
+ * { type: 'bitcoin',options: {bitcoinOpts}},
  * ]
  * Case 4: Options object without type: localNodeOptions = {options}
  *
- * @param {string | object | Array} localNodeOptions - The input local node options.
- * @returns {Array} The normalized local node options.
+ * @param localNodeOptions - The input local node options.
+ * @returns The normalized local node options.
  */
-function normalizeLocalNodeOptions(localNodeOptions) {
+function normalizeLocalNodeOptions(
+  localNodeOptions: LocalNodeOptions,
+): LocalNodeConfig[] {
   if (typeof localNodeOptions === 'string') {
     // Case 1: Passing a string
     return [
@@ -118,13 +159,16 @@ function normalizeLocalNodeOptions(localNodeOptions) {
 /**
  * Loads a fixture into the fixture server.
  *
- * @param {FixtureServer} fixtureServer - An instance of the FixtureServer class responsible for loading fixtures.
- * @param {Object} options - An object containing the fixture to load.
- * @param {Object} [options.fixture] - The fixture data to load. If not provided, a default fixture is created.
- * @returns {Promise<void>} - A promise that resolves once the fixture is successfully loaded.
- * @throws {Error} - Throws an error if the fixture fails to load or if the fixture server is not properly set up.
+ * @param fixtureServer - An instance of the FixtureServer class responsible for loading fixtures.
+ * @param options - An object containing the fixture to load.
+ * @param options.fixture - The fixture data to load. If not provided, a default fixture is created.
+ * @returns A promise that resolves once the fixture is successfully loaded.
+ * @throws Throws an error if the fixture fails to load or if the fixture server is not properly set up.
  */
-export const loadFixture = async (fixtureServer, { fixture } = {}) => {
+export const loadFixture = async (
+  fixtureServer: FixtureServer,
+  { fixture }: { fixture?: Fixture } = {},
+): Promise<void> => {
   // If no fixture is provided, the `onboarding` option is set to `true` by default, which means
   // the app will be loaded without any fixtures and will start and go through the onboarding process.
   const state = fixture || new FixtureBuilder({ onboarding: true }).build();
@@ -139,7 +183,9 @@ export const loadFixture = async (fixtureServer, { fixture } = {}) => {
 };
 
 // Start the fixture server
-export const startFixtureServer = async (fixtureServer) => {
+export const startFixtureServer = async (
+  fixtureServer: FixtureServer,
+): Promise<void> => {
   if (await isFixtureServerStarted()) {
     console.log('The fixture server has already been started');
     return;
@@ -154,7 +200,9 @@ export const startFixtureServer = async (fixtureServer) => {
 };
 
 // Stop the fixture server
-export const stopFixtureServer = async (fixtureServer) => {
+export const stopFixtureServer = async (
+  fixtureServer: FixtureServer,
+): Promise<void> => {
   if (!(await isFixtureServerStarted())) {
     console.log('The fixture server has already been stopped');
     return;
@@ -167,19 +215,21 @@ export const stopFixtureServer = async (fixtureServer) => {
  * Executes a test suite with fixtures by setting up a fixture server, loading a specified fixture,
  * and running the test suite. After the test suite execution, it stops the fixture server.
  *
- * @param {Object} options - An object containing configuration options.
- * @param {Object} options.fixture - The fixture to load.
- * @param {boolean} [options.restartDevice=false] - If true, restarts the app to apply the loaded fixture.
- * @param {Object} [options.launchArgs] - Additional launch arguments for the app.
- * @param {Function} testSuite - The test suite function to execute after setting up the fixture.
- * @returns {Promise<void>} - A promise that resolves once the test suite completes.
- * @throws {Error} - Throws an error if an exception occurs during the test suite execution.
+ * @param options - An object containing configuration options.
+ * @param options.fixture - The fixture to load.
+ * @param options.restartDevice - If true, restarts the app to apply the loaded fixture.
+ * @param options.launchArgs - Additional launch arguments for the app.
+ * @param testSuite - The test suite function to execute after setting up the fixture.
+ * @returns A promise that resolves once the test suite completes.
+ * @throws Throws an error if an exception occurs during the test suite execution.
  */
-export async function withFixtures(options, testSuite) {
+export async function withFixtures(
+  options: WithFixturesOptions,
+  testSuite: (params: TestSuiteParams) => Promise<void>,
+): Promise<void> {
   const {
     fixture,
     restartDevice = false,
-    ganacheOptions,
     smartContract,
     disableGanache,
     dapp,
@@ -192,7 +242,7 @@ export async function withFixtures(options, testSuite) {
   } = options;
 
   const fixtureServer = new FixtureServer();
-  let mockServer;
+  let mockServer: Mockttp | undefined;
   let mockServerPort = DEFAULT_MOCKSERVER_PORT;
   const localNodeOptsNormalized = normalizeLocalNodeOptions(localNodeOptions);
 
@@ -201,20 +251,22 @@ export async function withFixtures(options, testSuite) {
     mockServer = await startMockServer(testSpecificMock, mockServerPort);
   }
 
-  let localNode;
-  const localNodes = [];
+  let localNode: LocalNode;
+  const localNodes: LocalNode[] = [];
 
   try {
     // Start servers based on the localNodes array
     if (!disableGanache) {
-      for (let i = 0; i < localNodeOptsNormalized.length; i++) {
-        const nodeType = localNodeOptsNormalized[i].type;
-        const nodeOptions = localNodeOptsNormalized[i].options || {};
+      for (const localNodeOpts of localNodeOptsNormalized) {
+        const nodeType = localNodeOpts.type;
+        const nodeOptions = localNodeOpts.options || {};
 
         switch (nodeType) {
           case 'anvil':
             localNode = new AnvilManager();
-            await localNode.start(nodeOptions);
+            await localNode.start(
+              nodeOptions as Parameters<AnvilManager['start']>[0],
+            );
             localNodes.push(localNode);
             await localNode.setAccountBalance('1200');
 
@@ -243,12 +295,14 @@ export async function withFixtures(options, testSuite) {
 
   const dappBasePort = getLocalTestDappPort();
   let numberOfDapps = dapp ? 1 : 0;
-  const dappServer = [];
+  const dappServer: Server[] = [];
 
   try {
-    let contractRegistry;
+    let contractRegistry: TestSuiteParams['contractRegistry'];
     if (!disableGanache && smartContract) {
-      const ganacheSeeder = new GanacheSeeder(localNodes[0].getProvider());
+      const ganacheSeeder = new GanacheSeeder(
+        (localNodes[0] as Ganache).getProvider(),
+      );
       await ganacheSeeder.deploySmartContract(smartContract);
       contractRegistry = ganacheSeeder.getContractRegistry();
     }
@@ -259,8 +313,11 @@ export async function withFixtures(options, testSuite) {
       }
       for (let i = 0; i < numberOfDapps; i++) {
         let dappDirectory;
-        if (dappPath || (dappPaths && dappPaths[i])) {
-          dappDirectory = path.resolve(__dirname, dappPath || dappPaths[i]);
+        if (dappPath || dappPaths?.[i]) {
+          dappDirectory = path.resolve(
+            __dirname,
+            dappPath || (dappPaths as string[])[i],
+          );
         } else {
           dappDirectory = path.resolve(
             __dirname,
@@ -315,8 +372,8 @@ export async function withFixtures(options, testSuite) {
 
     if (dapp) {
       for (let i = 0; i < numberOfDapps; i++) {
-        if (dappServer[i] && dappServer[i].listening) {
-          await new Promise((resolve, reject) => {
+        if (dappServer[i]?.listening) {
+          await new Promise<void>((resolve, reject) => {
             dappServer[i].close((error) => {
               if (error) {
                 return reject(error);
@@ -329,7 +386,7 @@ export async function withFixtures(options, testSuite) {
     }
 
     if (testSpecificMock) {
-      await stopMockServer(mockServer);
+      await stopMockServer(mockServer as Mockttp);
     }
 
     await stopFixtureServer(fixtureServer);

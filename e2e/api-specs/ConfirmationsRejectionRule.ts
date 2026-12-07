@@ -1,4 +1,14 @@
+// eslint-disable-next-line @typescript-eslint/no-shadow
 import { device } from 'detox';
+import type {
+  ContentDescriptorObject,
+  ExampleObject,
+  ExamplePairingObject,
+  MethodObject,
+  OpenrpcDocument,
+} from '@open-rpc/meta-schema';
+import type { Call, IOptions } from '@open-rpc/test-coverage/build/coverage';
+import type Rule from '@open-rpc/test-coverage/build/rules/rule';
 import { addToQueue } from './helpers';
 import paramsToObj from '@open-rpc/test-coverage/build/utils/params-to-obj';
 import TestHelpers from '../helpers';
@@ -16,13 +26,26 @@ import fs from 'fs';
 import Assertions from '../utils/Assertions';
 import PermissionSummaryBottomSheet from '../pages/Browser/PermissionSummaryBottomSheet';
 
-const getBase64FromPath = async (path) => {
+type NotVisibleElement = Parameters<typeof Assertions.checkIfNotVisible>[0];
+
+const getBase64FromPath = async (path: string): Promise<string> => {
   const data = await fs.promises.readFile(path);
   return data.toString('base64');
 };
 
-export default class ConfirmationsRejectRule {
-  constructor(options) {
+interface ConfirmationsRejectRuleOptions {
+  driver: Pick<Detox.WebElement, 'runScript'>;
+  only?: string[];
+}
+
+export default class ConfirmationsRejectRule implements Rule {
+  driver: Pick<Detox.WebElement, 'runScript'>;
+  only?: string[];
+  allCapsCancel: string[];
+  permissionConnectionSheet: string[];
+  requiresEthAccountsPermission: string[];
+
+  constructor(options: ConfirmationsRejectRuleOptions) {
     this.driver = options.driver; // Pass element for detox instead of all the driver
     this.only = options.only;
     this.allCapsCancel = ['wallet_watchAsset'];
@@ -35,11 +58,11 @@ export default class ConfirmationsRejectRule {
     ];
   }
 
-  getTitle() {
+  getTitle(): string {
     return 'Confirmations Rejection Rule';
   }
 
-  async beforeRequest(_, call) {
+  async beforeRequest(_: IOptions, call: Call): Promise<void> {
     await new Promise((resolve, reject) => {
       addToQueue({
         name: 'beforeRequest',
@@ -69,14 +92,16 @@ export default class ConfirmationsRejectRule {
             );
             await ConnectBottomSheet.tapConnectButton();
             await Assertions.checkIfNotVisible(
-              PermissionSummaryBottomSheet.container,
+              PermissionSummaryBottomSheet.container as NotVisibleElement,
             );
             await TestHelpers.delay(3000);
 
             try {
               await Assertions.checkIfVisible(SpamFilterModal.title);
               await SpamFilterModal.tapCloseButton();
-              await Assertions.checkIfNotVisible(SpamFilterModal.title);
+              await Assertions.checkIfNotVisible(
+                SpamFilterModal.title as NotVisibleElement,
+              );
             } catch {
               /* eslint-disable no-console */
 
@@ -96,30 +121,30 @@ export default class ConfirmationsRejectRule {
 
   // get all the confirmation calls to make and expect to pass
   // Need this now?
-  getCalls(_, method) {
-    const calls = [];
+  getCalls(_: OpenrpcDocument, method: MethodObject): Call[] {
+    const calls: Call[] = [];
     const isMethodAllowed = this.only ? this.only.includes(method.name) : true;
     if (isMethodAllowed) {
       if (method.examples) {
         // pull the first example
-        const e = method.examples[0];
+        const e = method.examples[0] as ExamplePairingObject;
         const ex = e;
 
         if (!ex.result) {
           return calls;
         }
-        const p = ex.params.map((e) => e.value);
+        const p = ex.params.map((param) => (param as ExampleObject).value);
         const params =
           method.paramStructure === 'by-name'
-            ? paramsToObj(p, method.params)
+            ? paramsToObj(p, method.params as ContentDescriptorObject[])
             : p;
         calls.push({
           title: `${this.getTitle()} - with example ${ex.name}`,
           methodName: method.name,
           params,
           url: '',
-          resultSchema: method.result.schema,
-          expectedResult: ex.result.value,
+          resultSchema: (method.result as ContentDescriptorObject).schema,
+          expectedResult: (ex.result as ExampleObject).value,
         });
       } else {
         // naively call the method with no params
@@ -128,14 +153,14 @@ export default class ConfirmationsRejectRule {
           methodName: method.name,
           params: [],
           url: '',
-          resultSchema: method.result.schema,
+          resultSchema: (method.result as ContentDescriptorObject).schema,
         });
       }
     }
     return calls;
   }
 
-  async afterRequest(_, call) {
+  async afterRequest(_: IOptions, call: Call): Promise<void> {
     await new Promise((resolve, reject) => {
       addToQueue({
         name: 'afterRequest',
@@ -148,21 +173,29 @@ export default class ConfirmationsRejectRule {
           );
           const image = await getBase64FromPath(imagePath);
           call.attachments = call.attachments || [];
-          call.attachments.push({
+          const attachment = {
             data: `data:image/png;base64,${image}`,
             image,
-            type: 'image',
-          });
+            type: 'image' as const,
+          };
+          call.attachments.push(attachment);
           let cancelButton;
           await TestHelpers.delay(3000);
           if (this.allCapsCancel.includes(call.methodName)) {
             await AssetWatchBottomSheet.tapCancelButton();
           } else if (call.methodName === 'wallet_revokePermissions') {
             await BrowserView.tapLocalHostDefaultAvatar();
-            await Assertions.checkIfNotVisible(ConnectedAccountsModal.title);
+            await Assertions.checkIfNotVisible(
+              ConnectedAccountsModal.title as NotVisibleElement,
+            );
           } else {
             cancelButton = await Matchers.getElementByText('Cancel');
-            await Gestures.waitAndTap(cancelButton);
+            await Gestures.waitAndTap(
+              // waitAndTap awaits its argument, so a resolved element also works
+              cancelButton as unknown as Parameters<
+                typeof Gestures.waitAndTap
+              >[0],
+            );
           }
         },
       });
@@ -174,7 +207,7 @@ export default class ConfirmationsRejectRule {
      */
   }
 
-  async afterResponse(_, call) {
+  async afterResponse(_: IOptions, call: Call): Promise<void> {
     await new Promise((resolve, reject) => {
       addToQueue({
         name: 'afterResponse',
@@ -198,7 +231,7 @@ export default class ConfirmationsRejectRule {
     });
   }
 
-  validateCall(call) {
+  validateCall(call: Call): Call {
     if (call.error) {
       call.valid = call.error.code === 4001;
       if (!call.valid) {
