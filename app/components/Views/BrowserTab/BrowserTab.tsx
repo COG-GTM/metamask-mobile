@@ -49,7 +49,10 @@ import EntryScriptWeb3 from '../../../core/EntryScriptWeb3';
 import ErrorBoundary from '../ErrorBoundary';
 import { getRpcMethodMiddleware } from '../../../core/RPCMethods/RPCMethodMiddleware';
 import downloadFile from '../../../util/browser/downloadFile';
-import { MAX_MESSAGE_LENGTH } from '../../../constants/dapp';
+import {
+  MAX_MESSAGE_LENGTH,
+  MAX_PENDING_BRIDGE_MESSAGES,
+} from '../../../constants/dapp';
 import sanitizeUrlInput from '../../../util/url/sanitizeUrlInput';
 import {
   getCaip25Caveat,
@@ -188,6 +191,12 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
     onDisconnect: () => void;
     onMessage: (message: Record<string, unknown>) => void;
   }>();
+  // Increments on every navigation so a stale onLoadStart cannot bind a bridge after its await
+  const navigationIdRef = useRef(0);
+  // Messages received while no bridge exists, tagged with the origin of the page that sent them
+  const pendingBridgeMessagesRef = useRef<
+    { senderOrigin: string; message: Record<string, unknown> }[]
+  >([]);
   const fromHomepage = useRef(false);
   const wizardScrollAdjustedRef = useRef(false);
   const searchEngine = useSelector(selectSearchEngine);
@@ -877,7 +886,31 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
         return;
       }
       if (dataParsed.name) {
-        backgroundBridgeRef.current?.onMessage(dataParsed);
+        // Bind the message to the page that sent it. iOS reports the sender's security origin;
+        // otherwise fall back to the URL native reports for the WebView.
+        const senderOrigin =
+          (nativeEvent as { senderOrigin?: string }).senderOrigin ??
+          new URLParse(nativeEvent.url).origin;
+        const bridge = backgroundBridgeRef.current;
+        if (!bridge) {
+          if (
+            pendingBridgeMessagesRef.current.length <
+            MAX_PENDING_BRIDGE_MESSAGES
+          ) {
+            pendingBridgeMessagesRef.current.push({
+              senderOrigin,
+              message: dataParsed,
+            });
+          }
+          return;
+        }
+        if (senderOrigin !== new URLParse(bridge.url).origin) {
+          Logger.log(
+            `Browser::onMessage dropped message from ${senderOrigin} for bridge ${bridge.url}`,
+          );
+          return;
+        }
+        bridge.onMessage(dataParsed);
         return;
       }
     } catch (e: unknown) {
@@ -934,6 +967,15 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
         isMainFrame,
       });
       backgroundBridgeRef.current = newBridge;
+
+      const bridgeOrigin = new URLParse(urlBridge).origin;
+      const pendingMessages = pendingBridgeMessagesRef.current;
+      pendingBridgeMessagesRef.current = [];
+      pendingMessages.forEach(({ senderOrigin, message }) => {
+        if (senderOrigin === bridgeOrigin) {
+          newBridge.onMessage(message);
+        }
+      });
     },
     [navigation, isHomepage, toggleUrlModal, tabId, injectHomePageScripts],
   );
@@ -961,8 +1003,18 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
         started: true,
       };
 
+      // Unbind the previous page's bridge before any await so no message is handled
+      // under the previous origin while the new origin is being checked.
+      const navigationId = ++navigationIdRef.current;
+      backgroundBridgeRef.current?.onDisconnect();
+      backgroundBridgeRef.current = undefined;
+      pendingBridgeMessagesRef.current = [];
+
       // Cancel loading the page if we detect its a phishing page
       const isAllowed = await isAllowedOrigin(urlOrigin);
+      if (navigationId !== navigationIdRef.current) {
+        return false;
+      }
       if (!isAllowed) {
         handleNotAllowedUrl(urlOrigin); // should this be activeUrl.current instead of url?
         return false;
