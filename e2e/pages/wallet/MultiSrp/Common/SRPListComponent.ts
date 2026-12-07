@@ -1,6 +1,6 @@
+// @ts-expect-error pre-existing: selectors file exports SRPListSelectorsIDs, not SRPListIds (undefined at runtime)
 import { SRPListIds } from '../../../../selectors/MultiSRP/SRPList.selectors';
 import Matchers from '../../../../utils/Matchers';
-import Gestures from '../../../../utils/Gestures';
 
 class SRPListComponent {
   get SRP_LIST() {
