@@ -14,6 +14,6 @@ export const NOTIFICATION_WALLET_ACCOUNT_2 =
   '0xd2a4aFe5c2fF0a16Bf81F77ba4201A8107AA874b'.toLowerCase();
 
 // This key is used to point in the UserStorage path for notifications
-export const NOTIFICATION_STORAGE_HASHED_KEY = createSHA256Hash(
+export const NOTIFICATION_STORAGE_HASHED_KEY: string = createSHA256Hash(
   'notification_settings' + NOTIFICATIONS_TEAM_STORAGE_KEY,
 );

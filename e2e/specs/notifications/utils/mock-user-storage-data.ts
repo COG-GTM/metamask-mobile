@@ -1,4 +1,3 @@
-// @ts-check
 import { createMockFullUserStorage } from '@metamask/notification-services-controller/notification-services/mocks';
 import { Encryption } from '@metamask/profile-sync-controller/sdk';
 import {
@@ -10,9 +9,8 @@ export const mockStorageWithTriggers = createMockFullUserStorage({
   address: NOTIFICATION_WALLET_ACCOUNT_1,
 });
 
-/** @type {string | undefined} */
-let cachedEncryptedStorageWithTriggers;
-export const encryptedStorageWithTriggers = async () =>
+let cachedEncryptedStorageWithTriggers: string | undefined;
+export const encryptedStorageWithTriggers = async (): Promise<string> =>
   (cachedEncryptedStorageWithTriggers ??= await Encryption.encryptString(
     JSON.stringify(mockStorageWithTriggers),
     NOTIFICATIONS_TEAM_STORAGE_KEY,
