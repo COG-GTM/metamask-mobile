@@ -2,7 +2,9 @@ export const WELCOME_SCREEN_GET_STARTED_BUTTON_ID =
   'welcome-screen-get-started-button-id';
 export const WELCOME_SCREEN_CAROUSEL_CONTAINER_ID =
   'welcome-screen-carousel-container-id';
-export const WELCOME_SCREEN_CAROUSEL_TITLE_ID = (number) => {
+export const WELCOME_SCREEN_CAROUSEL_TITLE_ID = (
+  number: number,
+): string | undefined => {
   switch (number) {
     case 1:
       return '**/XCUIElementTypeOther[`label == "Welcome to MetaMask Trusted by millions, MetaMask is a secure wallet making the world of web3 accessible to all."`]';
