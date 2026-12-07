@@ -84,7 +84,7 @@ class WelcomeScreen {
 
   async verifyCarouselTitle(key: number): Promise<void> {
     const elem = Selectors.getElementByPlatform(
-      WELCOME_SCREEN_CAROUSEL_TITLE_ID(key),
+      WELCOME_SCREEN_CAROUSEL_TITLE_ID(key) as string,
       true,
     );
     await expect(elem).toBeDisplayed();

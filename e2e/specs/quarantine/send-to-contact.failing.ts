@@ -30,6 +30,7 @@ describe(SmokeConfirmations('Send ETH'), () => {
   beforeEach(async () => {
     await TestHelpers.reverseServerPort();
     const fixture = new FixtureBuilder()
+      // @ts-expect-error pre-existing: passes the whole Tenderly map instead of one network; quarantined spec
       .withNetworkController(CustomNetworks.Tenderly)
       // @ts-expect-error FixtureBuilder no longer has withAddressBookController; quarantined spec
       .withAddressBookController({

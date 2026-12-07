@@ -52,8 +52,10 @@ export interface WithFixturesOptions {
 }
 
 export interface TestSuiteParams {
-  contractRegistry?: ReturnType<GanacheSeeder['getContractRegistry']>;
-  mockServer?: Mockttp;
+  // Only set when the matching option is used (smartContract / testSpecificMock).
+  // Typed as present so specs can destructure them without a guard, as the JS did.
+  contractRegistry: ReturnType<GanacheSeeder['getContractRegistry']>;
+  mockServer: Mockttp;
   localNodes: LocalNode[];
 }
 
@@ -298,7 +300,7 @@ export async function withFixtures(
   const dappServer: Server[] = [];
 
   try {
-    let contractRegistry: TestSuiteParams['contractRegistry'];
+    let contractRegistry: TestSuiteParams['contractRegistry'] | undefined;
     if (!disableGanache && smartContract) {
       const ganacheSeeder = new GanacheSeeder(
         (localNodes[0] as Ganache).getProvider(),
@@ -358,7 +360,11 @@ export async function withFixtures(
       });
     }
 
-    await testSuite({ contractRegistry, mockServer, localNodes }); // Pass localNodes instead of anvilServer
+    await testSuite({
+      contractRegistry,
+      mockServer,
+      localNodes,
+    } as TestSuiteParams); // Pass localNodes instead of anvilServer
   } catch (error) {
     console.error(error);
     throw error;

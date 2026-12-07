@@ -1,5 +1,6 @@
 import {
   Caip25CaveatType,
+  type Caip25CaveatValue,
   Caip25EndowmentPermissionName,
 } from '@metamask/chain-agnostic-permission';
 import { DEFAULT_GANACHE_PORT } from '../../app/util/test/ganache';
@@ -41,7 +42,7 @@ export function getMockServerPort(): number {
 
 export function buildPermissions(chainIds: string[]) {
   // default mainnet
-  const optionalScopes: Record<string, { accounts: string[] }> = {
+  const optionalScopes: Caip25CaveatValue['optionalScopes'] = {
     'eip155:1': { accounts: [] },
   };
 

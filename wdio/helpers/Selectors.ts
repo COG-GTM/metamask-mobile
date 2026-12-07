@@ -12,7 +12,7 @@ class Selectors {
   static async getElementByPlatform(
     id: string,
     isNested = false,
-  ): Promise<WebdriverIO.Element | undefined> {
+  ): Promise<WebdriverIO.Element> {
     if (!isNested) {
       return $(`~${id}`);
     }
@@ -29,6 +29,9 @@ class Selectors {
        */
       return $(`-ios class chain:${id}`);
     }
+    // Unknown platform: keep returning undefined as the JS did; typed as an
+    // element so screen objects do not need a cast at every call site.
+    return undefined as unknown as WebdriverIO.Element;
   }
 
   static async getXpathByContentDesc(
@@ -39,7 +42,7 @@ class Selectors {
 
   static async getXpathElementByText(
     text: string,
-  ): Promise<WebdriverIO.Element | undefined> {
+  ): Promise<WebdriverIO.Element> {
     const platform = await driver.getPlatform();
     if (platform === 'iOS') {
       return await $(`//*[@name='${text}']`);
@@ -48,11 +51,14 @@ class Selectors {
     if (platform === 'Android') {
       return await $(`//*[@text='${text}']`);
     }
+    // Unknown platform: keep returning undefined as the JS did; typed as an
+    // element so screen objects do not need a cast at every call site.
+    return undefined as unknown as WebdriverIO.Element;
   }
 
   static async getXpathElementByTextContains(
     text: string,
-  ): Promise<WebdriverIO.Element | undefined> {
+  ): Promise<WebdriverIO.Element> {
     const platform = await driver.getPlatform();
     if (platform === 'iOS') {
       return await $(`//*[contains(@name, '${text}')]`);
@@ -61,11 +67,14 @@ class Selectors {
     if (platform === 'Android') {
       return await $(`//*[contains(@text, '${text}')]`);
     }
+    // Unknown platform: keep returning undefined as the JS did; typed as an
+    // element so screen objects do not need a cast at every call site.
+    return undefined as unknown as WebdriverIO.Element;
   }
 
   static async getXpathElementByResourceId(
     id: string,
-  ): Promise<WebdriverIO.Element | undefined> {
+  ): Promise<WebdriverIO.Element> {
     const platform = await driver.getPlatform();
     if (platform === 'iOS') {
       return await $(`~${id}`);
@@ -74,6 +83,9 @@ class Selectors {
     if (platform === 'Android') {
       return await $(`//*[@resource-id='${id}']`);
     }
+    // Unknown platform: keep returning undefined as the JS did; typed as an
+    // element so screen objects do not need a cast at every call site.
+    return undefined as unknown as WebdriverIO.Element;
   }
 
   static async getElementByCss(css: string): Promise<WebdriverIO.Element> {

@@ -1,11 +1,11 @@
 /* eslint-disable no-undef */
 
+import type { Hex } from '@metamask/utils';
 import { getGanachePort } from './utils';
 import { merge } from 'lodash';
 import { CustomNetworks, PopularNetworksList } from '../resources/networks.e2e';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { SolScope } from '@metamask/keyring-api';
-import type { Hex } from '@metamask/utils';
 import {
   Caip25CaveatValue,
   Caip25CaveatType,
@@ -36,7 +36,7 @@ export interface Fixture {
 }
 
 interface ProviderConfig {
-  chainId: Hex;
+  chainId: string;
   rpcUrl: string;
   type: string;
   nickname: string;
@@ -689,7 +689,7 @@ class FixtureBuilder {
    * @param {object} data - Data to merge into the PermissionController's state.
    * @returns {FixtureBuilder} - The FixtureBuilder instance for method chaining.
    */
-  withPermissionController(data: object): this {
+  withPermissionController(data?: object): this {
     merge(this.fixture.state.engine.backgroundState.PermissionController, data);
     return this;
   }
@@ -826,7 +826,7 @@ class FixtureBuilder {
    * @param {string[]} chainIds - Array of chain IDs to permit (defaults to ['0x1']), other nexts like linea mainnet 0xe708
    * @returns {FixtureBuilder} - The FixtureBuilder instance for method chaining.
    */
-  withChainPermission(chainIds: Hex[] = ['0x1']): this {
+  withChainPermission(chainIds: string[] = ['0x1']): this {
     const optionalScopes = chainIds
       .map((id) => ({
         [`eip155:${parseInt(id)}`]: { accounts: [] },
@@ -848,7 +848,10 @@ class FixtureBuilder {
         caveats: [
           {
             type: Caip25CaveatType,
-            value: setPermittedEthChainIds(defaultCaip25CaveatValue, chainIds),
+            value: setPermittedEthChainIds(
+              defaultCaip25CaveatValue,
+              chainIds as Hex[],
+            ),
           },
         ],
         date: 1732715918637,

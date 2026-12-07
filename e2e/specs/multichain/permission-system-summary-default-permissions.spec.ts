@@ -45,7 +45,7 @@ describe(Regression('Permission System - Default Permissions'), () => {
         const accountLabel = accountLabelAttributes.label;
 
         await Assertions.checkIfTextMatches(
-          accountLabel,
+          accountLabel as string,
           PermissionSummaryBottomSheetSelectorsText.ACCOUNT_ONE_LABEL,
         );
 

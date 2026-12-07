@@ -7,7 +7,7 @@ import { device } from 'detox';
 
 export interface MockEvent {
   urlEndpoint: string;
-  response: unknown;
+  response?: unknown;
   responseCode: number;
   requestBody?: object;
 }

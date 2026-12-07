@@ -23,9 +23,7 @@ const fixtureServer = new FixtureServer();
 describe(SmokeNetworkAbstractions('Connect account to Portfolio'), () => {
   beforeAll(async () => {
     await TestHelpers.reverseServerPort();
-    const fixture = new FixtureBuilder().withKeyringController().build() as {
-      state: { user: { seedphraseBackedUp: boolean } };
-    };
+    const fixture = new FixtureBuilder().withKeyringController().build();
     fixture.state.user.seedphraseBackedUp = false;
     await startFixtureServer(fixtureServer);
     await loadFixture(fixtureServer, { fixture });

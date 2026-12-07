@@ -28,9 +28,7 @@ describe(
   () => {
     beforeAll(async () => {
       await TestHelpers.reverseServerPort();
-      const fixture = new FixtureBuilder().withKeyringController().build() as {
-        state: { user: { seedphraseBackedUp: boolean } };
-      };
+      const fixture = new FixtureBuilder().withKeyringController().build();
       fixture.state.user.seedphraseBackedUp = false;
       await startFixtureServer(fixtureServer);
       await loadFixture(fixtureServer, { fixture });
@@ -69,7 +67,7 @@ describe(
     });
 
     it('should request DAI amount', async () => {
-      await RequestPaymentView.typeInTokenAmount(5.5);
+      await RequestPaymentView.typeInTokenAmount(5.5 as unknown as string);
       await Assertions.checkIfVisible(SendLinkView.container);
     });
 

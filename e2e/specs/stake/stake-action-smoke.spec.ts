@@ -78,7 +78,7 @@ describe.skip(SmokeTrade('Stake from Actions'), () => {
     await AddAccountBottomSheet.tapImportAccount();
     await Assertions.checkIfVisible(ImportAccountView.container);
     await ImportAccountView.enterPrivateKey(
-      process.env.MM_STAKE_TEST_ACCOUNT_PRIVATE_KEY,
+      process.env.MM_STAKE_TEST_ACCOUNT_PRIVATE_KEY as string,
     );
     await Assertions.checkIfVisible(SuccessImportAccountView.container);
     await SuccessImportAccountView.tapCloseButton();

@@ -145,7 +145,7 @@ Then(/^"([^"]*)?" is displayed/, async (text: string) => {
 });
 
 Then(/^version "([^"]*)?" is displayed for app upgrade step/, async (text: string) => {
-  const appUpgradeText = process.env[text];
+  const appUpgradeText = process.env[text] as string;
   const timeout = 1000;
   await driver.pause(timeout);
   await CommonScreen.isTextDisplayed(appUpgradeText);

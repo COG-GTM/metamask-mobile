@@ -66,6 +66,7 @@ class CreateNewWalletScreen {
   }
 
   async tapSubmitButton(): Promise<void> {
+    // @ts-expect-error pre-existing: newWalletSubmitButton resolves to an ElementArray ($$), not a single element; kept as-is to avoid changing runtime behavior
     await Gestures.waitAndTap(this.newWalletSubmitButton);
   }
 

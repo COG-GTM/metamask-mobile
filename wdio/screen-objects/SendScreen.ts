@@ -66,6 +66,7 @@ class SendScreen {
   }
 
   async tapAddAddressButton(): Promise<void> {
+    // @ts-expect-error pre-existing: tapTextByXpath expects the text, but this passes the element promise; kept as-is to avoid changing runtime behavior
     await Gestures.tapTextByXpath(this.addAddressButton);
   }
 

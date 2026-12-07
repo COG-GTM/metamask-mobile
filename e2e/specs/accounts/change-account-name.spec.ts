@@ -38,7 +38,7 @@ describe(Regression('Change Account Name'), () => {
     await TestHelpers.launchApp({
       ganacheOptions: defaultGanacheOptions,
       launchArgs: { fixtureServerPort: `${getFixturesServerPort()}` },
-    });
+    } as Detox.DeviceLaunchAppConfig);
     await loginToApp();
   });
 

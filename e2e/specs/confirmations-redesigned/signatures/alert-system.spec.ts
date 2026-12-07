@@ -9,6 +9,7 @@ import TestDApp from '../../../pages/Browser/TestDApp';
 import TestHelpers from '../../../helpers';
 import { loginToApp } from '../../../viewHelper';
 import { mockEvents } from '../../../api-mocking/mock-config/mock-events';
+import type { MockEvent } from '../../../api-mocking/mock-server';
 import { SmokeConfirmationsRedesigned } from '../../../tags';
 import { withFixtures } from '../../../fixtures/fixture-helper';
 import FooterActions from '../../../pages/Browser/Confirmations/FooterActions';
@@ -37,10 +38,7 @@ describe(SmokeConfirmationsRedesigned('Alert System - Signature'), () => {
   });
 
   const runTest = async (
-    testSpecificMock: {
-      GET?: Record<string, unknown>[];
-      POST?: Record<string, unknown>[];
-    },
+    testSpecificMock: { GET?: MockEvent[]; POST?: MockEvent[] },
     alertAssertion: () => Promise<void>,
   ) => {
     await withFixtures(
@@ -60,7 +58,7 @@ describe(SmokeConfirmationsRedesigned('Alert System - Signature'), () => {
           ],
           POST: [...(testSpecificMock.POST ?? [])],
         },
-      } as WithFixturesOptions,
+      },
       async () => {
         await loginToApp();
         await TabBarComponent.tapBrowser();
