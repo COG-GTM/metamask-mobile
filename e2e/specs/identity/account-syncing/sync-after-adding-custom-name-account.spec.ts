@@ -1,3 +1,4 @@
+import type { Mockttp } from 'mockttp';
 import { SDK } from '@metamask/profile-sync-controller';
 import {
   IDENTITY_TEAM_PASSWORD,
@@ -27,8 +28,8 @@ describe(
   () => {
     const NEW_ACCOUNT_NAME = 'My third account';
     const TEST_SPECIFIC_MOCK_SERVER_PORT = 8000;
-    let decryptedAccountNames = '';
-    let mockServer;
+    let decryptedAccountNames: string[] = [];
+    let mockServer: Mockttp;
 
     beforeAll(async () => {
       await TestHelpers.reverseServerPort();
@@ -72,12 +73,10 @@ describe(
     });
 
     it('syncs newly added accounts with custom names and retrieves same accounts after importing the same SRP', async () => {
-      await importWalletWithRecoveryPhrase(
-        {
-          seedPhrase: IDENTITY_TEAM_SEED_PHRASE,
-          password: IDENTITY_TEAM_PASSWORD,
-        }
-      );
+      await importWalletWithRecoveryPhrase({
+        seedPhrase: IDENTITY_TEAM_SEED_PHRASE,
+        password: IDENTITY_TEAM_PASSWORD,
+      });
 
       await WalletView.tapIdenticon();
       await Assertions.checkIfVisible(AccountListBottomSheet.accountList);
@@ -97,7 +96,7 @@ describe(
       await AccountActionsBottomSheet.renameActiveAccount(NEW_ACCOUNT_NAME);
 
       await Assertions.checkIfElementToHaveText(
-        WalletView.accountName,
+        WalletView.accountName as Promise<Detox.IndexableNativeElement>,
         NEW_ACCOUNT_NAME,
       );
 
@@ -107,12 +106,10 @@ describe(
         launchArgs: { mockServerPort: String(TEST_SPECIFIC_MOCK_SERVER_PORT) },
       });
 
-      await importWalletWithRecoveryPhrase(
-        {
-          seedPhrase: IDENTITY_TEAM_SEED_PHRASE,
-          password: IDENTITY_TEAM_PASSWORD,
-        }
-      );
+      await importWalletWithRecoveryPhrase({
+        seedPhrase: IDENTITY_TEAM_SEED_PHRASE,
+        password: IDENTITY_TEAM_PASSWORD,
+      });
 
       await WalletView.tapIdenticon();
       await Assertions.checkIfVisible(AccountListBottomSheet.accountList);

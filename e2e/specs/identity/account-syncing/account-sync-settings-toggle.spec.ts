@@ -1,3 +1,4 @@
+import type { Mockttp } from 'mockttp';
 import { SDK } from '@metamask/profile-sync-controller';
 import {
   IDENTITY_TEAM_PASSWORD,
@@ -15,7 +16,6 @@ import WalletView from '../../../pages/wallet/WalletView';
 import AccountListBottomSheet from '../../../pages/wallet/AccountListBottomSheet';
 import Assertions from '../../../utils/Assertions';
 import AddAccountBottomSheet from '../../../pages/wallet/AddAccountBottomSheet';
-import AccountActionsBottomSheet from '../../../pages/wallet/AccountActionsBottomSheet';
 import { mockIdentityServices } from '../utils/mocks';
 import { SmokeWalletPlatform } from '../../../tags';
 import { USER_STORAGE_FEATURE_NAMES } from '@metamask/profile-sync-controller/sdk';
@@ -25,14 +25,12 @@ import BackupAndSyncView from '../../../pages/Settings/BackupAndSyncView';
 import CommonView from '../../../pages/CommonView';
 
 describe(
-  SmokeWalletPlatform(
-    'Sync and Backup settings - Account Sync toggle',
-  ),
+  SmokeWalletPlatform('Sync and Backup settings - Account Sync toggle'),
   () => {
     const ADDED_ACCOUNT = 'Account 3';
     const TEST_SPECIFIC_MOCK_SERVER_PORT = 8000;
-    let decryptedAccountNames = '';
-    let mockServer;
+    let decryptedAccountNames: string[] = [];
+    let mockServer: Mockttp;
 
     beforeAll(async () => {
       await TestHelpers.reverseServerPort();
@@ -76,12 +74,10 @@ describe(
     });
 
     it('should not sync new accounts when accounts sync toggle is off ', async () => {
-      await importWalletWithRecoveryPhrase(
-        {
-          seedPhrase: IDENTITY_TEAM_SEED_PHRASE,
-          password: IDENTITY_TEAM_PASSWORD,
-        }
-      );
+      await importWalletWithRecoveryPhrase({
+        seedPhrase: IDENTITY_TEAM_SEED_PHRASE,
+        password: IDENTITY_TEAM_PASSWORD,
+      });
 
       await WalletView.tapIdenticon();
       await Assertions.checkIfVisible(AccountListBottomSheet.accountList);
@@ -95,7 +91,7 @@ describe(
 
       await AccountListBottomSheet.swipeToDismissAccountsModal();
       await Assertions.checkIfNotVisible(
-        AccountListBottomSheet.accountList,
+        AccountListBottomSheet.accountList as Promise<Detox.IndexableNativeElement>,
       );
 
       await TabBarComponent.tapSettings();
@@ -119,7 +115,7 @@ describe(
       await AddAccountBottomSheet.tapCreateAccount();
 
       await Assertions.checkIfElementToHaveText(
-        WalletView.accountName,
+        WalletView.accountName as Promise<Detox.IndexableNativeElement>,
         ADDED_ACCOUNT,
       );
 
@@ -129,20 +125,19 @@ describe(
         launchArgs: { mockServerPort: String(TEST_SPECIFIC_MOCK_SERVER_PORT) },
       });
 
-
-      await importWalletWithRecoveryPhrase(
-        {
-          seedPhrase: IDENTITY_TEAM_SEED_PHRASE,
-          password: IDENTITY_TEAM_PASSWORD,
-        }
-      );
+      await importWalletWithRecoveryPhrase({
+        seedPhrase: IDENTITY_TEAM_SEED_PHRASE,
+        password: IDENTITY_TEAM_PASSWORD,
+      });
 
       await WalletView.tapIdenticon();
       await Assertions.checkIfVisible(AccountListBottomSheet.accountList);
       await TestHelpers.delay(2000);
 
       await Assertions.checkIfNotVisible(
-        AccountListBottomSheet.getAccountElementByAccountName(ADDED_ACCOUNT),
+        AccountListBottomSheet.getAccountElementByAccountName(
+          ADDED_ACCOUNT,
+        ) as Promise<Detox.IndexableNativeElement>,
       );
     });
   },

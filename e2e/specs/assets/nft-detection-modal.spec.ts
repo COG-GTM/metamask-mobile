@@ -13,6 +13,9 @@ import { SmokeNetworkAbstractions } from '../../tags';
 
 import { NftDetectionModalSelectorsText } from '../../selectors/wallet/NftDetectionModal.selectors';
 
+// fixture-helper's JSDoc only declares fixture/restartDevice/launchArgs
+type WithFixturesOptions = Parameters<typeof withFixtures>[0];
+
 describe(SmokeNetworkAbstractions('NFT Detection Modal'), () => {
   beforeAll(async () => {
     jest.setTimeout(170000);
@@ -29,7 +32,7 @@ describe(SmokeNetworkAbstractions('NFT Detection Modal'), () => {
           .build(),
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
-      },
+      } as WithFixturesOptions,
       async () => {
         await loginToApp();
         await Assertions.checkIfVisible(NftDetectionModal.container);
@@ -62,7 +65,7 @@ describe(SmokeNetworkAbstractions('NFT Detection Modal'), () => {
           .build(),
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
-      },
+      } as WithFixturesOptions,
       async () => {
         await loginToApp();
 

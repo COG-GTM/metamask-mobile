@@ -1,9 +1,9 @@
-import { getLocal } from 'mockttp';
+import { getLocal, type Mockttp } from 'mockttp';
 import { UserStorageMockttpController } from './userStorageMockttpController';
 import { USER_STORAGE_FEATURE_NAMES } from '@metamask/profile-sync-controller/sdk';
 
 describe('UserStorageMockttpController', () => {
-  let mockServer;
+  let mockServer: Mockttp;
 
   const baseUrl =
     'http://localhost/proxy?url=https://user-storage.api.cx.metamask.io/api/v1/userstorage';
@@ -267,7 +267,7 @@ describe('UserStorageMockttpController', () => {
         },
       );
 
-      const putData = {};
+      const putData: Record<string, string> = {};
       mockedUpdatedData.forEach((entry) => {
         putData[entry.HashedKey] = entry.Data;
       });
@@ -365,7 +365,7 @@ describe('UserStorageMockttpController', () => {
       const deleteRequest = await controller.onPut(
         USER_STORAGE_FEATURE_NAMES.accounts,
         {
-          path: `${baseUrl}/${USER_STORAGE_FEATURE_NAMES.accounts}`,
+          url: `${baseUrl}/${USER_STORAGE_FEATURE_NAMES.accounts}`,
           body: {
             getJson: async () => ({
               batch_delete: [mockedData[1].HashedKey, mockedData[2].HashedKey],
@@ -379,7 +379,7 @@ describe('UserStorageMockttpController', () => {
       const getRequest = await controller.onGet(
         USER_STORAGE_FEATURE_NAMES.accounts,
         {
-          path: `${baseUrl}/${USER_STORAGE_FEATURE_NAMES.accounts}`,
+          url: `${baseUrl}/${USER_STORAGE_FEATURE_NAMES.accounts}`,
         },
       );
 
@@ -412,7 +412,7 @@ describe('UserStorageMockttpController', () => {
       const deleteRequest = await controller.onDelete(
         USER_STORAGE_FEATURE_NAMES.accounts,
         {
-          path: `${baseUrl}/${USER_STORAGE_FEATURE_NAMES.accounts}`,
+          url: `${baseUrl}/${USER_STORAGE_FEATURE_NAMES.accounts}`,
         },
       );
 
@@ -421,7 +421,7 @@ describe('UserStorageMockttpController', () => {
       const getRequest = await controller.onGet(
         USER_STORAGE_FEATURE_NAMES.accounts,
         {
-          path: `${baseUrl}/${USER_STORAGE_FEATURE_NAMES.accounts}`,
+          url: `${baseUrl}/${USER_STORAGE_FEATURE_NAMES.accounts}`,
         },
       );
 

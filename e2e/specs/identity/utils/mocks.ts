@@ -1,3 +1,4 @@
+import type { CompletedRequest, Mockttp, RequestRuleBuilder } from 'mockttp';
 import { AuthenticationController } from '@metamask/profile-sync-controller';
 import { UserStorageMockttpController } from './user-storage/userStorageMockttpController';
 import { getDecodedProxiedURL } from './helpers';
@@ -5,13 +6,21 @@ import { USER_STORAGE_FEATURE_NAMES } from '@metamask/profile-sync-controller/sd
 
 const AuthMocks = AuthenticationController.Mocks;
 
+interface MockAPIResponse {
+  url: string;
+  requestMethod: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  response: unknown;
+}
+
 /**
  * E2E mock setup for identity APIs (Auth, UserStorage, Backup and sync)
  *
  * @param server - server obj used to mock our endpoints
  * @param userStorageMockttpController - optional controller to mock user storage endpoints
  */
-export async function mockIdentityServices(server) {
+export async function mockIdentityServices(server: Mockttp): Promise<{
+  userStorageMockttpControllerInstance: UserStorageMockttpController;
+}> {
   // Auth
   mockAPICall(server, AuthMocks.getMockAuthNonceResponse());
   mockAPICall(server, AuthMocks.getMockAuthLoginResponse());
@@ -35,8 +44,8 @@ export async function mockIdentityServices(server) {
   };
 }
 
-function mockAPICall(server, response) {
-  let requestRuleBuilder;
+function mockAPICall(server: Mockttp, response: MockAPIResponse): void {
+  let requestRuleBuilder: RequestRuleBuilder | undefined;
 
   if (response.requestMethod === 'GET') {
     requestRuleBuilder = server.forGet('/proxy');
@@ -55,7 +64,7 @@ function mockAPICall(server, response) {
   }
 
   requestRuleBuilder
-    ?.matching((request) => {
+    ?.matching((request: CompletedRequest) => {
       const url = getDecodedProxiedURL(request.url);
 
       return url.includes(String(response.url));
@@ -71,10 +80,13 @@ const INFURA_URL = 'https://mainnet.infura.io/v3/';
 
 /**
  * Sets up mock responses for Infura balance checks and account syncing
- * @param {Object} mockServer - The server object to set up the mock responses on
- * @param {Array<String>} accounts - List of account addresses to mock balances for
+ * @param mockServer - The server object to set up the mock responses on
+ * @param accounts - List of account addresses to mock balances for
  */
-export const setupAccountMockedBalances = async (mockServer, accounts) => {
+export const setupAccountMockedBalances = async (
+  mockServer: Mockttp,
+  accounts: string[],
+): Promise<void> => {
   if (!accounts.length) {
     return;
   }
@@ -82,7 +94,7 @@ export const setupAccountMockedBalances = async (mockServer, accounts) => {
   for (const account of accounts) {
     await mockServer
       .forPost('/proxy')
-      .matching((request) => {
+      .matching((request: CompletedRequest) => {
         const url = getDecodedProxiedURL(request.url);
         return url.includes(INFURA_URL);
       })
