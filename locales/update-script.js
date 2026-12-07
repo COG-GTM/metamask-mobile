@@ -58,12 +58,12 @@ const languageFilesToUpdate = allLanguagesToUpdateFiles.filter(
 languageFilesToUpdate.forEach(updateLanguage);
 console.log('All done!');
 
-// Uncomment this for copying faster the list of languages into i18n.js
+// Uncomment this for copying faster the list of languages into i18n.ts
 /*
-// Given a name like pt-br, camel case it to ptBr to copy as a variable into i18n.js
+// Given a name like pt-br, camel case it to ptBr to copy as a variable into i18n.ts
 const camelCase = str => str.toLowerCase().replace(/-(.)/g, (match, group1) => group1.toUpperCase());
-// Print to console to make it easy to copy and add languages to i18n.js
-console.log("\nCopy this to i18n.js if it's not there\n");
+// Print to console to make it easy to copy and add languages to i18n.ts
+console.log("\nCopy this to i18n.ts if it's not there\n");
 const allLanguageFiles = fs.readdirSync(languagesFolder).filter(lang => lang.endsWith('.json'));
 allLanguageFiles.forEach(lang =>
   console.log(`import ${camelCase(lang.replace('.json', ''))} from './languages/${lang}'`)

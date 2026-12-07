@@ -70,7 +70,7 @@ _NOTE_: EXPO DOESN'T SUPPORT DETOX OUT OF THE BOX SO IT IS POSSIBLE THAT, IN SLO
   - **iOS**:
 
     ```bash
-    yarn test:e2e:ios:debug:run e2e/specs/TEST_NAME.spec.js
+    yarn test:e2e:ios:debug:run e2e/specs/TEST_NAME.spec.ts
     ```
 
   - **Android**:
@@ -88,7 +88,7 @@ _NOTE_: EXPO DOESN'T SUPPORT DETOX OUT OF THE BOX SO IT IS POSSIBLE THAT, IN SLO
     - you don't need to repeat these steps unless emulator or metro server is restarted
 
     ```bash
-    yarn test:e2e:android:debug:run e2e/specs/TEST_NAME.spec.js
+    yarn test:e2e:android:debug:run e2e/specs/TEST_NAME.spec.ts
     ```
 
 - **Run Tests by Tag (e.g., Smoke)**:
@@ -247,7 +247,7 @@ To run specific tests, use the `--spec` option:
 yarn test:wdio:android --spec ./wdio/features/performance/ColdStartLaunchTimes.feature
 ```
 
-**Note**: Ensure that your installed simulator names match the configurations in `wdio/config/android.config.debug.js` and `wdio/config/ios.config.debug.js`.
+**Note**: Ensure that your installed simulator names match the configurations in `wdio/config/android.config.debug.ts` and `wdio/config/ios.config.debug.ts`.
 
 ## Running Tests on BrowserStack
 
@@ -275,11 +275,11 @@ For more details on our CI pipelines, see the [Bitrise Pipelines Overview](#bitr
 ### API Spec Tests
 
 **Platform**: iOS  
-**Test Location**: `e2e/api-specs/json-rpc-coverage.js`
+**Test Location**: `e2e/api-specs/json-rpc-coverage.ts`
 
 The API Spec tests use the `@open-rpc/test-coverage` tool to generate tests from our [api-specs](https://github.com/MetaMask/api-specs) OpenRPC Document. These tests are currently executed only on iOS and use the same build as the Detox tests for iOS.
 
-- **Test Coverage Tool**: The `test-coverage` tool uses `Rules` and `Reporters` to generate and report test results. These are passed as parameters in the test coverage tool call located in [e2e/api-specs/json-rpc-coverage.js](../../e2e/api-specs/json-rpc-coverage.js). For more details on `Rules` and `Reporters`, refer to the [OpenRPC test coverage documentation](https://github.com/open-rpc/test-coverage?tab=readme-ov-file#extending-with-a-rule).
+- **Test Coverage Tool**: The `test-coverage` tool uses `Rules` and `Reporters` to generate and report test results. These are passed as parameters in the test coverage tool call located in [e2e/api-specs/json-rpc-coverage.ts](../../e2e/api-specs/json-rpc-coverage.ts). For more details on `Rules` and `Reporters`, refer to the [OpenRPC test coverage documentation](https://github.com/open-rpc/test-coverage?tab=readme-ov-file#extending-with-a-rule).
 
 #### Commands
 

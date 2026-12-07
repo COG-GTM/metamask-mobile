@@ -5,4 +5,4 @@ The `update-script.js` updates all the languages inside the `languages` folder a
 - Put the language files you want to be updated inside the `languagesToUpdate` folder
 - On your terminal cd to `/locales`
 - Run `node update-script.js`
-- That's it, all the languages were updated! Now you can add them to i18n.js
+- That's it, all the languages were updated! Now you can add them to i18n.ts
