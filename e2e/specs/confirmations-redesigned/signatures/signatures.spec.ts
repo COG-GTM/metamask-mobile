@@ -17,6 +17,11 @@ import { SmokeConfirmationsRedesigned } from '../../../tags';
 import { mockEvents } from '../../../api-mocking/mock-config/mock-events';
 import { buildPermissions } from '../../../fixtures/utils';
 
+// Element casts compensate for the narrow JSDoc param types in e2e/utils (still JS).
+
+// fixture-helper.js JSDoc only declares fixture/restartDevice/launchArgs
+type WithFixturesOptions = Parameters<typeof withFixtures>[0];
+
 const SIGNATURE_LIST = [
   {
     specName: 'Personal Sign',
@@ -61,21 +66,26 @@ describe(SmokeConfirmationsRedesigned('Signature Requests'), () => {
   });
 
   // using for loop here to ensure synchronous execution
-  for (let index = 0; index < SIGNATURE_LIST.length; index++) {
-    const { specName, testDappBtn, requestType, additionAssertions } =
-      SIGNATURE_LIST[index];
+  for (const {
+    specName,
+    testDappBtn,
+    requestType,
+    additionAssertions,
+  } of SIGNATURE_LIST) {
     it(`should sign ${specName} message`, async () => {
       await withFixtures(
         {
           dapp: true,
           fixture: new FixtureBuilder()
             .withGanacheNetwork()
-            .withPermissionControllerConnectedToTestDapp(buildPermissions(['0x539']))
+            .withPermissionControllerConnectedToTestDapp(
+              buildPermissions(['0x539']),
+            )
             .build(),
           restartDevice: true,
           ganacheOptions: defaultGanacheOptions,
           testSpecificMock,
-        },
+        } as WithFixturesOptions,
         async () => {
           await loginToApp();
 
@@ -86,7 +96,9 @@ describe(SmokeConfirmationsRedesigned('Signature Requests'), () => {
           await testDappBtn();
           await Assertions.checkIfVisible(requestType);
           await FooterActions.tapCancelButton();
-          await Assertions.checkIfNotVisible(requestType);
+          await Assertions.checkIfNotVisible(
+            requestType as Promise<Detox.IndexableNativeElement>,
+          );
 
           await testDappBtn();
           await Assertions.checkIfVisible(requestType);
@@ -103,7 +115,9 @@ describe(SmokeConfirmationsRedesigned('Signature Requests'), () => {
 
           // confirm request
           await FooterActions.tapConfirmButton();
-          await Assertions.checkIfNotVisible(requestType);
+          await Assertions.checkIfNotVisible(
+            requestType as Promise<Detox.IndexableNativeElement>,
+          );
         },
       );
     });

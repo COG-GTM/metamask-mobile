@@ -14,6 +14,11 @@ import { withFixtures } from '../../../fixtures/fixture-helper';
 import FooterActions from '../../../pages/Browser/Confirmations/FooterActions';
 import { buildPermissions } from '../../../fixtures/utils';
 
+// Element casts compensate for the narrow JSDoc param types in e2e/utils (still JS).
+
+// fixture-helper.js JSDoc only declares fixture/restartDevice/launchArgs
+type WithFixturesOptions = Parameters<typeof withFixtures>[0];
+
 const typedSignRequestBody = {
   method: 'eth_signTypedData',
   params: [
@@ -31,13 +36,21 @@ describe(SmokeConfirmationsRedesigned('Alert System - Signature'), () => {
     await TestHelpers.reverseServerPort();
   });
 
-  const runTest = async (testSpecificMock, alertAssertion) => {
+  const runTest = async (
+    testSpecificMock: {
+      GET?: Record<string, unknown>[];
+      POST?: Record<string, unknown>[];
+    },
+    alertAssertion: () => Promise<void>,
+  ) => {
     await withFixtures(
       {
         dapp: true,
         fixture: new FixtureBuilder()
           .withSepoliaNetwork()
-          .withPermissionControllerConnectedToTestDapp(buildPermissions(['0xaa36a7']))
+          .withPermissionControllerConnectedToTestDapp(
+            buildPermissions(['0xaa36a7']),
+          )
           .build(),
         restartDevice: true,
         testSpecificMock: {
@@ -47,7 +60,7 @@ describe(SmokeConfirmationsRedesigned('Alert System - Signature'), () => {
           ],
           POST: [...(testSpecificMock.POST ?? [])],
         },
-      },
+      } as WithFixturesOptions,
       async () => {
         await loginToApp();
         await TabBarComponent.tapBrowser();
@@ -72,7 +85,9 @@ describe(SmokeConfirmationsRedesigned('Alert System - Signature'), () => {
 
       await runTest(testSpecificMock, async () => {
         try {
-          await Assertions.checkIfNotVisible(AlertSystem.securityAlertBanner);
+          await Assertions.checkIfNotVisible(
+            AlertSystem.securityAlertBanner as Promise<Detox.IndexableNativeElement>,
+          );
         } catch (e) {
           // eslint-disable-next-line no-console
           console.log('The banner alert is not visible');
@@ -108,7 +123,9 @@ describe(SmokeConfirmationsRedesigned('Alert System - Signature'), () => {
         // Acknowledge and confirm alert
         await AlertSystem.tapConfirmAlertCheckbox();
         await AlertSystem.tapConfirmAlertButton();
-        await Assertions.checkIfNotVisible(RequestTypes.TypedSignRequest);
+        await Assertions.checkIfNotVisible(
+          RequestTypes.TypedSignRequest as Promise<Detox.IndexableNativeElement>,
+        );
       });
     });
 
@@ -150,13 +167,15 @@ describe(SmokeConfirmationsRedesigned('Alert System - Signature'), () => {
           dapp: true,
           fixture: new FixtureBuilder()
             .withSepoliaNetwork()
-            .withPermissionControllerConnectedToTestDapp(buildPermissions(['0xaa36a7']))
+            .withPermissionControllerConnectedToTestDapp(
+              buildPermissions(['0xaa36a7']),
+            )
             .build(),
           restartDevice: true,
           testSpecificMock: {
             GET: [mockEvents.GET.remoteFeatureFlagsReDesignedConfirmations],
           },
-        },
+        } as WithFixturesOptions,
         async () => {
           await loginToApp();
           await TabBarComponent.tapBrowser();
@@ -175,7 +194,9 @@ describe(SmokeConfirmationsRedesigned('Alert System - Signature'), () => {
           // Acknowledge and confirm alert
           await AlertSystem.tapConfirmAlertCheckbox();
           await AlertSystem.tapConfirmAlertButton();
-          await Assertions.checkIfNotVisible(RequestTypes.PersonalSignRequest);
+          await Assertions.checkIfNotVisible(
+            RequestTypes.PersonalSignRequest as Promise<Detox.IndexableNativeElement>,
+          );
         },
       );
     });

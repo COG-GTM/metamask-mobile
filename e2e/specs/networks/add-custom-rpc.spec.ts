@@ -1,6 +1,6 @@
 'use strict';
 import TestHelpers from '../../helpers';
-import { Regression, SmokeCore } from '../../tags';
+import { Regression } from '../../tags';
 import NetworkView from '../../pages/Settings/NetworksView';
 import WalletView from '../../pages/wallet/WalletView';
 import ToastModal from '../../pages/wallet/ToastModal';
@@ -17,6 +17,8 @@ import { getFixturesServerPort } from '../../fixtures/utils';
 import FixtureServer from '../../fixtures/fixture-server';
 import Assertions from '../../utils/Assertions';
 import { CustomNetworks } from '../../resources/networks.e2e';
+
+// Element casts compensate for the narrow JSDoc param types in e2e/utils (still JS).
 
 const fixtureServer = new FixtureServer();
 
@@ -96,15 +98,17 @@ describe(Regression('Custom RPC Tests'), () => {
   it('should dismiss network education modal', async () => {
     await Assertions.checkIfVisible(NetworkEducationModal.container);
     await Assertions.checkIfElementToHaveText(
-      NetworkEducationModal.networkName,
+      NetworkEducationModal.networkName as Promise<Detox.IndexableNativeElement>,
       CustomNetworks.Gnosis.providerConfig.nickname,
     );
     await NetworkEducationModal.tapGotItButton();
-    await Assertions.checkIfNotVisible(NetworkEducationModal.container);
+    await Assertions.checkIfNotVisible(
+      NetworkEducationModal.container as Promise<Detox.IndexableNativeElement>,
+    );
     await Assertions.checkIfVisible(WalletView.container);
     const networkPicker = await WalletView.getNavbarNetworkPicker();
     await Assertions.checkIfElementHasLabel(
-      networkPicker,
+      networkPicker as unknown as Promise<Detox.IndexableNativeElement>,
       CustomNetworks.Gnosis.providerConfig.nickname,
     );
   });
@@ -116,26 +120,30 @@ describe(Regression('Custom RPC Tests'), () => {
 
     const networkPicker = await WalletView.getNavbarNetworkPicker();
     await Assertions.checkIfElementHasLabel(
-      networkPicker,
+      networkPicker as unknown as Promise<Detox.IndexableNativeElement>,
       CustomNetworks.Gnosis.providerConfig.nickname,
     );
   });
 
   it('should switch to Sepolia then dismiss the network education modal', async () => {
     await NetworkListModal.scrollToBottomOfNetworkList();
-    await Assertions.checkIfToggleIsOn(NetworkListModal.testNetToggle);
+    await Assertions.checkIfToggleIsOn(
+      NetworkListModal.testNetToggle as Promise<Detox.IndexableNativeElement>,
+    );
     await NetworkListModal.changeNetworkTo(
       CustomNetworks.Sepolia.providerConfig.nickname,
     );
     await Assertions.checkIfVisible(NetworkEducationModal.container);
 
     await NetworkEducationModal.tapGotItButton();
-    await Assertions.checkIfNotVisible(NetworkEducationModal.container);
+    await Assertions.checkIfNotVisible(
+      NetworkEducationModal.container as Promise<Detox.IndexableNativeElement>,
+    );
     await Assertions.checkIfVisible(WalletView.container);
     const networkPicker = await WalletView.getNavbarNetworkPicker();
 
     await Assertions.checkIfElementHasLabel(
-      networkPicker,
+      networkPicker as unknown as Promise<Detox.IndexableNativeElement>,
       CustomNetworks.Sepolia.providerConfig.nickname,
     );
   });
@@ -146,7 +154,7 @@ describe(Regression('Custom RPC Tests'), () => {
 
     const networkPicker = await WalletView.getNavbarNetworkPicker();
     await Assertions.checkIfElementHasLabel(
-      networkPicker,
+      networkPicker as unknown as Promise<Detox.IndexableNativeElement>,
       CustomNetworks.Sepolia.providerConfig.nickname,
     );
 
@@ -158,13 +166,17 @@ describe(Regression('Custom RPC Tests'), () => {
     );
     await Assertions.checkIfVisible(WalletView.container);
     await Assertions.checkIfElementHasLabel(
-      networkPicker,
+      networkPicker as unknown as Promise<Detox.IndexableNativeElement>,
       CustomNetworks.Gnosis.providerConfig.nickname,
     );
-    await Assertions.checkIfNotVisible(NetworkEducationModal.container);
+    await Assertions.checkIfNotVisible(
+      NetworkEducationModal.container as Promise<Detox.IndexableNativeElement>,
+    );
     try {
       await Assertions.checkIfVisible(ToastModal.container);
-      await Assertions.checkIfNotVisible(ToastModal.container);
+      await Assertions.checkIfNotVisible(
+        ToastModal.container as Promise<Detox.IndexableNativeElement>,
+      );
     } catch {
       // eslint-disable-next-line no-console
       console.log('Toast is not visible');
@@ -174,7 +186,9 @@ describe(Regression('Custom RPC Tests'), () => {
   it('should go to settings networks and remove xDai network', async () => {
     await WalletView.tapNetworksButtonOnNavBar();
     await NetworkListModal.scrollToBottomOfNetworkList();
-    await Assertions.checkIfToggleIsOn(NetworkListModal.testNetToggle);
+    await Assertions.checkIfToggleIsOn(
+      NetworkListModal.testNetToggle as Promise<Detox.IndexableNativeElement>,
+    );
     await NetworkListModal.changeNetworkTo(
       CustomNetworks.Sepolia.providerConfig.nickname,
     );
@@ -198,7 +212,9 @@ describe(Regression('Custom RPC Tests'), () => {
 
     try {
       await Assertions.checkIfVisible(ToastModal.container);
-      await Assertions.checkIfNotVisible(ToastModal.container);
+      await Assertions.checkIfNotVisible(
+        ToastModal.container as Promise<Detox.IndexableNativeElement>,
+      );
     } catch {
       // eslint-disable-next-line no-console
       console.log('Toast is not visible');
@@ -206,7 +222,9 @@ describe(Regression('Custom RPC Tests'), () => {
 
     try {
       await Assertions.checkIfVisible(ToastModal.container);
-      await Assertions.checkIfNotVisible(ToastModal.container);
+      await Assertions.checkIfNotVisible(
+        ToastModal.container as Promise<Detox.IndexableNativeElement>,
+      );
     } catch {
       // eslint-disable-next-line no-console
       console.log('Toast is not visible');

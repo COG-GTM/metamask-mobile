@@ -1,4 +1,5 @@
 'use strict';
+import type { Mockttp } from 'mockttp';
 import { SmokeCore } from '../../tags';
 import {
   CreateNewWallet,
@@ -8,7 +9,7 @@ import TestHelpers from '../../helpers';
 import Assertions from '../../utils/Assertions';
 import { withFixtures } from '../../fixtures/fixture-helper';
 import FixtureBuilder from '../../fixtures/fixture-builder';
-import { getEventsPayloads } from './helpers';
+import { getEventsPayloads, type EventPayload } from './helpers';
 import { mockEvents } from '../../api-mocking/mock-config/mock-events';
 import { EVENT_NAME } from '../../../app/core/Analytics/MetaMetrics.events';
 import {
@@ -19,6 +20,9 @@ import {
   IDENTITY_TEAM_PASSWORD,
   IDENTITY_TEAM_SEED_PHRASE,
 } from '../identity/utils/constants';
+
+// fixture-helper.js JSDoc only declares fixture/restartDevice/launchArgs
+type WithFixturesOptions = Parameters<typeof withFixtures>[0];
 
 const balanceMock = getBalanceMocks([
   {
@@ -45,8 +49,8 @@ describe(SmokeCore('Analytics during import wallet flow'), () => {
         launchArgs: {
           sendMetaMetricsinE2E: true,
         },
-      },
-      async ({ mockServer }) => {
+      } as WithFixturesOptions,
+      async ({ mockServer }: { mockServer: Mockttp }) => {
         await importWalletWithRecoveryPhrase({
           seedPhrase: IDENTITY_TEAM_SEED_PHRASE,
           password: IDENTITY_TEAM_PASSWORD,
@@ -68,16 +72,19 @@ describe(SmokeCore('Analytics during import wallet flow'), () => {
         );
 
         await Assertions.checkIfObjectsMatch(
-          walletSetupCompletedEvent.properties,
+          (walletSetupCompletedEvent as EventPayload).properties,
           {
             wallet_setup_type: 'import',
             new_wallet: false,
           },
         );
 
-        await Assertions.checkIfObjectsMatch(walletImportedEvent.properties, {
-          biometrics_enabled: false,
-        });
+        await Assertions.checkIfObjectsMatch(
+          (walletImportedEvent as EventPayload).properties,
+          {
+            biometrics_enabled: false,
+          },
+        );
       },
     );
   });
@@ -91,8 +98,8 @@ describe(SmokeCore('Analytics during import wallet flow'), () => {
         launchArgs: {
           sendMetaMetricsinE2E: true,
         },
-      },
-      async ({ mockServer }) => {
+      } as WithFixturesOptions,
+      async ({ mockServer }: { mockServer: Mockttp }) => {
         await CreateNewWallet();
 
         const events = await getEventsPayloads(mockServer, [
@@ -102,15 +109,12 @@ describe(SmokeCore('Analytics during import wallet flow'), () => {
 
         await Assertions.checkIfArrayHasLength(events, 2);
 
-        const walletCreatedEvent = events.find(
-          (event) => event.event === EVENT_NAME.WALLET_CREATED,
-        );
         const walletSetupCompletedEvent = events.find(
           (event) => event.event === EVENT_NAME.WALLET_SETUP_COMPLETED,
         );
 
         await Assertions.checkIfObjectsMatch(
-          walletSetupCompletedEvent.properties,
+          (walletSetupCompletedEvent as EventPayload).properties,
           {
             wallet_setup_type: 'new',
             new_wallet: true,
@@ -129,8 +133,8 @@ describe(SmokeCore('Analytics during import wallet flow'), () => {
         launchArgs: {
           sendMetaMetricsinE2E: true,
         },
-      },
-      async ({ mockServer }) => {
+      } as WithFixturesOptions,
+      async ({ mockServer }: { mockServer: Mockttp }) => {
         await importWalletWithRecoveryPhrase({
           seedPhrase: IDENTITY_TEAM_SEED_PHRASE,
           password: IDENTITY_TEAM_PASSWORD,
