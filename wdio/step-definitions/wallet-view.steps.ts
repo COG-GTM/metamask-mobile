@@ -5,7 +5,7 @@ import CommonScreen from '../screen-objects/CommonScreen';
 import TabBarModal from '../screen-objects/Modals/TabBarModal';
 import WalletActionModal from '../screen-objects/Modals/WalletActionModal';
 
-Then(/^On the Main Wallet view I tap "([^"]*)?"/, async (text) => {
+Then(/^On the Main Wallet view I tap "([^"]*)?"/, async (text: string) => {
   const timeout = 1500;
   await driver.pause(timeout);
   await CommonScreen.tapOnText(text);
@@ -38,7 +38,7 @@ Then(/^I am on the wallet view/, async () => {
   await WalletMainScreen.isMainWalletViewVisible();
 });
 
-When(/^I long press to remove "([^"]*)"/, async (accountName) => {
+When(/^I long press to remove "([^"]*)"/, async (accountName: string) => {
   // should be in a common-step file
   await driver.pause(3000);
   await CommonScreen.longTapOnText(accountName);

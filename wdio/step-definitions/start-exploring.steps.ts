@@ -6,7 +6,7 @@ Given(/^the onboarding wizard is visible on wallet view$/, async () => {
   await OnboardingWizardModal.isVisible();
 });
 
-When(/^On the onboarding wizard I tap on "([^"]*)" button$/, async (text) => {
+When(/^On the onboarding wizard I tap on "([^"]*)" button$/, async (text: string) => {
   switch (text) {
     case 'Take a Tour':
       await OnboardingWizardModal.tapTakeTourButton();
@@ -26,11 +26,11 @@ When(/^I tap and hold on the account Name$/, async () => {
   await WalletAccountModal.longPressAccountNameLabel();
 });
 
-When(/^I enter "([^"]*)" for account name$/, async (text) => {
+When(/^I enter "([^"]*)" for account name$/, async (text: string) => {
   await WalletAccountModal.editAccountNameLabel(text);
 });
 
-Then(/^the tutorial modal heading should read "([^"]*)"$/, async (text) => {
+Then(/^the tutorial modal heading should read "([^"]*)"$/, async (text: string) => {
   await OnboardingWizardModal.isHeaderDisplayedByXPath(text);
 });
 
@@ -52,7 +52,7 @@ Then(/^I should be able to edit the account Name$/, async () => {
   await WalletAccountModal.isAccountNameLabelEditable();
 });
 
-Then(/^the account nickname should read "([^"]*)"$/, async (text) => {
+Then(/^the account nickname should read "([^"]*)"$/, async (text: string) => {
   await WalletAccountModal.isAccountInputLabelEqualTo(text);
 });
 

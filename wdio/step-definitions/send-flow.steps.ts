@@ -11,7 +11,7 @@ Then(/^On the Address book modal Cancel button is enabled/, async () => {
   await AddressBookModal.isCancelButtonEnabled();
 });
 
-Then(/^I enter in a contact name "([^"]*)?"/, async (text) => {
+Then(/^I enter in a contact name "([^"]*)?"/, async (text: string) => {
   await AddressBookModal.fillAddressAliasField(text);
 });
 
@@ -26,7 +26,7 @@ Then(/^I tap the Save button/, async () => {
 
 Given(
   /^I enter address "([^"]*)?" in the sender's input box/,
-  async function (address) {
+  async function (address: string) {
     await CommonScreen.checkNoNotification(); // Notification appears a little late and inteferes with clicking function
     switch (address) {
       case 'MultisigAddress':
@@ -39,11 +39,11 @@ Given(
   },
 );
 
-Given(/^I should see a warning message "([^"]*)?"/, async (message) => {
+Given(/^I should see a warning message "([^"]*)?"/, async (message: string) => {
   await SendScreen.isSendWarningMessageVisible(message);
 });
 
-When(/^I see a button with text "([^"]*)?"/, async (text) => {
+When(/^I see a button with text "([^"]*)?"/, async (text: string) => {
   await SendScreen.isTextVisible(text);
 });
 
@@ -55,17 +55,17 @@ Then(/^I should be taken to the transaction confirmation view/, async () => {
   await TransactionConfirmScreen.isConfirmScreenVisible();
 });
 
-Then(/^the token (.*) being sent is visible/, async (token) => {
+Then(/^the token (.*) being sent is visible/, async (token: string) => {
   await TransactionConfirmScreen.isCorrectTokenConfirm(token);
 });
 
-Then(/^the token amount (.*) to be sent is visible/, async (amount) => {
+Then(/^the token amount (.*) to be sent is visible/, async (amount: string) => {
   await TransactionConfirmScreen.isCorrectTokenAmountDisplayed(amount);
 });
 
 Then(
   /^the contact name "([^"]*)?" appears in the senders input box above the contact address/,
-  async (contactName) => {
+  async (contactName: string) => {
     await SendScreen.isContactNameVisible(contactName);
   },
 );
@@ -76,7 +76,7 @@ Then(/^I navigate to the main wallet screen/, async () => {
 
 Then(
   /^I should see the edited name "([^"]*)?" contact under Recents on the send screen/,
-  async (name) => {
+  async (name: string) => {
     await SendScreen.waitForDisplayed();
     await driver.hideKeyboard();
     await SendScreen.isChangedContactNameVisible(name);
@@ -85,7 +85,7 @@ Then(
 
 Then(
   /^I should not see the edited name "([^"]*)" contact under Recents on the send screen$/,
-  async (name) => {
+  async (name: string) => {
     await SendScreen.isDeletedContactNameNotVisible(name);
   },
 );
@@ -107,13 +107,13 @@ Then(/^I navigate back to main wallet screen/, async () => {
 
 Then(
   /^I enter invalid address "([^"]*)?" into senders input field/,
-  async (address) => {
+  async (address: string) => {
     await SendScreen.typeAddressInSendAddressField(address);
     await driver.hideKeyboard();
   },
 );
 
-Then(/^I type amount "([^"]*)?" into amount input field/, async (amount) => {
+Then(/^I type amount "([^"]*)?" into amount input field/, async (amount: string) => {
   await AmountScreen.waitNextButtonEnabled();
   await AmountScreen.enterAmount(amount);
   await driver.hideKeyboard();
