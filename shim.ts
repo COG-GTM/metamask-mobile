@@ -1,5 +1,6 @@
 /* eslint-disable import/no-nodejs-modules */
 import { Platform } from 'react-native';
+// @ts-expect-error base-64 ships no type declarations
 import { decode, encode } from 'base-64';
 import {
   FIXTURE_SERVER_PORT,
@@ -10,9 +11,14 @@ import {
 import { LaunchArguments } from 'react-native-launch-arguments';
 import { defaultMockPort } from './e2e/api-mocking/mock-config/mockUrlCollection.json';
 
+interface ShimLaunchArguments {
+  fixtureServerPort?: number;
+  mockServerPort?: number;
+}
+
 // In a testing environment, assign the fixtureServerPort to use a deterministic port
 if (isTest) {
-  const raw = LaunchArguments.value();
+  const raw = LaunchArguments.value<ShimLaunchArguments>();
   testConfig.fixtureServerPort = raw?.fixtureServerPort
     ? raw.fixtureServerPort
     : FIXTURE_SERVER_PORT;
@@ -28,24 +34,30 @@ if (!global.atob) {
 
 // Fix for https://github.com/facebook/react-native/issues/5667
 if (typeof global.self === 'undefined') {
-  global.self = global;
+  global.self = global as Window & typeof globalThis;
 }
 
 if (typeof __dirname === 'undefined') global.__dirname = '/';
 if (typeof __filename === 'undefined') global.__filename = '';
 if (typeof process === 'undefined') {
+  // Polyfills are required lazily so they only load when missing.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   global.process = require('process');
 } else {
-  const bProcess = require('process');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+  const bProcess: Record<string, unknown> = require('process');
+  const processRecord = process as unknown as Record<string, unknown>;
   for (const p in bProcess) {
     if (!(p in process)) {
-      process[p] = bProcess[p];
+      processRecord[p] = bProcess[p];
     }
   }
 }
 
-process.browser = false;
-if (typeof Buffer === 'undefined') global.Buffer = require('buffer').Buffer;
+(process as NodeJS.Process & { browser: boolean }).browser = false;
+if (typeof Buffer === 'undefined')
+  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+  global.Buffer = require('buffer').Buffer;
 
 // global.location = global.location || { port: 80 }
 const isDev = typeof __DEV__ === 'boolean' && __DEV__;
@@ -62,7 +74,7 @@ if (typeof localStorage !== 'undefined') {
 
 if (enableApiCallLogs || isTest) {
   (async () => {
-    const raw = LaunchArguments.value();
+    const raw = LaunchArguments.value<ShimLaunchArguments>();
     const mockServerPort = raw?.mockServerPort ?? defaultMockPort;
     const { fetch: originalFetch } = global;
     const MOCKTTP_URL = `http://${
@@ -78,7 +90,7 @@ if (enableApiCallLogs || isTest) {
     global.fetch = async (url, options) =>
       isMockServerAvailable
         ? originalFetch(
-            `${MOCKTTP_URL}/proxy?url=${encodeURIComponent(url)}`,
+            `${MOCKTTP_URL}/proxy?url=${encodeURIComponent(String(url))}`,
             options,
           ).catch(() => originalFetch(url, options))
         : originalFetch(url, options);
