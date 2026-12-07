@@ -31,12 +31,14 @@ describe(SmokeConfirmations('Personal Sign'), () => {
         dapp: true,
         fixture: new FixtureBuilder()
           .withGanacheNetwork()
-          .withPermissionControllerConnectedToTestDapp(buildPermissions(['0x539']))
+          .withPermissionControllerConnectedToTestDapp(
+            buildPermissions(['0x539']),
+          )
           .build(),
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
         testSpecificMock,
-      },
+      } as Parameters<typeof withFixtures>[0],
       async () => {
         await loginToApp();
 
@@ -46,14 +48,22 @@ describe(SmokeConfirmations('Personal Sign'), () => {
         await TestDApp.tapPersonalSignButton();
         await Assertions.checkIfVisible(SigningBottomSheet.personalRequest);
         await SigningBottomSheet.tapCancelButton();
-        await Assertions.checkIfNotVisible(SigningBottomSheet.typedRequest);
-        await Assertions.checkIfNotVisible(SigningBottomSheet.personalRequest);
+        await Assertions.checkIfNotVisible(
+          SigningBottomSheet.typedRequest as Promise<Detox.IndexableNativeElement>,
+        );
+        await Assertions.checkIfNotVisible(
+          SigningBottomSheet.personalRequest as Promise<Detox.IndexableNativeElement>,
+        );
 
         await TestDApp.tapPersonalSignButton();
         await Assertions.checkIfVisible(SigningBottomSheet.personalRequest);
         await SigningBottomSheet.tapSignButton();
-        await Assertions.checkIfNotVisible(SigningBottomSheet.typedRequest);
-        await Assertions.checkIfNotVisible(SigningBottomSheet.personalRequest);
+        await Assertions.checkIfNotVisible(
+          SigningBottomSheet.typedRequest as Promise<Detox.IndexableNativeElement>,
+        );
+        await Assertions.checkIfNotVisible(
+          SigningBottomSheet.personalRequest as Promise<Detox.IndexableNativeElement>,
+        );
       },
     );
   });

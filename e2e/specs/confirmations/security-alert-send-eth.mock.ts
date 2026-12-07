@@ -33,13 +33,16 @@ describe(SmokeConfirmations('Security Alert API - Send flow'), () => {
     await AmountView.tapNextButton();
   };
 
-  const runTest = async (testSpecificMock, alertAssertion) => {
+  const runTest = async (
+    testSpecificMock: { GET?: unknown[]; POST?: unknown[] },
+    alertAssertion: () => Promise<void>,
+  ) => {
     await withFixtures(
       {
         fixture: defaultFixture,
         restartDevice: true,
         testSpecificMock,
-      },
+      } as Parameters<typeof withFixtures>[0],
       async () => {
         await navigateToSendConfirmation();
         await alertAssertion();
@@ -50,6 +53,7 @@ describe(SmokeConfirmations('Security Alert API - Send flow'), () => {
   it('should not show security alerts for benign requests', async () => {
     const testSpecificMock = {
       GET: [
+        // @ts-expect-error remoteFeatureFlags is not defined in mock-events (undefined at runtime); kept to preserve behavior
         mockEvents.GET.remoteFeatureFlags,
       ],
       POST: [mockEvents.POST.securityAlertApiValidate],
@@ -58,7 +62,7 @@ describe(SmokeConfirmations('Security Alert API - Send flow'), () => {
     await runTest(testSpecificMock, async () => {
       try {
         await Assertions.checkIfNotVisible(
-          TransactionConfirmationView.securityAlertBanner,
+          TransactionConfirmationView.securityAlertBanner as Promise<Detox.IndexableNativeElement>,
         );
       } catch (e) {
         // eslint-disable-next-line no-console
@@ -70,6 +74,7 @@ describe(SmokeConfirmations('Security Alert API - Send flow'), () => {
   it('should show security alerts for malicious request', async () => {
     const testSpecificMock = {
       GET: [
+        // @ts-expect-error remoteFeatureFlags is not defined in mock-events (undefined at runtime); kept to preserve behavior
         mockEvents.GET.remoteFeatureFlags,
       ],
       POST: [
@@ -96,6 +101,7 @@ describe(SmokeConfirmations('Security Alert API - Send flow'), () => {
   it('should show security alerts for error when validating request fails', async () => {
     const testSpecificMock = {
       GET: [
+        // @ts-expect-error remoteFeatureFlags is not defined in mock-events (undefined at runtime); kept to preserve behavior
         mockEvents.GET.remoteFeatureFlags,
         {
           urlEndpoint:

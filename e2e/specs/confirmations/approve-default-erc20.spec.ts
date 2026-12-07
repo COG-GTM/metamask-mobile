@@ -18,6 +18,7 @@ import TabBarComponent from '../../pages/wallet/TabBarComponent';
 import TestDApp from '../../pages/Browser/TestDApp';
 import { mockEvents } from '../../api-mocking/mock-config/mock-events';
 import { buildPermissions } from '../../fixtures/utils';
+import type ContractAddressRegistry from '../../../app/util/test/contract-address-registry';
 
 const HST_CONTRACT = SMART_CONTRACTS.HST;
 const EXPECTED_TOKEN_AMOUNT = '7';
@@ -31,10 +32,8 @@ describe(SmokeConfirmations('ERC20 tokens'), () => {
   });
 
   it('approve default ERC20 token amount from a dapp', async () => {
-    const testSpecificMock  = {
-      GET: [
-        mockEvents.GET.suggestedGasFeesApiGanache
-      ],
+    const testSpecificMock = {
+      GET: [mockEvents.GET.suggestedGasFeesApiGanache],
     };
 
     await withFixtures(
@@ -42,14 +41,20 @@ describe(SmokeConfirmations('ERC20 tokens'), () => {
         dapp: true,
         fixture: new FixtureBuilder()
           .withGanacheNetwork()
-          .withPermissionControllerConnectedToTestDapp(buildPermissions(['0x539']))
+          .withPermissionControllerConnectedToTestDapp(
+            buildPermissions(['0x539']),
+          )
           .build(),
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
         smartContract: HST_CONTRACT,
         testSpecificMock,
-      },
-      async ({ contractRegistry }) => {
+      } as Parameters<typeof withFixtures>[0],
+      async ({
+        contractRegistry,
+      }: {
+        contractRegistry: ContractAddressRegistry;
+      }) => {
         const hstAddress = await contractRegistry.getContractAddress(
           HST_CONTRACT,
         );
@@ -66,7 +71,7 @@ describe(SmokeConfirmations('ERC20 tokens'), () => {
         );
 
         await Assertions.checkIfElementToHaveText(
-          ContractApprovalBottomSheet.approveTokenAmount,
+          ContractApprovalBottomSheet.approveTokenAmount as Promise<Detox.IndexableNativeElement>,
           EXPECTED_TOKEN_AMOUNT,
         );
         // Tap next button

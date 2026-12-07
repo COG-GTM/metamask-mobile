@@ -19,6 +19,7 @@ import { SMART_CONTRACTS } from '../../../app/util/test/smart-contracts';
 import Assertions from '../../utils/Assertions';
 import WalletView from '../../pages/wallet/WalletView';
 import TokenOverview from '../../pages/wallet/TokenOverview';
+import type ContractAddressRegistry from '../../../app/util/test/contract-address-registry';
 
 describe(SmokeConfirmations('Send ETH'), () => {
   const TOKEN_NAME = enContent.unit.eth;
@@ -36,7 +37,7 @@ describe(SmokeConfirmations('Send ETH'), () => {
         fixture: new FixtureBuilder().withGanacheNetwork().build(),
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
-      },
+      } as Parameters<typeof withFixtures>[0],
       async () => {
         await loginToApp();
 
@@ -66,8 +67,12 @@ describe(SmokeConfirmations('Send ETH'), () => {
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
         smartContract: MULTISIG_CONTRACT,
-      },
-      async ({ contractRegistry }) => {
+      } as Parameters<typeof withFixtures>[0],
+      async ({
+        contractRegistry,
+      }: {
+        contractRegistry: ContractAddressRegistry;
+      }) => {
         const multisigAddress = await contractRegistry.getContractAddress(
           MULTISIG_CONTRACT,
         );
@@ -92,15 +97,13 @@ describe(SmokeConfirmations('Send ETH'), () => {
   it('should send ETH to an EOA from token detail page', async () => {
     const ETHEREUM_NAME = 'Ethereum';
     const RECIPIENT = '0x1FDb169Ef12954F20A15852980e1F0C122BfC1D6';
-    const AMOUNT = '0.12345';
-    const TOKEN_NAME = enContent.unit.eth;
 
     await withFixtures(
       {
         fixture: new FixtureBuilder().withGanacheNetwork().build(),
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
-      },
+      } as Parameters<typeof withFixtures>[0],
       async () => {
         await loginToApp();
         await WalletView.tapOnToken(ETHEREUM_NAME);

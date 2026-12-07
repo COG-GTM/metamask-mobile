@@ -18,6 +18,7 @@ import TestDApp from '../../pages/Browser/TestDApp';
 import Assertions from '../../utils/Assertions';
 import { mockEvents } from '../../api-mocking/mock-config/mock-events';
 import { buildPermissions } from '../../fixtures/utils';
+import type ContractAddressRegistry from '../../../app/util/test/contract-address-registry';
 
 const HST_CONTRACT = SMART_CONTRACTS.HST;
 
@@ -28,10 +29,8 @@ describe(SmokeConfirmations('ERC20 tokens'), () => {
   });
 
   it('send an ERC20 token from a dapp', async () => {
-    const testSpecificMock  = {
-      GET: [
-        mockEvents.GET.suggestedGasFeesApiGanache
-      ],
+    const testSpecificMock = {
+      GET: [mockEvents.GET.suggestedGasFeesApiGanache],
     };
 
     await withFixtures(
@@ -39,14 +38,20 @@ describe(SmokeConfirmations('ERC20 tokens'), () => {
         dapp: true,
         fixture: new FixtureBuilder()
           .withGanacheNetwork()
-          .withPermissionControllerConnectedToTestDapp(buildPermissions(['0x539']))
+          .withPermissionControllerConnectedToTestDapp(
+            buildPermissions(['0x539']),
+          )
           .build(),
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
         smartContract: HST_CONTRACT,
         testSpecificMock,
-      },
-      async ({ contractRegistry }) => {
+      } as Parameters<typeof withFixtures>[0],
+      async ({
+        contractRegistry,
+      }: {
+        contractRegistry: ContractAddressRegistry;
+      }) => {
         const hstAddress = await contractRegistry.getContractAddress(
           HST_CONTRACT,
         );
@@ -72,7 +77,8 @@ describe(SmokeConfirmations('ERC20 tokens'), () => {
         // Assert "Sent Tokens" transaction is displayed
         await Assertions.checkIfTextIsDisplayed(
           ActivitiesViewSelectorsText.SENT_TOKENS_MESSAGE_TEXT(
-            contractConfiguration[HST_CONTRACT].tokenName,
+            (contractConfiguration[HST_CONTRACT] as { tokenName: string })
+              .tokenName,
           ),
         );
       },

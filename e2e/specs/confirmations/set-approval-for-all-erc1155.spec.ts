@@ -18,6 +18,7 @@ import { ContractApprovalBottomSheetSelectorsText } from '../../selectors/Browse
 import ContractApprovalBottomSheet from '../../pages/Browser/ContractApprovalBottomSheet';
 import { mockEvents } from '../../api-mocking/mock-config/mock-events';
 import { buildPermissions } from '../../fixtures/utils';
+import type ContractAddressRegistry from '../../../app/util/test/contract-address-registry';
 
 describe(SmokeConfirmations('ERC1155 token'), () => {
   const ERC1155_CONTRACT = SMART_CONTRACTS.ERC1155;
@@ -26,11 +27,9 @@ describe(SmokeConfirmations('ERC1155 token'), () => {
     await TestHelpers.reverseServerPort();
   });
 
-  it('batch transfer ERC1155 tokens', async () => {
-    const testSpecificMock  = {
-      GET: [
-        mockEvents.GET.suggestedGasFeesApiGanache
-      ],
+  it('approve all ERC1155 tokens', async () => {
+    const testSpecificMock = {
+      GET: [mockEvents.GET.suggestedGasFeesApiGanache],
     };
 
     await withFixtures(
@@ -38,14 +37,20 @@ describe(SmokeConfirmations('ERC1155 token'), () => {
         dapp: true,
         fixture: new FixtureBuilder()
           .withGanacheNetwork()
-          .withPermissionControllerConnectedToTestDapp(buildPermissions(['0x539']))
+          .withPermissionControllerConnectedToTestDapp(
+            buildPermissions(['0x539']),
+          )
           .build(),
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
         smartContract: ERC1155_CONTRACT,
         testSpecificMock,
-      },
-      async ({ contractRegistry }) => {
+      } as Parameters<typeof withFixtures>[0],
+      async ({
+        contractRegistry,
+      }: {
+        contractRegistry: ContractAddressRegistry;
+      }) => {
         const erc1155Address = await contractRegistry.getContractAddress(
           ERC1155_CONTRACT,
         );
@@ -57,21 +62,21 @@ describe(SmokeConfirmations('ERC1155 token'), () => {
           contractAddress: erc1155Address,
         });
 
-        // Send batch transfer for ERC1155 tokens
-        await TestDApp.tapERC1155BatchTransferButton();
+        // Set approval for all ERC1155 tokens
+        await TestDApp.tapERC1155SetApprovalForAllButton();
         await Assertions.checkIfTextIsDisplayed(
-          ContractApprovalBottomSheetSelectorsText.CONFIRM,
+          ContractApprovalBottomSheetSelectorsText.APPROVE,
         );
 
-        // Tap confirm button
-        await ContractApprovalBottomSheet.tapConfirmButton();
+        // Tap approve button
+        await ContractApprovalBottomSheet.tapApproveButton();
 
         // Navigate to the activity screen
         await TabBarComponent.tapActivity();
 
-        // Assert that the ERC1155 activity is an smart contract interaction and it is confirmed
+        // Assert that the ERC1155 activity is an set approve for all and it is confirmed
         await Assertions.checkIfTextIsDisplayed(
-          ActivitiesViewSelectorsText.SMART_CONTRACT_INTERACTION,
+          ActivitiesViewSelectorsText.SET_APPROVAL_FOR_ALL_METHOD,
         );
         await Assertions.checkIfTextIsDisplayed(
           ActivitiesViewSelectorsText.CONFIRM_TEXT,
