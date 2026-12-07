@@ -52,6 +52,18 @@ describe('decode-uri-component patch (via query-string)', () => {
     expect(decoded.endsWith('%zz')).toBe(true);
   });
 
+  // The unpatched fallback runs one full-string replace per distinct run, so
+  // counting replace calls catches a regression without wall-clock timing.
+  it('decodes distinct runs in a bounded number of replace passes', () => {
+    const replaceSpy = jest.spyOn(String.prototype, 'replace');
+    try {
+      decode(distinctRuns(2000));
+      expect(replaceSpy.mock.calls.length).toBeLessThan(50);
+    } finally {
+      replaceSpy.mockRestore();
+    }
+  });
+
   it('parses hostile Ramp callback URLs', () => {
     const hostile = `https://on-ramp-content.api.cx.metamask.io/regions/fake-callback?orderId=${distinctRuns(
       32000,
