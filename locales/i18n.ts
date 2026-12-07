@@ -1,6 +1,8 @@
 import ReactNative from 'react-native';
 import StorageWrapper from '../app/store/storage-wrapper';
-import I18n from 'react-native-i18n';
+// @ts-expect-error react-native-i18n ships no type declarations; its default export is the i18n-js singleton
+import RNI18n from 'react-native-i18n';
+import type I18nJs from 'i18n-js';
 // eslint-disable-next-line import/no-nodejs-modules
 import { EventEmitter } from 'events';
 
@@ -10,21 +12,23 @@ import { LANGUAGE } from '../app/constants/storage';
 // import 'intl/locale-data/jsonp/en.js';
 
 // Import all locales
-import de from './languages/de';
-import el from './languages/el';
-import en from './languages/en';
-import es from './languages/es';
-import fr from './languages/fr';
-import hi from './languages/hi';
-import id from './languages/id';
-import ja from './languages/ja';
-import ko from './languages/ko';
-import pt from './languages/pt';
-import ru from './languages/ru';
-import tl from './languages/tl';
-import tr from './languages/tr';
-import vi from './languages/vi';
-import zh from './languages/zh';
+import de from './languages/de.json';
+import el from './languages/el.json';
+import en from './languages/en.json';
+import es from './languages/es.json';
+import fr from './languages/fr.json';
+import hi from './languages/hi.json';
+import id from './languages/id.json';
+import ja from './languages/ja.json';
+import ko from './languages/ko.json';
+import pt from './languages/pt.json';
+import ru from './languages/ru.json';
+import tl from './languages/tl.json';
+import tr from './languages/tr.json';
+import vi from './languages/vi.json';
+import zh from './languages/zh.json';
+
+const I18n: typeof I18nJs = RNI18n;
 
 export const supportedTranslations = {
   de,
@@ -95,7 +99,7 @@ getUserPreferableLocale();
 export const isRTL = false; // currentLocale.indexOf('jaJp') === 0;
 
 // Set locale
-export async function setLocale(locale) {
+export async function setLocale(locale: string): Promise<void> {
   I18n.locale = locale;
   // Platform.OS === 'ios' && getLocaleData(locale);
   await StorageWrapper.setItem(LANGUAGE, locale);
@@ -103,7 +107,10 @@ export async function setLocale(locale) {
 }
 
 // Get languages
-export function getLanguages() {
+export function getLanguages(): Record<
+  keyof typeof supportedTranslations,
+  string
+> {
   return {
     de: 'German',
     el: 'Greek',
@@ -127,16 +134,22 @@ export function getLanguages() {
 ReactNative.I18nManager.allowRTL(isRTL);
 
 // The method we'll use instead of a regular string
-export function strings(name, params = {}) {
+export function strings(
+  name: I18nJs.Scope,
+  params: I18nJs.TranslateOptions = {},
+  // Callers in app/ rely on the previously untyped return value (e.g. assigning it to narrower unions); tighten to `string` once they are fixed.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): any {
   return I18n.t(name, params);
 }
 
 // Allow persist locale after app closed
-async function getUserPreferableLocale() {
+async function getUserPreferableLocale(): Promise<void> {
   const locale = await StorageWrapper.getItem(LANGUAGE);
   if (locale) {
     I18n.locale = locale;
   }
 }
 
-export default I18n;
+// Exported untyped because app/ callers narrow its fields (e.g. `const locale: keyof TokenDescriptions = i18n.locale`).
+export default RNI18n;

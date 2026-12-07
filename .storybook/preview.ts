@@ -5,7 +5,7 @@ import {
   withSafeArea,
 } from './decorators';
 
-export const decorators = [
+export const decorators: ((story: () => JSX.Element) => JSX.Element)[] = [
   withTheme,
   withSafeArea,
   withNavigation,
