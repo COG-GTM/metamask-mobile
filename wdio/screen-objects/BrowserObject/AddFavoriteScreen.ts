@@ -23,31 +23,31 @@ class AddFavoriteScreen {
     return Selectors.getXpathElementByText('Cancel');
   }
 
-  async isScreenDisplayed() {
+  async isScreenDisplayed(): Promise<void> {
     await expect(await this.screen).toBeDisplayed();
   }
 
-  async titleEditTextContains(expectedTitle) {
+  async titleEditTextContains(expectedTitle: string): Promise<void> {
     await expect(this.titleEditText).toHaveText(expectedTitle);
   }
 
-  async editTitleEditText(title) {
+  async editTitleEditText(title: string): Promise<void> {
     await Gestures.typeText(this.titleEditText, title);
   }
 
-  async urlEditTextContains(expectedUrl) {
+  async urlEditTextContains(expectedUrl: string): Promise<void> {
     await expect(this.urlEditText).toHaveText(expectedUrl);
   }
 
-  async editUrlEditText(title) {
+  async editUrlEditText(title: string): Promise<void> {
     await Gestures.typeText(this.urlEditText, title);
   }
 
-  async tapCancelButton() {
+  async tapCancelButton(): Promise<void> {
     await Gestures.waitAndTap(this.cancelButton);
   }
 
-  async tapAddButton() {
+  async tapAddButton(): Promise<void> {
     await Gestures.waitAndTap(this.addButton);
   }
 }

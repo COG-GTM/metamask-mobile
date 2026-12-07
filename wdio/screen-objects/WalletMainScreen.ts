@@ -75,14 +75,14 @@ class WalletMainScreen {
     return Selectors.getXpathElementByText('Localhost 8545 now active.');
   }
 
-  async tapImportTokensButton() {
+  async tapImportTokensButton(): Promise<void> {
     const importToken = await this.ImportToken;
-    await importToken.waitForDisplayed();
+    await importToken!.waitForDisplayed();
 
     let displayed = true;
     while (displayed) {
-      if (await importToken.isExisting()) {
-        await importToken.click();
+      if (await importToken!.isExisting()) {
+        await importToken!.click();
         await driver.pause(3000);
       } else {
         displayed = false;
@@ -90,92 +90,92 @@ class WalletMainScreen {
     }
   }
 
-  async tapImportNFTButton() {
+  async tapImportNFTButton(): Promise<void> {
     await Gestures.swipe({ x: 100, y: 500 }, { x: 100, y: 10 });
     await Gestures.waitAndTap(this.ImportNFT);
   }
 
-  async tapNFTTab() {
+  async tapNFTTab(): Promise<void> {
     await Gestures.tapTextByXpath('NFTs');
   }
 
-  async tapIdenticon() {
+  async tapIdenticon(): Promise<void> {
     await Gestures.waitAndTap(this.accountIcon);
   }
 
-  async tapNetworkNavBar() {
+  async tapNetworkNavBar(): Promise<void> {
     await Gestures.waitAndTap(await this.networkInNavBar);
   }
 
-  async tapRemindMeLaterOnNotification() {
+  async tapRemindMeLaterOnNotification(): Promise<void> {
     await Gestures.waitAndTap(await this.remindMeLaterNotification);
   }
 
-  async backupAlertModalIsVisible() {
+  async backupAlertModalIsVisible(): Promise<boolean> {
     const element = await this.backupAlertModal;
-    return element.isDisplayed();
+    return element!.isDisplayed();
   }
 
-  async isVisible() {
+  async isVisible(): Promise<void> {
     await expect(this.WalletScreenContainer).toBeDisplayed();
   }
 
-  async isNetworkNameCorrect(network) {
+  async isNetworkNameCorrect(network: string): Promise<void> {
     const networkName = await Selectors.getXpathElementByTextContains(network);
-    await networkName.waitForDisplayed();
+    await networkName!.waitForDisplayed();
   }
 
-  async isTokenTextVisible(token) {
+  async isTokenTextVisible(token: string): Promise<void> {
     const tokenText = await Selectors.getXpathElementByTextContains(token);
     await expect(tokenText).toBeDisplayed();
-    await tokenText.waitForExist({ reverse: true });
+    await tokenText!.waitForExist({ reverse: true });
   }
 
-  async isMainWalletViewVisible() {
+  async isMainWalletViewVisible(): Promise<void> {
     const element = await this.walletButton;
     await expect(element).toBeDisplayed();
   }
 
-  async isSubmittedNotificationDisplayed() {
+  async isSubmittedNotificationDisplayed(): Promise<void> {
     const element = await this.TokenNotificationTitle;
-    await element.waitForDisplayed();
+    await element!.waitForDisplayed();
     await expect(element).toHaveText('Transaction submitted');
-    await element.waitForExist({ reverse: true });
+    await element!.waitForExist({ reverse: true });
   }
 
-  async isCompleteNotificationDisplayed() {
+  async isCompleteNotificationDisplayed(): Promise<void> {
     const element = await this.TokenNotificationTitle;
-    await element.waitForDisplayed();
+    await element!.waitForDisplayed();
     await expect(element).toHaveTextContaining('Transaction');
     await expect(element).toHaveTextContaining('Complete!');
-    await element.waitForExist({ reverse: true });
+    await element!.waitForExist({ reverse: true });
   }
 
-  async isNetworkNavbarTitle(text) {
+  async isNetworkNavbarTitle(text: string): Promise<void> {
     await expect(this.networkNavbarTitle).toHaveText(text);
   }
 
-  async tapAccountActions() {
+  async tapAccountActions(): Promise<void> {
     await Gestures.waitAndTap(this.accountActionsButton);
   }
 
-  async tapShowPrivateKey() {
+  async tapShowPrivateKey(): Promise<void> {
     await Gestures.waitAndTap(this.privateKeyActionButton);
     await Gestures.waitAndTap(this.walletButton);
   }
 
-  async tapShareAddress() {
+  async tapShareAddress(): Promise<void> {
     await Gestures.waitAndTap(this.shareAddressActionButton);
   }
 
-  async tapViewOnEtherscan() {
+  async tapViewOnEtherscan(): Promise<void> {
     await Gestures.waitAndTap(this.viewEtherscanActionButton);
     await Gestures.waitAndTap(this.goBackSimpleWebViewButton);
   }
 
-  async waitForNetworkModalToDisappear() {
+  async waitForNetworkModalToDisappear(): Promise<void> {
     const element = await this.networkModal;
-    await element.waitForExist({ reverse: true });
+    await element!.waitForExist({ reverse: true });
   }
 }
 

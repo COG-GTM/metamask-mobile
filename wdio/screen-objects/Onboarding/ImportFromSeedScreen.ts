@@ -17,6 +17,9 @@ import {
 import Selectors from '../../helpers/Selectors';
 import Gestures from '../../helpers/Gestures';
 
+// getPlatform is attached to the driver at runtime in wdio.conf.js
+type PlatformDriver = WebdriverIO.Browser & { getPlatform(): Promise<string> };
+
 class ImportFromSeed {
   get screenTitle() {
     return Selectors.getXpathElementByResourceId(
@@ -78,12 +81,12 @@ class ImportFromSeed {
     );
   }
 
-  async isScreenTitleVisible() {
+  async isScreenTitleVisible(): Promise<void> {
     await expect(this.screenTitle).toBeDisplayed();
   }
 
-  async typeSecretRecoveryPhrase(phrase) {
-    const platform = await driver.getPlatform();
+  async typeSecretRecoveryPhrase(phrase: string): Promise<void> {
+    const platform = await (driver as PlatformDriver).getPlatform();
     if (platform === 'iOS') {
       await Gestures.typeText(this.iosSeedPhraseInput, phrase);
     }
@@ -93,8 +96,8 @@ class ImportFromSeed {
     }
   }
 
-  async typeNewPassword(newPassword) {
-    const platform = await driver.getPlatform();
+  async typeNewPassword(newPassword: string): Promise<void> {
+    const platform = await (driver as PlatformDriver).getPlatform();
     if (platform === 'iOS') {
       await Gestures.typeText(this.iosNewPasswordInput, newPassword);
     }
@@ -104,8 +107,8 @@ class ImportFromSeed {
     }
   }
 
-  async typeConfirmPassword(confirmPassword) {
-    const platform = await driver.getPlatform();
+  async typeConfirmPassword(confirmPassword: string): Promise<void> {
+    const platform = await (driver as PlatformDriver).getPlatform();
     if (platform === 'iOS') {
       await Gestures.typeText(this.iosConfirmPasswordInput, confirmPassword);
     }
@@ -118,25 +121,26 @@ class ImportFromSeed {
     }
   }
 
-  async clickImportButton() {
+  async clickImportButton(): Promise<void> {
     await Gestures.waitAndTap(this.screenTitle);
     await Gestures.waitAndTap(this.importButton);
   }
 
-  async tapImportScreenTitleToDismissKeyboard() {
+  async tapImportScreenTitleToDismissKeyboard(): Promise<void> {
     await Gestures.waitAndTap(this.screenTitle);
   }
-  async tapConfirmPasswordTextToDismissKeyboard() {
+  async tapConfirmPasswordTextToDismissKeyboard(): Promise<void> {
     await Gestures.waitAndTap(this.confirmPasswordText);
   }
-  async isPasswordStrengthTextCorrect(text) {
+  async isPasswordStrengthTextCorrect(text: string): Promise<void> {
     await expect(this.passwordStrengthLabel).toHaveText(text);
   }
 
-  async isAlertTextVisible(text) {
+  async isAlertTextVisible(text: string): Promise<void> {
     await driver.pause(1000);
     const message = driver.getAlertText();
     try {
+      // @ts-expect-error getAlertText() is not awaited, so includes() throws and the catch below logs
       expect(message.includes(text.trim())).toBe(true);
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -144,7 +148,7 @@ class ImportFromSeed {
     }
   }
 
-  async isPasswordMatchIconVisible() {
+  async isPasswordMatchIconVisible(): Promise<void> {
     await expect(this.passwordMatchIcon).toBeDisplayed();
   }
 }

@@ -28,42 +28,42 @@ class TransactionConfirmScreen {
     return Selectors.getElementByPlatform(MAX_PRIORITY_FEE_INPUT_TEST_ID);
   }
 
-  async isCorrectTokenConfirm(token) {
+  async isCorrectTokenConfirm(token: string): Promise<void> {
     const confirmAmount = await this.confirmAmount;
-    await confirmAmount.waitForDisplayed();
+    await confirmAmount!.waitForDisplayed();
     expect(confirmAmount).toHaveTextContaining(token);
   }
 
-  async isCorrectTokenAmountDisplayed(amount) {
+  async isCorrectTokenAmountDisplayed(amount: string): Promise<void> {
     const confirmAmount = await this.confirmAmount;
-    await confirmAmount.waitForDisplayed();
+    await confirmAmount!.waitForDisplayed();
     expect(confirmAmount).toHaveTextContaining(amount);
   }
 
-  async isConfirmScreenVisible() {
+  async isConfirmScreenVisible(): Promise<void> {
     const confirmAmount = await this.confirmAmount;
-    await confirmAmount.waitForDisplayed();
+    await confirmAmount!.waitForDisplayed();
   }
 
-  async waitEstimatedGasFeeToDisplay() {
+  async waitEstimatedGasFeeToDisplay(): Promise<void> {
     const estimatedGasFee = await this.estimatedGasFee;
-    await estimatedGasFee.waitForDisplayed();
+    await estimatedGasFee!.waitForDisplayed();
   }
 
-  async tapSendButton() {
+  async tapSendButton(): Promise<void> {
     await Gestures.waitAndTap(this.sendButton);
   }
 
-  async tapEstimatedGasLink() {
+  async tapEstimatedGasLink(): Promise<void> {
     await Gestures.waitAndTap(this.estimatedGasLink);
   }
 
-  async areSuggestedGasOptionsNotVisible() {
+  async areSuggestedGasOptionsNotVisible(): Promise<void> {
     const suggestedGasOptions = await this.suggestedGasOptions;
-    await suggestedGasOptions.waitForExist({ reverse: true });
+    await suggestedGasOptions!.waitForExist({ reverse: true });
   }
 
-  async tapSaveGasButton() {
+  async tapSaveGasButton(): Promise<void> {
     await Gestures.tapTextByXpath('Save');
   }
 }

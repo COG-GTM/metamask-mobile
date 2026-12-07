@@ -14,14 +14,14 @@ class SettingsScreen {
     );
   }
 
-  async waitForDisplay() {
+  async waitForDisplay(): Promise<void> {
     const element = await this.generalSettings;
-    await element.waitForDisplayed();
+    await element!.waitForDisplayed();
   }
 
-  async tapLockOption() {
+  async tapLockOption(): Promise<void> {
     const lockOption = await this.lockOption;
-    while (!(await lockOption.isDisplayed())) {
+    while (!(await lockOption!.isDisplayed())) {
       await Gestures.swipeUp();
     }
 

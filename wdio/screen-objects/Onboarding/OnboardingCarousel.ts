@@ -7,7 +7,16 @@ import { OnboardingCarouselSelectorIDs } from '../../../e2e/selectors/Onboarding
 import Gestures from '../../helpers/Gestures';
 import Selectors from '../../helpers/Selectors';
 
+interface CarouselRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 class WelcomeScreen {
+  CAROUSEL_RECTANGLES: CarouselRect | null;
+
   constructor() {
     this.CAROUSEL_RECTANGLES = null;
   }
@@ -36,44 +45,44 @@ class WelcomeScreen {
     );
   }
 
-  async isGetLaunchDurationDisplayed() {
+  async isGetLaunchDurationDisplayed(): Promise<void> {
     const element = await this.getLaunchDuration();
     await expect(element).toBeDisplayed();
   }
 
-  async waitForSplashAnimationToDisplay() {
+  async waitForSplashAnimationToDisplay(): Promise<void> {
     const elem = await this.splashScreenMetamaskAnimationId;
     const getStartedElem = await this.getStartedButton;
     try {
-      await elem.waitForExist();
+      await elem!.waitForExist();
     } catch (error) {
       console.log(
         `Splash screen animation element '${this.splashScreenMetamaskAnimationId}' not found`,
       );
-      await getStartedElem.waitForExist();
+      await getStartedElem!.waitForExist();
     }
   }
 
-  async waitForSplashAnimationToComplete() {
+  async waitForSplashAnimationToComplete(): Promise<void> {
     const elem = await this.splashScreenMetamaskAnimationId;
-    await elem.waitForExist();
-    await elem.waitForExist({ reverse: true });
+    await elem!.waitForExist();
+    await elem!.waitForExist({ reverse: true });
   }
 
-  async isScreenDisplayed() {
+  async isScreenDisplayed(): Promise<void> {
     expect(this.screen).toBeDisplayed();
   }
 
-  async isGetStartedButtonDisplayed() {
+  async isGetStartedButtonDisplayed(): Promise<void> {
     expect(this.getStartedButton).toBeDisplayed();
   }
 
-  async waitForSplashAnimationToNotExit() {
+  async waitForSplashAnimationToNotExit(): Promise<void> {
     const elem = await this.splashScreenMetamaskAnimationId;
-    await elem.waitForExist({ reverse: true });
+    await elem!.waitForExist({ reverse: true });
   }
 
-  async verifyCarouselTitle(key) {
+  async verifyCarouselTitle(key: number): Promise<void> {
     const elem = Selectors.getElementByPlatform(
       WELCOME_SCREEN_CAROUSEL_TITLE_ID(key),
       true,
@@ -81,7 +90,7 @@ class WelcomeScreen {
     await expect(elem).toBeDisplayed();
   }
 
-  async swipeNextSlide() {
+  async swipeNextSlide(): Promise<void> {
     const carouselRectangles = await this.getCarouselRect();
     const y = Math.round(carouselRectangles.y + carouselRectangles.height / 2);
     await Gestures.swipe(
@@ -98,32 +107,32 @@ class WelcomeScreen {
     );
   }
 
-  async getCarouselRect() {
+  async getCarouselRect(): Promise<CarouselRect> {
     // Get the rectangles of the carousel and store it in a global that will be used for a next call.
     // We dont want ask for the rectangles of the carousel if we already know them.
     // This will save unneeded webdriver calls.
     const element = await this.screen;
     this.CAROUSEL_RECTANGLES =
       this.CAROUSEL_RECTANGLES ||
-      (await driver.getElementRect(element.elementId));
+      (await driver.getElementRect(element!.elementId));
 
     return this.CAROUSEL_RECTANGLES;
   }
 
-  async clickGetStartedButton() {
+  async clickGetStartedButton(): Promise<void> {
     const element = await this.screen;
-    let screenExist = await element.isExisting();
+    let screenExist = await element!.isExisting();
 
     while (screenExist) {
       await Gestures.waitAndTap(this.getStartedButton);
       await driver.pause(7000);
-      screenExist = await element.isExisting();
+      screenExist = await element!.isExisting();
     }
   }
 
-  async waitForScreenToDisplay() {
+  async waitForScreenToDisplay(): Promise<void> {
     const element = await this.screen;
-    await element.waitForDisplayed({ interval: 500 });
+    await element!.waitForDisplayed({ interval: 500 });
   }
 }
 

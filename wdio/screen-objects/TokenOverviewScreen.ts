@@ -11,12 +11,12 @@ class TokenOverviewScreen {
     return Selectors.getElementByPlatform(TokenOverviewSelectorsIDs.SEND_BUTTON);
   }
 
-  async isTokenOverviewVisible() {
+  async isTokenOverviewVisible(): Promise<void> {
     const element = await this.tokenAssetOverview;
-    await element.waitForDisplayed();
+    await element!.waitForDisplayed();
   }
 
-  async tapSendButton() {
+  async tapSendButton(): Promise<void> {
     await Gestures.swipeUp(0.5);
     await driver.pause(1000);
     await Gestures.waitAndTap(this.sendButton);

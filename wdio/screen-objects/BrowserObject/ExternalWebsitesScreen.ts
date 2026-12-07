@@ -93,96 +93,96 @@ class ExternalWebsitesScreen {
     return Selectors.getXpathElementByText('TRANSFER FROM');
   }
 
-  async tapHomeFavoritesButton() {
+  async tapHomeFavoritesButton(): Promise<void> {
     const element = await this.homeFavoriteButton;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.homeFavoriteButton);
   }
 
-  async isHomeNoFavoritesMessageDisplayed() {
+  async isHomeNoFavoritesMessageDisplayed(): Promise<void> {
     await expect(await this.homeNoFavoritesMessageText).toBeDisplayed();
   }
 
-  async isEthereumFishingDetectionWebsiteTitleDisplayed() {
+  async isEthereumFishingDetectionWebsiteTitleDisplayed(): Promise<void> {
     await expect(
       await this.ethereumPhishingDetectionBackButton,
     ).toBeDisplayed();
   }
 
-  async tapEthereumFishingDetectionWebsiteBackButton() {
+  async tapEthereumFishingDetectionWebsiteBackButton(): Promise<void> {
     await Gestures.waitAndTap(this.ethereumPhishingDetectionBackButton);
   }
 
-  async isBrunoWebsiteDisplayed() {
+  async isBrunoWebsiteDisplayed(): Promise<void> {
     await expect(await this.bruno).toBeDisplayed();
   }
 
-  async isErrorPageTitle(title) {
+  async isErrorPageTitle(title: string): Promise<void> {
     await expect(this.errorPageTitle).toHaveText(title);
   }
 
-  async isErrorPageMessage(message) {
+  async isErrorPageMessage(message: string): Promise<void> {
     await expect(this.errorPageMessage).toHaveText(message);
   }
 
-  async tapWrongReturnButton() {
+  async tapWrongReturnButton(): Promise<void> {
     await Gestures.waitAndTap(this.wrongReturnButton);
   }
 
-  async isRedditIconDisplayed() {
+  async isRedditIconDisplayed(): Promise<void> {
     await expect(await this.redditIcon).toBeDisplayed();
   }
 
-  async tapUniswapConnectButton() {
+  async tapUniswapConnectButton(): Promise<void> {
     await Gestures.waitAndTap(this.uniswapConnectButton);
   }
 
-  async isTestDappDisplayed() {
+  async isTestDappDisplayed(): Promise<void> {
     await expect(await this.testDappTitle).toBeDisplayed();
   }
 
-  async tapDappConnectButton() {
+  async tapDappConnectButton(): Promise<void> {
     await Gestures.swipeUp(0.5);
     const element = await this.testDappConnectButton;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.testDappConnectButton);
   }
 
-  async tapDappTransferTokens() {
+  async tapDappTransferTokens(): Promise<void> {
     const element = await this.testDappTransferTokens;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.testDappTransferTokens);
   }
 
-  async tapDappTransferNft() {
+  async tapDappTransferNft(): Promise<void> {
     const element = await this.testDappTransferNft;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.testDappTransferNft);
   }
 
-  async tapDappApproveTokens() {
+  async tapDappApproveTokens(): Promise<void> {
     const element = await this.testDappApproveTokens;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.testDappApproveTokens);
   }
 
-  async tapUniswapMetaMaskWalletButton() {
+  async tapUniswapMetaMaskWalletButton(): Promise<void> {
     await Gestures.tapTextByXpath('MetaMask');
   }
 
-  async isUniswapProfileIconDisplayed() {
+  async isUniswapProfileIconDisplayed(): Promise<void> {
     await expect(await this.uniswapWalletProfileIconButton).toBeDisplayed();
   }
 
-  async isHomeFavoriteUniswapTitle() {
+  async isHomeFavoriteUniswapTitle(): Promise<void> {
     await expect(await this.homeFavoriteUniswapCardTitle).toBeDisplayed();
   }
 
-  async isHomeFavoriteUniswapUrl() {
+  async isHomeFavoriteUniswapUrl(): Promise<void> {
     await expect(await this.homeFavoriteUniswapCardUrl).toBeDisplayed();
   }
 
-  async isHomeFavoriteButtonDisplayed() {
+  async isHomeFavoriteButtonDisplayed(): Promise<void> {
     await expect(await this.homeFavoriteButton).toBeDisplayed();
   }
 }
