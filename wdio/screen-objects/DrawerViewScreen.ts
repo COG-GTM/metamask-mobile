@@ -19,19 +19,19 @@ class DrawerViewScreen {
     return Selectors.getElementByPlatform(DRAWER_VIEW_WALLET_TEXT_ID);
   }
 
-  async tapNavBarItemLock() {
+  async tapNavBarItemLock(): Promise<void> {
     await Gestures.waitAndTap(this.lockNavBarItem);
   }
 
-  async tapYesOnDeviceAlert() {
+  async tapYesOnDeviceAlert(): Promise<void> {
     await driver.acceptAlert();
   }
 
-  async tapBrowserButton() {
+  async tapBrowserButton(): Promise<void> {
     await Gestures.waitAndTap(this.browserButton);
   }
 
-  async tapWalletButton() {
+  async tapWalletButton(): Promise<void> {
     await Gestures.waitAndTap(this.walletButton);
   }
 }

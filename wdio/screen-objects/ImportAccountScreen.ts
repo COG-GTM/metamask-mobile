@@ -16,15 +16,15 @@ class ImportAccountScreen {
     return Selectors.getXpathElementByResourceId(ImportAccountFromPrivateKeyIDs.PRIVATE_KEY_INPUT_BOX);
   }
 
-  async typePrivateKeyAndDismissKeyboard(privateKey) {
+  async typePrivateKeyAndDismissKeyboard(privateKey: string): Promise<void> {
     await Gestures.typeText(this.privateKeyInputBox, privateKey);
   }
 
-  async tapImportButton() {
+  async tapImportButton(): Promise<void> {
     await Gestures.tapTextByXpath('Import Account'); // TO DISMISS KEYBOARD
     await Gestures.tapTextByXpath('IMPORT'); // NEARLY IMPOSSIBLE TO TAP BY ID. HAVE TO USE TEXT
   }
-  async isAlertTextVisible(text) {
+  async isAlertTextVisible(text: string): Promise<void> {
     // This needs to be in a helpers file. It is also used in
     // the ImportAccountScreen class
     const message = await driver.getAlertText();
@@ -36,10 +36,10 @@ class ImportAccountScreen {
     }
   }
 
-  async tapCloseButton() {
+  async tapCloseButton(): Promise<void> {
     await Gestures.waitAndTap(this.closeButton);
   }
-  async isVisible() {
+  async isVisible(): Promise<void> {
     await expect(this.importAccountContainer).toBeDisplayed();
   }
 }

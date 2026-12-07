@@ -34,36 +34,36 @@ class AddContacts {
     return Selectors.getElementByPlatform(AddContactViewSelectorsIDs.EDIT_BUTTON);
   }
 
-  async waitForDisplay() {
-    const element = await this.container;
+  async waitForDisplay(): Promise<void> {
+    const element = (await this.container) as WebdriverIO.Element;
     await element.waitForDisplayed();
   }
 
-  async tapAddContactButton() {
+  async tapAddContactButton(): Promise<void> {
     await Gestures.waitAndTap(this.addContactButton);
     await Gestures.waitAndTap(this.addContactButton);
   }
 
-  async waitForAddContactButton() {
-    const element = await this.addContactButton;
+  async waitForAddContactButton(): Promise<void> {
+    const element = (await this.addContactButton) as WebdriverIO.Element;
     await element.waitForDisplayed();
   }
 
-  async fillContactNameField(name) {
+  async fillContactNameField(name: string): Promise<void> {
     await Gestures.typeText(this.contactInputField, name);
     await driver.hideKeyboard();
   }
 
-  async fillAddressField(address) {
+  async fillAddressField(address: string): Promise<void> {
     await Gestures.typeText(this.addressInputField, address);
     await driver.hideKeyboard();
   }
 
-  async tapEditButton() {
+  async tapEditButton(): Promise<void> {
     await Gestures.waitAndTap(this.editButton);
   }
 
-  async tapDeleteButton() {
+  async tapDeleteButton(): Promise<void> {
     await Gestures.waitAndTap(this.deleteButton);
   }
 }

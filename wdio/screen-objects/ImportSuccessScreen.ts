@@ -11,12 +11,12 @@ class ImportAccountScreen {
     return Selectors.getXpathElementByResourceId(SuccessImportAccountIDs.CLOSE_BUTTON);
   }
 
-  async tapCloseButton() {
+  async tapCloseButton(): Promise<void> {
     await Gestures.waitAndTap(this.closeButton);
   }
 
-  async isVisible() {
-    const importSuccessScreen = await this.container;
+  async isVisible(): Promise<void> {
+    const importSuccessScreen = (await this.container) as WebdriverIO.Element;
     await importSuccessScreen.waitForDisplayed();
   }
 }

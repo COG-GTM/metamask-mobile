@@ -13,17 +13,17 @@ class AccountListComponent {
     return Selectors.getXpathElementByResourceId(AccountListBottomSheetSelectorsIDs.ACCOUNT_LIST_ADD_BUTTON_ID);
   }
 
-  async tapAddAccountButton() {
+  async tapAddAccountButton(): Promise<void> {
     await Gestures.waitAndTap(this.addAccountButton);
   }
 
-  async isComponentDisplayed() {
-    const container = await this.accountListContainer;
+  async isComponentDisplayed(): Promise<void> {
+    const container = (await this.accountListContainer) as WebdriverIO.Element;
     await container.waitForDisplayed();
   }
 
-  async isComponentNotDisplayed() {
-    const element = await this.accountListContainer;
+  async isComponentNotDisplayed(): Promise<void> {
+    const element = (await this.accountListContainer) as WebdriverIO.Element;
     await element.waitForExist({ reverse: true });
   }
 }

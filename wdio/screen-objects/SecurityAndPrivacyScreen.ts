@@ -21,18 +21,18 @@ class SecurityAndPrivacyScreen {
     );
   }
 
-  async tapChangePassword() {
+  async tapChangePassword(): Promise<void> {
     await Gestures.swipe({ x: 200, y: 1000 }, { x: 200, y: 200 });
     await Gestures.tapTextByXpath('Change password');
   }
 
-  async isChangePasswordTextVisible(text) {
+  async isChangePasswordTextVisible(text: string): Promise<void> {
     const changePasswordText = await Selectors.getXpathElementByText(text);
     await expect(changePasswordText).toBeDisplayed();
   }
 
-  async tapRememberToggle() {
-    const element = await this.rememberMeToggle;
+  async tapRememberToggle(): Promise<void> {
+    const element = (await this.rememberMeToggle) as WebdriverIO.Element;
     while (!(await element.isDisplayed())) {
       await Gestures.swipeUp();
     }
@@ -40,8 +40,8 @@ class SecurityAndPrivacyScreen {
     await Gestures.waitAndTap(element);
   }
 
-  async tapDeleteWalletButton() {
-    const element = await this.deleteWalletButton;
+  async tapDeleteWalletButton(): Promise<void> {
+    const element = (await this.deleteWalletButton) as WebdriverIO.Element;
     while (!(await element.isDisplayed())) {
       await Gestures.swipeUp(0.75);
     }
@@ -49,7 +49,7 @@ class SecurityAndPrivacyScreen {
     await Gestures.waitAndTap(element);
   }
 
-  async tapToskipVideo() {
+  async tapToskipVideo(): Promise<void> {
     await this.isScreenDisplayed();
     await driver.pause(1000);
     await Gestures.tapByCoordinatesPercentage(12.3, 48);
@@ -57,13 +57,13 @@ class SecurityAndPrivacyScreen {
     await Gestures.tapByCoordinatesPercentage(12.3, 48);
   }
 
-  async isRememberMeToggle(value) {
+  async isRememberMeToggle(value: string): Promise<void> {
     await expect(this.rememberMeToggle).toHaveText(value);
     await driver.pause(1000);
   }
 
-  async isScreenDisplayed() {
-    const element = await this.container;
+  async isScreenDisplayed(): Promise<void> {
+    const element = (await this.container) as WebdriverIO.Element;
     await element.waitForDisplayed({ interval: 1000 });
   }
 }

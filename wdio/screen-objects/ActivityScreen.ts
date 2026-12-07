@@ -2,7 +2,7 @@ import Selectors from '../helpers/Selectors';
 
 class ActivityScreen {
 
-  async isTransactionDisplayed(text) {
+  async isTransactionDisplayed(text: string): Promise<void> {
     await expect(Selectors.getXpathElementByText(text)).toBeDisplayed();
   }
 }

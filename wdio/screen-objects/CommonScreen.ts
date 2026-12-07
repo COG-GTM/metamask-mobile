@@ -23,51 +23,51 @@ class CommonScreen {
     return Selectors.getXpathElementByText(ToastSelectorsText.CLOSE_BUTTON);
   }
 
-  async waitForToastToDisplay() {
-    const element = await this.toast;
+  async waitForToastToDisplay(): Promise<void> {
+    const element = (await this.toast) as WebdriverIO.Element;
     await element.waitForExist();
   }
 
-  async tapToastCloseButton() {
+  async tapToastCloseButton(): Promise<void> {
     await Gestures.waitAndTap(this.toastCloseButton);
   }
 
-  async waitForToastToDisappear() {
-    const element = await this.toast;
+  async waitForToastToDisappear(): Promise<void> {
+    const element = (await this.toast) as WebdriverIO.Element;
     await element.waitForExist({ reverse: true });
   }
 
-  async waitForProgressBarToDisplay() {
+  async waitForProgressBarToDisplay(): Promise<void> {
     const element = await this.androidProgressBar;
     await element.waitForExist();
     await element.waitForExist({ reverse: true });
   }
 
-  async isTextDisplayed(text) {
+  async isTextDisplayed(text: string): Promise<void> {
     await expect(Selectors.getXpathElementByText(text)).toBeDisplayed();
   }
 
-  async isTextElementNotDisplayed(text) {
+  async isTextElementNotDisplayed(text: string): Promise<void> {
     await expect(Selectors.getXpathElementByText(text)).not.toBeDisplayed();
   }
 
-  async tapOnText(text) {
+  async tapOnText(text: string): Promise<void> {
     // Taps only specified text
     await Gestures.tapTextByXpath(text);
   }
 
-  async tapTextContains(text) {
+  async tapTextContains(text: string): Promise<void> {
     // Taps text that contains the string
     await Gestures.tapByTextContaining(text);
   }
 
-  async longTapOnText(text) {
+  async longTapOnText(text: string): Promise<void> {
     // Taps only specified text
     await Gestures.tapTextByXpath(text, 'LONGPRESS');
   }
 
-  async checkNoNotification() {
-    const notification = await this.TokenNotificationTitle;
+  async checkNoNotification(): Promise<void> {
+    const notification = (await this.TokenNotificationTitle) as WebdriverIO.Element;
     await notification.waitForExist({ reverse: true });
   }
 }
