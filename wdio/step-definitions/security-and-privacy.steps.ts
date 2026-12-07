@@ -2,7 +2,7 @@ import { When } from '@wdio/cucumber-framework';
 import NetworksScreen from '../screen-objects/NetworksScreen';
 import SecurityAndPrivacyScreen from '../screen-objects/SecurityAndPrivacyScreen';
 
-When(/^on Security & Privacy screen I tap "([^"]*)?"/, async (text) => {
+When(/^on Security & Privacy screen I tap "([^"]*)?"/, async (text: string) => {
   const timeout = 1000;
   await driver.pause(timeout);
   switch (text) {
