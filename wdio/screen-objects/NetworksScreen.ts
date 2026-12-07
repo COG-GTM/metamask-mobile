@@ -72,154 +72,154 @@ class NetworksScreen {
     return Selectors.getElementByPlatform(NetworksViewSelectorsIDs.CLOSE_ICON);
   }
 
-  async waitForDisplayed() {
-    const element = await this.container;
+  async waitForDisplayed(): Promise<void> {
+    const element = (await this.container) as WebdriverIO.Element;
     await element.waitForDisplayed();
   }
 
-  async isPopularNetworksTabVisible() {
-    const element = await this.getPopularNetworksTab;
+  async isPopularNetworksTabVisible(): Promise<void> {
+    const element = (await this.getPopularNetworksTab) as WebdriverIO.Element;
     await element.waitForDisplayed();
   }
 
-  async isCustomNetworksTabVisible() {
-    const element = await this.getCustomNetworks;
+  async isCustomNetworksTabVisible(): Promise<void> {
+    const element = (await this.getCustomNetworks) as WebdriverIO.Element;
     await element.waitForDisplayed();
   }
 
-  async selectNetwork(network) {
+  async selectNetwork(network: string): Promise<void> {
     await Gestures.tapTextByXpath(network);
   }
 
-  async tapAndHoldNetwork(network) {
+  async tapAndHoldNetwork(network: string): Promise<void> {
     await Gestures.tapTextByXpath(network);
   }
 
-  async tapAddNetworkButton() {
+  async tapAddNetworkButton(): Promise<void> {
     await Gestures.waitAndTap(this.addNetworkButton);
   }
 
-  async tapPopularNetworksTab() {
+  async tapPopularNetworksTab(): Promise<void> {
     await Gestures.waitAndTap(this.getPopularNetworksTab);
   }
 
-  async tapCustomNetworksTab() {
+  async tapCustomNetworksTab(): Promise<void> {
     await Gestures.waitAndTap(this.getCustomNetworks);
   }
 
-  async isNetworkNameVisible() {
+  async isNetworkNameVisible(): Promise<void> {
     await expect(this.networkNameInputField).toBeDisplayed();
   }
 
-  async typeIntoNetworkName(text) {
+  async typeIntoNetworkName(text: string): Promise<void> {
     await Gestures.typeText(this.networkNameInputField, text);
   }
 
-  async isRPCUrlFieldVisible() {
+  async isRPCUrlFieldVisible(): Promise<void> {
     await expect(this.rpcURLInputField).toBeDisplayed();
   }
 
-  async typeIntoRPCURLField(text) {
+  async typeIntoRPCURLField(text: string): Promise<void> {
     await Gestures.typeText(this.rpcURLInputField, text);
   }
 
-  async isChainIDInputVisible() {
+  async isChainIDInputVisible(): Promise<void> {
     await expect(this.inputChainIdField).toBeDisplayed();
   }
 
-  async typeIntoCHAINIDInputField(text) {
+  async typeIntoCHAINIDInputField(text: string): Promise<void> {
     await driver.touchPerform([{ action: 'tap', options: { x: 399, y: 400 } }]); // this eliminates some flakiness. The keyboard sometimes blocks the RPC url input
     await Gestures.typeText(this.inputChainIdField, text);
   }
 
-  async isNetworkSymbolFieldVisible() {
+  async isNetworkSymbolFieldVisible(): Promise<void> {
     await expect(this.inputNetworkSymbolField).toBeDisplayed();
   }
 
-  async typeIntoNetworkSymbol(text) {
+  async typeIntoNetworkSymbol(text: string): Promise<void> {
     await Gestures.typeText(this.inputNetworkSymbolField, text);
   }
 
-  async isBlockExplorerUrlVisible() {
+  async isBlockExplorerUrlVisible(): Promise<void> {
     await expect(this.blockExplorerInputField).toBeDisplayed();
   }
 
-  async addButtonNetworkIsdisabled() {
+  async addButtonNetworkIsdisabled(): Promise<void> {
     await expect(this.addNetworkButton).toHaveAttrContaining(
       'clickable',
       'false',
     );
   }
 
-  async tapCustomAddButton() {
+  async tapCustomAddButton(): Promise<void> {
     await Gestures.waitAndTap(this.addCustomNetworkButton);
   }
 
 
-  async isDeleteNetworkButtonVisible() {
+  async isDeleteNetworkButtonVisible(): Promise<void> {
     await expect(this.removeNetworkButton).toBeDisplayed();
   }
 
-  async tapDeleteNetworkButton() {
+  async tapDeleteNetworkButton(): Promise<void> {
     await Gestures.waitAndTap(this.removeNetworkButton);
   }
 
-  async tapSaveNetworkButton() {
+  async tapSaveNetworkButton(): Promise<void> {
     await Gestures.tap(this.saveNetworkButton);
   }
 
-  async isSaveNetworkButtonVisible() {
+  async isSaveNetworkButtonVisible(): Promise<void> {
     await expect(this.saveNetworkButton).toBeDisplayed();
   }
 
-  async tapRemoveNetworkButton(text) {
+  async tapRemoveNetworkButton(text: string): Promise<void> {
     await Gestures.tapTextByXpath(text);
   }
 
-  async isButtonTextVisibleByXpath(text) {
+  async isButtonTextVisibleByXpath(text: string): Promise<void> {
     expect(await Selectors.getXpathElementByText(text)).toBeDisplayed();
   }
 
-  async isNetworkRemoved(network) {
-    const element = await Selectors.getXpathElementByText(network);
+  async isNetworkRemoved(network: string): Promise<void> {
+    const element = (await Selectors.getXpathElementByText(network)) as WebdriverIO.Element;
     await element.waitForExist({ reverse: true });
   }
 
-  async tapOnNetwork(network) {
+  async tapOnNetwork(network: string): Promise<void> {
     await Gestures.tapTextByXpath(network);
   }
 
-  async isNetworkVisible(network) {
-    const networkElement = await Selectors.getXpathElementByText(network);
+  async isNetworkVisible(network: string): Promise<void> {
+    const networkElement = (await Selectors.getXpathElementByText(network)) as WebdriverIO.Element;
     await networkElement.waitForDisplayed();
   }
 
-  async isNetworkNotVisible(text) {
-    const networkElement = await Selectors.getXpathElementByText(text);
+  async isNetworkNotVisible(text: string): Promise<void> {
+    const networkElement = (await Selectors.getXpathElementByText(text)) as WebdriverIO.Element;
     await networkElement.waitForExist({ reverse: true });
   }
 
-  async tapOptionInSettings(text) {
+  async tapOptionInSettings(text: string): Promise<void> {
     await Gestures.tapTextByXpath(text);
   }
 
-  async isNetworknameDisplayed(network) {
+  async isNetworknameDisplayed(network: string): Promise<void> {
     expect(await Selectors.getXpathElementByText(network)).toBeDisplayed();
   }
 
-  async tapBackButtonInNewScreen() {
+  async tapBackButtonInNewScreen(): Promise<void> {
     await Gestures.waitAndTap(this.networkScreenBackButton);
   }
 
-  async tapBackButtonInSettingsScreen() {
+  async tapBackButtonInSettingsScreen(): Promise<void> {
     await Gestures.waitAndTap(this.settingsPageAndroidBackButton);
   }
 
-  async tapCloseNetworkScreen() {
+  async tapCloseNetworkScreen(): Promise<void> {
     await Gestures.waitAndTap(this.closeNetworkScreen);
   }
 
-  async tapBackButton() {
+  async tapBackButton(): Promise<void> {
     await Gestures.waitAndTap(this.networkScreenBackButton);
   }
 }

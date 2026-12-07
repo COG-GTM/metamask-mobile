@@ -8,7 +8,7 @@ class OnboardingSuccessView {
     return Selectors.getXpathElementByResourceId(OnboardingSuccessSelectorIDs.DONE_BUTTON);
   }
 
-  async tapDone() {
+  async tapDone(): Promise<void> {
     await Gestures.waitAndTap(this.doneButton);
   }
 }

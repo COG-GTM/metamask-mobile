@@ -8,6 +8,9 @@ import {
 } from './testIDs/Screens/AmountScreen.testIds';
 
 class AmountScreen {
+  // Never assigned: isTokenCorrect has always read an undefined property.
+  declare readonly confirmAmount: undefined;
+
   get amountInputField() {
     return Selectors.getElementByPlatform(TRANSACTION_AMOUNT_INPUT);
   }
@@ -24,22 +27,22 @@ class AmountScreen {
     return Selectors.getElementByPlatform(NEXT_BUTTON);
   }
 
-  async enterAmount(text) {
+  async enterAmount(text: string): Promise<void> {
     await Gestures.waitAndTap(this.amountInputField);
     await Gestures.typeText(this.amountInputField, text);
   }
 
-  async isTokenCorrect(token) {
+  async isTokenCorrect(token: string): Promise<void> {
     expect(this.confirmAmount).toHaveText(token);
   }
 
-  async waitForAmountErrorMessage() {
-    const amountError = await this.amountError;
+  async waitForAmountErrorMessage(): Promise<void> {
+    const amountError = (await this.amountError) as WebdriverIO.Element;
     await amountError.waitForDisplayed();
   }
 
-  async waitNextButtonEnabled() {
-    const nextButton = await this.nextButton;
+  async waitNextButtonEnabled(): Promise<void> {
+    const nextButton = (await this.nextButton) as WebdriverIO.Element;
     await nextButton.waitForEnabled();
   }
 }

@@ -27,33 +27,33 @@ class LoginScreen {
     return Selectors.getXpathElementByResourceId(LoginViewSelectors.REMEMBER_ME_SWITCH);
   }
 
-  async isLoginScreenVisible() {
+  async isLoginScreenVisible(): Promise<void> {
     await expect(await this.loginScreen).toBeDisplayed();
   }
 
-  async waitForScreenToDisplay() {
-    const element = await this.loginScreen;
+  async waitForScreenToDisplay(): Promise<void> {
+    const element = (await this.loginScreen) as WebdriverIO.Element;
     await element.waitForDisplayed({ interval: 100 });
   }
 
-  async tapResetWalletButton() {
+  async tapResetWalletButton(): Promise<void> {
     await Gestures.waitAndTap(this.resetWalletButton);
   }
 
-  async typePassword(password) {
+  async typePassword(password: string): Promise<void> {
     await this.isLoginScreenVisible()
     await Gestures.typeText(this.passwordInput, password);
   }
 
-  async tapUnlockButton() {
+  async tapUnlockButton(): Promise<void> {
     await Gestures.waitAndTap(this.unlockButton);
   }
 
-  async tapTitle() {
+  async tapTitle(): Promise<void> {
     await Gestures.waitAndTap(this.title);
   }
 
-  async tapRememberMeToggle() {
+  async tapRememberMeToggle(): Promise<void> {
     await Gestures.waitAndTap(this.rememberMeToggle);
   }
 }

@@ -14,16 +14,16 @@ class Contacts {
     return Selectors.getElementByPlatform(CONTACT_ADD_BUTTON);
   }
 
-  async waitForDisplayed() {
-    const screen = await this.container;
+  async waitForDisplayed(): Promise<void> {
+    const screen = (await this.container) as WebdriverIO.Element;
     await screen.waitForDisplayed();
   }
 
-  async tapAddContactButton() {
+  async tapAddContactButton(): Promise<void> {
     await Gestures.waitAndTap(this.addContactButton);
   }
 
-  async tapOnText(text) {
+  async tapOnText(text: string): Promise<void> {
     await Gestures.tapTextByXpath(text);
   }
 }

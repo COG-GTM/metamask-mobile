@@ -18,24 +18,24 @@ class AddCustomImportToken {
     return Selectors.getElementByPlatform(ImportTokenViewSelectorsIDs.SYMBOL_INPUT);
   }
 
-  async typeCustomTokenAddress(text) {
+  async typeCustomTokenAddress(text: string): Promise<void> {
     await Gestures.typeText(this.customTokenAddressField, text);
   }
 
-  async tapImportButton() {
+  async tapImportButton(): Promise<void> {
     await Gestures.waitAndTap(this.importButton);
   }
 
-  async tapTokenSymbolField() {
+  async tapTokenSymbolField(): Promise<void> {
     await Gestures.waitAndTap(this.symbolField);
   }
 
-  async waitForImportButtonEnabled() {
-    const importButton = await this.importButton;
+  async waitForImportButtonEnabled(): Promise<void> {
+    const importButton = (await this.importButton) as WebdriverIO.Element;
     await importButton.waitForEnabled();
   }
 
-  async isTokenSymbolFieldNotNull() {
+  async isTokenSymbolFieldNotNull(): Promise<void> {
     await expect(this.symbolField).not.toHaveText('GNO');
   }
 }

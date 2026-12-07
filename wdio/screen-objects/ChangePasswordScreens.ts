@@ -16,20 +16,20 @@ class ChangePasswordScreens {
     return Selectors.getXpathElementByResourceId(I_UNDERSTAND_BUTTON_ID);
   }
 
-  async typePassword(text) {
-    const elem = await this.passwordInput;
+  async typePassword(text: string): Promise<void> {
+    const elem = (await this.passwordInput) as WebdriverIO.Element;
     await elem.waitForDisplayed();
     await Gestures.typeText(elem, text);
   }
 
-  async tapConfirmButton() {
+  async tapConfirmButton(): Promise<void> {
     // await Gestures.tap(this.buttonCONFIRM);
     await driver.hideKeyboard();
     await Gestures.waitAndTap(this.confirmButton);
     await Gestures.waitAndTap(this.confirmButton);
   }
 
-  async tapUnderstandTerms() {
+  async tapUnderstandTerms(): Promise<void> {
     await Gestures.waitAndTap(this.termsAndConditionCheckBox);
   }
 }

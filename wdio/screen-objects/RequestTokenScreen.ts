@@ -19,27 +19,27 @@ class RequestTokenScreen {
     return Selectors.getElementByPlatform(RequestPaymentViewSelectors.REQUEST_PAYMENT_CONTAINER_ID);
   }
 
-  async typeAmountInRequest(amount) {
+  async typeAmountInRequest(amount: string): Promise<void> {
     await Gestures.setValueWithoutTap(this.requestAmount, amount);
   }
 
-  async isTextElementDisplayed(text) {
+  async isTextElementDisplayed(text: string): Promise<void> {
     await expect(Selectors.getXpathElementByText(text)).toBeDisplayed();
   }
 
-  async isTextElementNotDisplayed(text) {
+  async isTextElementNotDisplayed(text: string): Promise<void> {
     await expect(Selectors.getXpathElementByText(text)).not.toBeDisplayed();
   }
 
-  async inputSearchRequestField(searchRequest) {
+  async inputSearchRequestField(searchRequest: string): Promise<void> {
     await Gestures.typeText(this.requestSearchInput, searchRequest);
   }
 
-  async tapBackButtonOnSearch() {
+  async tapBackButtonOnSearch(): Promise<void> {
     await Gestures.tap(this.requestSearchBackButton);
   }
 
-  async searchResultsIsVisible() {
+  async searchResultsIsVisible(): Promise<void> {
     expect(await this.requestSearchScreen).toBeDisplayed();
   }
 }

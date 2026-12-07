@@ -14,13 +14,13 @@ class EnableAutomaticSecurityChecksScreen {
     );
   }
 
-  async tapNoThanksButton() {
-    const element = await this.noThanksButton;
+  async tapNoThanksButton(): Promise<void> {
+    const element = (await this.noThanksButton) as WebdriverIO.Element;
     await element.waitForExist({ timeout: 100000 });
     await Gestures.waitAndTap(this.noThanksButton);
   }
 
-  async isVisible() {
+  async isVisible(): Promise<void> {
     await expect(this.enableAutomaticSecurityChecksScreen).toBeDisplayed();
   }
 }
