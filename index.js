@@ -1,4 +1,4 @@
-import './shim.js';
+import './shim';
 
 // Needed to polyfill random number generation.
 import 'react-native-get-random-values';

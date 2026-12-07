@@ -1,0 +1,26 @@
+import { config as baseConfig } from '../../wdio.conf';
+
+const config = baseConfig as WebdriverIO.Config & {
+  cucumberOpts: WebdriverIO.CucumberOpts;
+};
+
+// Appium capabilities
+// https://appium.io/docs/en/writing-running-appium/caps/
+config.capabilities = [
+  {
+    platformName: 'Android',
+    noReset: false,
+    fullReset: false,
+    maxInstances: 1,
+    deviceName: 'Pixel 5 API 32',
+    platformVersion: '13',
+    app: './android/app/build/outputs/apk/qa/debug/app-qa-debug.apk',
+    automationName: 'uiautomator2',
+  },
+];
+
+config.cucumberOpts.tagExpression = '@performance and @androidApp'; // pass tag to run tests specific to android
+
+const _config = config;
+
+export { _config as config };

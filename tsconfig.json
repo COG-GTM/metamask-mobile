@@ -62,7 +62,10 @@
     "app/**/*",
     "node_modules/expect-webdriverio",
     "node_modules/expect-webdriverio/jest",
-    "e2e/**/*"
+    "e2e/**/*",
+    "shim.ts",
+    "locales/**/*",
+    ".storybook/**/*"
   ],
   "exclude": [
     "node_modules",

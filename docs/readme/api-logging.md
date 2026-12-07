@@ -47,7 +47,7 @@ For E2E tests, API logging is automatically enabled. You don't need to set any a
 
 The API call logging functionality is implemented using the following components:
 
-1. A fetch interceptor in `shim.js` that routes all API calls through a proxy
+1. A fetch interceptor in `shim.ts` that routes all API calls through a proxy
 2. The `LOG_API_CALLS` environment variable that enables this functionality
 3. For E2E tests, this is automatically enabled by the `isTest` condition
 4. The API monitor script uses `mockttp` to intercept and log all API calls
