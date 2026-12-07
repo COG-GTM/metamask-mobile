@@ -1,3 +1,24 @@
+diff --git a/node_modules/@metamask/react-native-webview/apple/RNCWebViewImpl.m b/node_modules/@metamask/react-native-webview/apple/RNCWebViewImpl.m
+index 6a58db3..ebc06b1 100644
+--- a/node_modules/@metamask/react-native-webview/apple/RNCWebViewImpl.m
++++ b/node_modules/@metamask/react-native-webview/apple/RNCWebViewImpl.m
+@@ -736,6 +736,16 @@ RCTAutoInsetsProtocol>
+     if (_onMessage) {
+       NSMutableDictionary<NSString *, id> *event = [self baseEvent];
+       [event addEntriesFromDictionary: @{@"data": message.body}];
++      // Origin of the document that actually posted the message. Unlike
++      // _webView.URL, this is not updated to a pending navigation's URL.
++      WKSecurityOrigin *senderOrigin = message.frameInfo.securityOrigin;
++      NSString *senderOriginString = @"null";
++      if (senderOrigin.protocol.length > 0 && senderOrigin.host.length > 0) {
++        senderOriginString = senderOrigin.port > 0
++          ? [NSString stringWithFormat:@"%@://%@:%ld", senderOrigin.protocol, senderOrigin.host, (long)senderOrigin.port]
++          : [NSString stringWithFormat:@"%@://%@", senderOrigin.protocol, senderOrigin.host];
++      }
++      [event addEntriesFromDictionary: @{@"senderOrigin": senderOriginString}];
+       _onMessage(event);
+     }
+   }
 diff --git a/node_modules/@metamask/react-native-webview/ios/RNCWebView.xcodeproj/project.pbxproj b/node_modules/@metamask/react-native-webview/ios/RNCWebView.xcodeproj/project.pbxproj
 index 4aa4617..8098026 100644
 --- a/node_modules/@metamask/react-native-webview/ios/RNCWebView.xcodeproj/project.pbxproj

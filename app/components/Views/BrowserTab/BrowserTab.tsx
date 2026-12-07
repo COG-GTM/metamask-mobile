@@ -188,6 +188,8 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
     onDisconnect: () => void;
     onMessage: (message: Record<string, unknown>) => void;
   }>();
+  // Increments on every navigation so a stale onLoadStart cannot bind a bridge after its await
+  const navigationIdRef = useRef(0);
   const fromHomepage = useRef(false);
   const wizardScrollAdjustedRef = useRef(false);
   const searchEngine = useSelector(selectSearchEngine);
@@ -877,7 +879,16 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
         return;
       }
       if (dataParsed.name) {
-        backgroundBridgeRef.current?.onMessage(dataParsed);
+        // Bind the message to the page that sent it. iOS reports the sender's security origin;
+        // otherwise fall back to the URL native reports for the WebView.
+        const senderOrigin =
+          (nativeEvent as { senderOrigin?: string }).senderOrigin ??
+          new URLParse(nativeEvent.url).origin;
+        const bridge = backgroundBridgeRef.current;
+        if (!bridge || senderOrigin !== new URLParse(bridge.url).origin) {
+          return;
+        }
+        bridge.onMessage(dataParsed);
         return;
       }
     } catch (e: unknown) {
@@ -961,10 +972,29 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
         started: true,
       };
 
+      // Unbind a bridge of another origin before any await so no message is handled
+      // under the previous origin while the new origin is being checked.
+      const navigationId = ++navigationIdRef.current;
+      const currentBridge = backgroundBridgeRef.current;
+      if (
+        currentBridge &&
+        new URLParse(currentBridge.url).origin !== urlOrigin
+      ) {
+        currentBridge.onDisconnect();
+        backgroundBridgeRef.current = undefined;
+      }
+
       // Cancel loading the page if we detect its a phishing page
       const isAllowed = await isAllowedOrigin(urlOrigin);
       if (!isAllowed) {
         handleNotAllowedUrl(urlOrigin); // should this be activeUrl.current instead of url?
+      }
+      if (navigationId !== navigationIdRef.current) {
+        return false;
+      }
+      if (!isAllowed) {
+        backgroundBridgeRef.current?.onDisconnect();
+        backgroundBridgeRef.current = undefined;
         return false;
       }
 
