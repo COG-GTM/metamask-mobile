@@ -36,7 +36,11 @@ class PermissionSummaryBottomSheet {
   }
 
   async swipeToDismissModal() {
-    await Gestures.swipe(this.container, 'down', 'fast');
+    await Gestures.swipe(
+      this.container as Promise<Detox.IndexableNativeElement>,
+      'down',
+      'fast',
+    );
   }
 }
 

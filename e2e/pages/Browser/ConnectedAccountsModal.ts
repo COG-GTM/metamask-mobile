@@ -128,7 +128,11 @@ class ConnectedAccountsModal {
   // }
 
   async scrollToBottomOfModal() {
-    await Gestures.swipe(this.title, 'down', 'fast');
+    await Gestures.swipe(
+      this.title as Promise<Detox.IndexableNativeElement>,
+      'down',
+      'fast',
+    );
   }
 
   async tapConnectMoreAccountsButton() {

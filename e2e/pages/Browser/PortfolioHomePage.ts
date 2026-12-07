@@ -28,16 +28,22 @@ class PortfolioHomePage {
 
   async tapConnectMetaMask() {
     await TestHelpers.delay(1000);
-    await Gestures.tapWebElement(this.connectWalletButton);
+    await Gestures.tapWebElement(
+      this.connectWalletButton as Promise<Detox.IndexableWebElement>,
+    );
   }
 
   async closePrivacyModal() {
     await TestHelpers.delay(1000);
-    await Gestures.tapWebElement(this.closeIconPrivacyModal);
+    await Gestures.tapWebElement(
+      this.closeIconPrivacyModal as Promise<Detox.IndexableWebElement>,
+    );
   }
 
   async tapAccountButton() {
-    await Gestures.tapWebElement(this.accountButton);
+    await Gestures.tapWebElement(
+      this.accountButton as Promise<Detox.IndexableWebElement>,
+    );
   }
 }
 
