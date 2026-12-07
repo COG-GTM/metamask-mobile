@@ -7,7 +7,7 @@ class Onboarding {
     return Matchers.getElementByText(OnBoardingSelectors.START_SWAPPING);
   }
 
-  async tapStartSwapping() {
+  async tapStartSwapping(): Promise<void> {
     await Gestures.waitAndTap(this.startSwappingButton);
   }
 }

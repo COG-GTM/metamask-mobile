@@ -22,48 +22,52 @@ class QuoteView {
     return Matchers.getElementByID(QuoteViewSelectorIDs.DEST_TOKEN);
   }
 
-  get searchToken() {
-    return Matchers.getElementByID(QuoteViewSelectorIDs.SEARCH_TOKEN);
+  get searchToken(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      QuoteViewSelectorIDs.SEARCH_TOKEN,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get maxSlippage() {
     return Matchers.getElementByID(QuoteViewSelectorIDs.MAX_SLIPPAGE);
   }
 
-  async enterSwapAmount(amount) {
+  async enterSwapAmount(amount: string): Promise<void> {
+    // Index loop kept to preserve the original per-UTF-16-unit iteration.
+    // eslint-disable-next-line @typescript-eslint/prefer-for-of
     for (let idx = 0; idx < amount.length; idx++) {
-      const element = Matchers.getElementByText(amount[idx]);
-      await Gestures.waitAndTap(element);
+      const digitElement = Matchers.getElementByText(amount[idx]);
+      await Gestures.waitAndTap(digitElement);
     }
   }
 
-  async tapOnSelectSourceToken() {
+  async tapOnSelectSourceToken(): Promise<void> {
     await Gestures.waitAndTap(this.sourceToken);
   }
 
-  async tapOnSelectDestToken() {
+  async tapOnSelectDestToken(): Promise<void> {
     await Gestures.waitAndTap(this.destToken);
   }
 
-  async tapSearchToken() {
+  async tapSearchToken(): Promise<void> {
     await Gestures.waitAndTap(this.searchToken);
   }
 
-  async typeSearchToken(symbol) {
+  async typeSearchToken(symbol: string): Promise<void> {
     await Gestures.typeTextAndHideKeyboard(this.searchToken, symbol);
   }
 
-  async selectToken(symbol, index = 1) {
-    const element = Matchers.getElementByText(symbol, index);
-    await Gestures.waitAndTap(element);
+  async selectToken(symbol: string, index = 1): Promise<void> {
+    const tokenElement = Matchers.getElementByText(symbol, index);
+    await Gestures.waitAndTap(tokenElement);
   }
 
-  async tapOnGetQuotes() {
+  async tapOnGetQuotes(): Promise<void> {
     await device.disableSynchronization();
     await Gestures.waitAndTap(this.getQuotes);
   }
 
-  async tapOnCancelButton() {
+  async tapOnCancelButton(): Promise<void> {
     await Gestures.waitAndTap(this.cancelButton);
   }
 }

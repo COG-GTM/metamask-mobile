@@ -21,15 +21,15 @@ class TermsOfUseModal {
     return Matchers.getElementByID(TermsOfUseModalSelectorsIDs.ACCEPT_BUTTON);
   }
 
-  async tapAgreeCheckBox() {
+  async tapAgreeCheckBox(): Promise<void> {
     await Gestures.waitAndTap(this.checkbox);
   }
 
-  async tapScrollEndButton() {
+  async tapScrollEndButton(): Promise<void> {
     await Gestures.waitAndTap(this.scrollArrowButton);
   }
 
-  async tapAcceptButton() {
+  async tapAcceptButton(): Promise<void> {
     await Gestures.waitAndTap(this.acceptButton);
   }
 }

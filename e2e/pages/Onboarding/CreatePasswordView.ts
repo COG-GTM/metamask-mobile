@@ -7,16 +7,16 @@ class CreatePasswordView {
     return Matchers.getElementByID(ChoosePasswordSelectorsIDs.CONTAINER_ID);
   }
 
-  get newPasswordInput() {
+  get newPasswordInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get confirmPasswordInput() {
+  get confirmPasswordInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       ChoosePasswordSelectorsIDs.CONFIRM_PASSWORD_INPUT_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get iUnderstandCheckbox() {
@@ -35,19 +35,19 @@ class CreatePasswordView {
       : Matchers.getElementByLabel(ChoosePasswordSelectorsIDs.SUBMIT_BUTTON_ID);
   }
 
-  async enterPassword(password) {
+  async enterPassword(password: string): Promise<void> {
     await Gestures.typeTextAndHideKeyboard(this.newPasswordInput, password);
   }
 
-  async reEnterPassword(password) {
+  async reEnterPassword(password: string): Promise<void> {
     await Gestures.typeTextAndHideKeyboard(this.confirmPasswordInput, password);
   }
 
-  async tapIUnderstandCheckBox() {
+  async tapIUnderstandCheckBox(): Promise<void> {
     await Gestures.waitAndTap(this.iUnderstandCheckbox);
   }
 
-  async tapCreatePasswordButton() {
+  async tapCreatePasswordButton(): Promise<void> {
     await Gestures.waitAndTap(this.submitButton);
   }
 }

@@ -71,19 +71,19 @@ class OnboardingWizardModal {
     );
   }
 
-  async tapNoThanksButton() {
+  async tapNoThanksButton(): Promise<void> {
     await Gestures.waitAndTap(this.noThanksButton);
   }
 
-  async tapTakeTourButton() {
+  async tapTakeTourButton(): Promise<void> {
     await Gestures.waitAndTap(this.takeTourButton);
   }
 
-  async tapGotItButton() {
+  async tapGotItButton(): Promise<void> {
     await Gestures.waitAndTap(this.gotItButton);
   }
 
-  async tapBackButton() {
+  async tapBackButton(): Promise<void> {
     await Gestures.waitAndTap(this.backButton);
   }
 }

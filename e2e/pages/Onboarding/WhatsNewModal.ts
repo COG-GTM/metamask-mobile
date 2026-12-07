@@ -11,7 +11,7 @@ class WhatsNewModal {
     return Matchers.getElementByID(WhatsNewModalSelectorsIDs.CLOSE_BUTTON);
   }
 
-  async tapCloseButton() {
+  async tapCloseButton(): Promise<void> {
     await Gestures.waitAndTap(this.closeButton);
   }
 }
