@@ -16,53 +16,65 @@ import { ActivitiesViewSelectorsText } from '../../selectors/Transactions/Activi
 import Assertions from '../../utils/Assertions';
 import { mockEvents } from '../../api-mocking/mock-config/mock-events';
 import { buildPermissions } from '../../fixtures/utils';
+import type ContractAddressRegistry from '../../../app/util/test/contract-address-registry';
 
-describe(SmokeConfirmations('ERC721 tokens'), () => {
-  const NFT_CONTRACT = SMART_CONTRACTS.NFTS;
+describe(SmokeConfirmations('Failing contracts'), () => {
+  const FAILING_CONTRACT = SMART_CONTRACTS.FAILING;
 
   beforeAll(async () => {
     jest.setTimeout(150000);
     await TestHelpers.reverseServerPort();
   });
 
-  it('approve an ERC721 token from a dapp', async () => {
-    const testSpecificMock  = {
-      GET: [
-        mockEvents.GET.suggestedGasFeesApiGanache
-      ],
+  it('sends a failing contract transaction', async () => {
+    const testSpecificMock = {
+      GET: [mockEvents.GET.suggestedGasFeesApiGanache],
     };
-
     await withFixtures(
       {
         dapp: true,
         fixture: new FixtureBuilder()
           .withGanacheNetwork()
-          .withPermissionControllerConnectedToTestDapp(buildPermissions(['0x539']))
+          .withPermissionControllerConnectedToTestDapp(
+            buildPermissions(['0x539']),
+          )
           .build(),
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
-        smartContract: NFT_CONTRACT,
+        smartContract: FAILING_CONTRACT,
         testSpecificMock,
-      },
-      async ({ contractRegistry }) => {
-        const nftsAddress = await contractRegistry.getContractAddress(
-          NFT_CONTRACT,
+      } as Parameters<typeof withFixtures>[0],
+      async ({
+        contractRegistry,
+      }: {
+        contractRegistry: ContractAddressRegistry;
+      }) => {
+        const failingAddress = await contractRegistry.getContractAddress(
+          FAILING_CONTRACT,
         );
         await loginToApp();
+
         // Navigate to the browser screen
         await TabBarComponent.tapBrowser();
         await TestDApp.navigateToTestDappWithContract({
-          contractAddress: nftsAddress,
+          contractAddress: failingAddress,
         });
-        // Approve NFT
-        await TestDApp.tapApproveERC721TokenButton();
+
+        // Send a failing transaction
+        await TestDApp.tapSendFailingTransactionButton();
         await TestHelpers.delay(3000);
-        await TestDApp.tapApproveButton();
+
+        await TestDApp.tapConfirmButton();
+
         // Navigate to the activity screen
         await TabBarComponent.tapActivity();
-        // Assert NFT is approved
+
+        // Assert the failed transaction is displayed
         await Assertions.checkIfTextIsDisplayed(
-          ActivitiesViewSelectorsText.CONFIRM_TEXT,
+          ActivitiesViewSelectorsText.SMART_CONTRACT_INTERACTION,
+        );
+        await Assertions.checkIfTextIsDisplayed(
+          ActivitiesViewSelectorsText.FAILED_TEXT,
         );
       },
     );

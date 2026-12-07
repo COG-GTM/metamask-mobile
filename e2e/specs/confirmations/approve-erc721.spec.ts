@@ -14,23 +14,21 @@ import {
 import { SMART_CONTRACTS } from '../../../app/util/test/smart-contracts';
 import { ActivitiesViewSelectorsText } from '../../selectors/Transactions/ActivitiesView.selectors';
 import Assertions from '../../utils/Assertions';
-import { ContractApprovalBottomSheetSelectorsText } from '../../selectors/Browser/ContractApprovalBottomSheet.selectors';
-import ContractApprovalBottomSheet from '../../pages/Browser/ContractApprovalBottomSheet';
 import { mockEvents } from '../../api-mocking/mock-config/mock-events';
 import { buildPermissions } from '../../fixtures/utils';
+import type ContractAddressRegistry from '../../../app/util/test/contract-address-registry';
 
-describe(SmokeConfirmations('ERC721 token'), () => {
+describe(SmokeConfirmations('ERC721 tokens'), () => {
   const NFT_CONTRACT = SMART_CONTRACTS.NFTS;
 
   beforeAll(async () => {
+    jest.setTimeout(150000);
     await TestHelpers.reverseServerPort();
   });
 
-  it('approve all ERC721 tokens', async () => {
-    const testSpecificMock  = {
-      GET: [
-        mockEvents.GET.suggestedGasFeesApiGanache
-      ],
+  it('approve an ERC721 token from a dapp', async () => {
+    const testSpecificMock = {
+      GET: [mockEvents.GET.suggestedGasFeesApiGanache],
     };
 
     await withFixtures(
@@ -38,41 +36,36 @@ describe(SmokeConfirmations('ERC721 token'), () => {
         dapp: true,
         fixture: new FixtureBuilder()
           .withGanacheNetwork()
-          .withPermissionControllerConnectedToTestDapp(buildPermissions(['0x539']))
+          .withPermissionControllerConnectedToTestDapp(
+            buildPermissions(['0x539']),
+          )
           .build(),
         restartDevice: true,
         ganacheOptions: defaultGanacheOptions,
         smartContract: NFT_CONTRACT,
         testSpecificMock,
-      },
-      async ({ contractRegistry }) => {
+      } as Parameters<typeof withFixtures>[0],
+      async ({
+        contractRegistry,
+      }: {
+        contractRegistry: ContractAddressRegistry;
+      }) => {
         const nftsAddress = await contractRegistry.getContractAddress(
           NFT_CONTRACT,
         );
         await loginToApp();
-
         // Navigate to the browser screen
         await TabBarComponent.tapBrowser();
         await TestDApp.navigateToTestDappWithContract({
           contractAddress: nftsAddress,
         });
-
-        // Set approval for all NFTs
-        await TestDApp.tapNFTSetApprovalForAllButton();
-        await Assertions.checkIfTextIsDisplayed(
-          ContractApprovalBottomSheetSelectorsText.APPROVE,
-        );
-
-        // Tap approve button
-        await ContractApprovalBottomSheet.tapApproveButton();
-
+        // Approve NFT
+        await TestDApp.tapApproveERC721TokenButton();
+        await TestHelpers.delay(3000);
+        await TestDApp.tapApproveButton();
         // Navigate to the activity screen
         await TabBarComponent.tapActivity();
-
-        // Assert that the ERC721 activity is an set approve for all and it is confirmed
-        await Assertions.checkIfTextIsDisplayed(
-          ActivitiesViewSelectorsText.SET_APPROVAL_FOR_ALL_METHOD,
-        );
+        // Assert NFT is approved
         await Assertions.checkIfTextIsDisplayed(
           ActivitiesViewSelectorsText.CONFIRM_TEXT,
         );
