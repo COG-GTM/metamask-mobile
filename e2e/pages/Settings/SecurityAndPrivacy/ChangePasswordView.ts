@@ -10,37 +10,41 @@ import Matchers from '../../../utils/Matchers';
 import Gestures from '../../../utils/Gestures';
 
 class ChangePasswordView {
-  get title() {
+  get title(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByText(
       ChangePasswordViewSelectorsText.CHANGE_PASSWORD,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get passwordInput() {
+  get passwordInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get confirmPasswordInput() {
-    return Matchers.getElementByID(RESET_PASSWORD_CONFIRM_INPUT_BOX_ID);
+  get confirmPasswordInput(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      RESET_PASSWORD_CONFIRM_INPUT_BOX_ID,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get androidUnderstandCheck() {
-    return Matchers.getElementByID(RESET_PASSWORD_ANDROID_TERM_CHECKBOX_ID);
+  get androidUnderstandCheck(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      RESET_PASSWORD_ANDROID_TERM_CHECKBOX_ID,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get iosUnderstandCheck() {
+  get iosUnderstandCheck(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       ChoosePasswordSelectorsIDs.IOS_I_UNDERSTAND_BUTTON_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  async typeInConfirmPasswordInputBox(PASSWORD) {
+  async typeInConfirmPasswordInputBox(PASSWORD: string) {
     await Gestures.typeTextAndHideKeyboard(this.passwordInput, PASSWORD);
   }
 
-  async reEnterPassword(PASSWORD) {
+  async reEnterPassword(PASSWORD: string) {
     await Gestures.typeTextAndHideKeyboard(this.confirmPasswordInput, PASSWORD);
   }
 

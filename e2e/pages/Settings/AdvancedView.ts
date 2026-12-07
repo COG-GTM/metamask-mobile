@@ -9,16 +9,16 @@ class AdvancedSettingsView {
     );
   }
 
-  get showFiatOnTestnetsToggle() {
+  get showFiatOnTestnetsToggle(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       AdvancedViewSelectorsIDs.SHOW_FIAT_ON_TESTNETS,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get smartTransactionsToggle() {
+  get smartTransactionsToggle(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       AdvancedViewSelectorsIDs.STX_OPT_IN_SWITCH,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   async tapShowFiatOnTestnetsSwitch() {

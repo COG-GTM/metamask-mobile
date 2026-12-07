@@ -3,10 +3,10 @@ import Gestures from '../../../utils/Gestures';
 import Matchers from '../../../utils/Matchers';
 
 class FiatOnTestnetsBottomSheet {
-  get continueButton() {
+  get continueButton(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       FiatOnTestnetsBottomSheetSelectorsIDs.CONTINUE_BUTTON,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   async tapContinueButton() {

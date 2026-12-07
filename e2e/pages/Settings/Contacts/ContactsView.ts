@@ -4,17 +4,21 @@ import Matchers from '../../../utils/Matchers';
 import Gestures from '../../../utils/Gestures';
 
 class ContactsView {
-  get container() {
-    return Matchers.getElementByID(ContactsViewSelectorIDs.CONTAINER);
+  get container(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      ContactsViewSelectorIDs.CONTAINER,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get addButton() {
-    return device.getPlatform() === 'ios'
-      ? Matchers.getElementByID(ContactsViewSelectorIDs.ADD_BUTTON)
-      : Matchers.getElementByLabel(ContactsViewSelectorIDs.ADD_BUTTON);
+  get addButton(): Promise<Detox.IndexableNativeElement> {
+    return (
+      device.getPlatform() === 'ios'
+        ? Matchers.getElementByID(ContactsViewSelectorIDs.ADD_BUTTON)
+        : Matchers.getElementByLabel(ContactsViewSelectorIDs.ADD_BUTTON)
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  async tapOnAlias(alias) {
+  async tapOnAlias(alias: string) {
     const contactAlias = Matchers.getElementByText(alias);
     await Gestures.waitAndTap(contactAlias);
   }
@@ -23,11 +27,11 @@ class ContactsView {
     await Gestures.waitAndTap(this.addButton);
   }
 
-  async isContactAliasVisible(alias) {
+  async isContactAliasVisible(alias: string) {
     await TestHelpers.checkIfElementWithTextIsVisible(alias);
   }
 
-  async isContactAliasNotVisible(alias) {
+  async isContactAliasNotVisible(alias: string) {
     await TestHelpers.checkIfElementWithTextIsNotVisible(alias);
   }
 }

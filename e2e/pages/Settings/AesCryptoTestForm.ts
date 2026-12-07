@@ -14,103 +14,127 @@ class AesCryptoTestForm {
   }
 
   // Get account address
-  get accountAddress() {
-    return Matchers.getElementByID(accountAddress);
+  get accountAddress(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      accountAddress,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   // Generate salt getters
-  get generateSaltBytesCountInput() {
-    return Matchers.getElementByID(aesCryptoFormInputs.saltBytesCountInput);
+  get generateSaltBytesCountInput(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormInputs.saltBytesCountInput,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get generateSaltResponse() {
-    return Matchers.getElementByID(aesCryptoFormResponses.saltResponse);
+  get generateSaltResponse(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormResponses.saltResponse,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get generateSaltButton() {
-    return Matchers.getElementByID(aesCryptoFormButtons.generateSaltButton);
+  get generateSaltButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormButtons.generateSaltButton,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   // Generate encryption key from password getters
-  get generateEncryptionKeyPasswordInput() {
-    return Matchers.getElementByID(aesCryptoFormInputs.passwordInput);
+  get generateEncryptionKeyPasswordInput(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormInputs.passwordInput,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get generateEncryptionKeySaltInput() {
+  get generateEncryptionKeySaltInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       aesCryptoFormInputs.saltInputForEncryptionKey,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get generateEncryptionKeyResponse() {
+  get generateEncryptionKeyResponse(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       aesCryptoFormResponses.generateEncryptionKeyResponse,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get generateEncryptionKeyButton() {
+  get generateEncryptionKeyButton(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       aesCryptoFormButtons.generateEncryptionKeyButton,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   // Encrypt getters
-  get encryptDataInput() {
-    return Matchers.getElementByID(aesCryptoFormInputs.dataInputForEncryption);
+  get encryptDataInput(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormInputs.dataInputForEncryption,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get encryptPasswordInput() {
+  get encryptPasswordInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       aesCryptoFormInputs.passwordInputForEncryption,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get encryptResponse() {
-    return Matchers.getElementByID(aesCryptoFormResponses.encryptionResponse);
+  get encryptResponse(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormResponses.encryptionResponse,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get encryptButton() {
-    return Matchers.getElementByID(aesCryptoFormButtons.encryptButton);
+  get encryptButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormButtons.encryptButton,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   // Decrypt getters
-  get decryptPasswordInput() {
+  get decryptPasswordInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       aesCryptoFormInputs.passwordInputForDecryption,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get decryptResponse() {
-    return Matchers.getElementByID(aesCryptoFormResponses.decryptionResponse);
+  get decryptResponse(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormResponses.decryptionResponse,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get decryptButton() {
-    return Matchers.getElementByID(aesCryptoFormButtons.decryptButton);
+  get decryptButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormButtons.decryptButton,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   // Encrypt with key getters
-  get encryptWithKeyEncryptionKeyInput() {
+  get encryptWithKeyEncryptionKeyInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       aesCryptoFormInputs.encryptionKeyInputForEncryptionWithKey,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get encryptWithKeyDataInput() {
+  get encryptWithKeyDataInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       aesCryptoFormInputs.dataInputForEncryptionWithKey,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get encryptWithKeyResponse() {
+  get encryptWithKeyResponse(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       aesCryptoFormResponses.encryptionWithKeyResponse,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get encryptWithKeyButton() {
-    return Matchers.getElementByID(aesCryptoFormButtons.encryptWithKeyButton);
+  get encryptWithKeyButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormButtons.encryptWithKeyButton,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   // Decrypt with key getters
-  get decryptWithKeyEncryptionKeyInput() {
+  get decryptWithKeyEncryptionKeyInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       aesCryptoFormInputs.encryptionKeyInputForDecryptionWithKey,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get decryptWithKeyResponse() {
+  get decryptWithKeyResponse(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       aesCryptoFormResponses.decryptionWithKeyResponse,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get decryptWithKeyButton() {
-    return Matchers.getElementByID(aesCryptoFormButtons.decryptWithKeyButton);
+  get decryptWithKeyButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      aesCryptoFormButtons.decryptWithKeyButton,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   async scrollUpToGenerateSalt() {
@@ -157,7 +181,7 @@ class AesCryptoTestForm {
     );
   }
 
-  async generateSalt(saltBytesCount) {
+  async generateSalt(saltBytesCount: string) {
     await this.scrollUpToGenerateSalt();
     await Gestures.typeTextAndHideKeyboard(
       this.generateSaltBytesCountInput,
@@ -173,7 +197,7 @@ class AesCryptoTestForm {
     return responseFieldAtts.label;
   }
 
-  async generateEncryptionKey(password, salt) {
+  async generateEncryptionKey(password: string, salt: string) {
     await this.scrollUpToGenerateEncryptionKey();
     await Gestures.typeTextAndHideKeyboard(
       this.generateEncryptionKeyPasswordInput,
@@ -194,7 +218,7 @@ class AesCryptoTestForm {
     return responseFieldAtts.label;
   }
 
-  async encrypt(data, encryptionKey) {
+  async encrypt(data: string, encryptionKey: string) {
     await this.scrollToEncrypt();
     await Gestures.typeTextAndHideKeyboard(this.encryptDataInput, data);
     await Gestures.typeTextAndHideKeyboard(
@@ -204,7 +228,7 @@ class AesCryptoTestForm {
     await Gestures.waitAndTap(this.encryptButton);
   }
 
-  async decrypt(encryptionKey) {
+  async decrypt(encryptionKey: string) {
     await this.scrollToDecrypt();
     await Gestures.typeTextAndHideKeyboard(
       this.decryptPasswordInput,
@@ -214,7 +238,7 @@ class AesCryptoTestForm {
     await Gestures.waitAndTap(this.decryptButton);
   }
 
-  async encryptWithKey(encryptionKey, data) {
+  async encryptWithKey(encryptionKey: string, data: string) {
     await this.scrollToEncryptWithKey();
     await Gestures.typeTextAndHideKeyboard(
       this.encryptWithKeyEncryptionKeyInput,
@@ -224,7 +248,7 @@ class AesCryptoTestForm {
     await Gestures.waitAndTap(this.encryptWithKeyButton);
   }
 
-  async decryptWithKey(encryptionKey) {
+  async decryptWithKey(encryptionKey: string) {
     await this.scrollToDecryptWithKey();
     await Gestures.typeTextAndHideKeyboard(
       this.decryptWithKeyEncryptionKeyInput,

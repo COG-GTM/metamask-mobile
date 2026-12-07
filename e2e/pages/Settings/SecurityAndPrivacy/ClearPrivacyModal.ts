@@ -6,19 +6,21 @@ import Matchers from '../../../utils/Matchers';
 import Gestures from '../../../utils/Gestures';
 
 class ClearPrivacyModal {
-  get container() {
-    return Matchers.getElementByID(ClearPrivacyModalSelectorsIDs.CONTAINER);
+  get container(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      ClearPrivacyModalSelectorsIDs.CONTAINER,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get clearButton() {
+  get clearButton(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByText(
       ClearPrivacyModalSelectorsText.CLEAR_BUTTON,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get cancelButton() {
+  get cancelButton(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByText(
       ClearPrivacyModalSelectorsText.CANCEL_BUTTON,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   async tapClearButton() {
