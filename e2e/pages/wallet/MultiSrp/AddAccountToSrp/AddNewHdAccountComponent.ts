@@ -20,22 +20,24 @@ class AddNewHdAccountComponent {
   }
 
   get nameInput() {
-    return Matchers.getElementByID(AddNewAccountIds.NAME_INPUT);
+    return Matchers.getElementByID(
+      AddNewAccountIds.NAME_INPUT,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  async tapSrpSelector() {
+  async tapSrpSelector(): Promise<void> {
     await Gestures.waitAndTap(this.srpSelector);
   }
 
-  async tapCancel() {
+  async tapCancel(): Promise<void> {
     await Gestures.waitAndTap(this.cancelButton);
   }
 
-  async tapConfirm() {
+  async tapConfirm(): Promise<void> {
     await Gestures.waitAndTap(this.confirmButton);
   }
 
-  async enterName(accountName) {
+  async enterName(accountName: string): Promise<void> {
     await Gestures.clearField(this.nameInput);
     await Gestures.typeTextAndHideKeyboard(this.nameInput, accountName);
   }

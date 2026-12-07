@@ -8,7 +8,9 @@ class LoginView {
   }
 
   get passwordInput() {
-    return Matchers.getElementByID(LoginViewSelectors.PASSWORD_INPUT);
+    return Matchers.getElementByID(
+      LoginViewSelectors.PASSWORD_INPUT,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get resetWalletButton() {
@@ -19,15 +21,15 @@ class LoginView {
     return Matchers.getElementByID(LoginViewSelectors.REMEMBER_ME_SWITCH);
   }
 
-  async enterPassword(password) {
+  async enterPassword(password: string): Promise<void> {
     await Gestures.typeTextAndHideKeyboard(this.passwordInput, password);
   }
 
-  async tapResetWalletButton() {
+  async tapResetWalletButton(): Promise<void> {
     await Gestures.waitAndTap(this.resetWalletButton);
   }
 
-  async toggleRememberMeSwitch() {
+  async toggleRememberMeSwitch(): Promise<void> {
     await Gestures.waitAndTap(this.rememberMeSwitch);
   }
 }

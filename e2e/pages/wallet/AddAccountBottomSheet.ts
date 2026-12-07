@@ -21,15 +21,15 @@ class AddAccountBottomSheet {
     );
   }
 
-  async tapImportAccount() {
+  async tapImportAccount(): Promise<void> {
     await Gestures.waitAndTap(this.importAccountButton);
   }
 
-  async tapCreateAccount() {
+  async tapCreateAccount(): Promise<void> {
     await Gestures.waitAndTap(this.createAccountButton);
   }
 
-  async tapImportSrp() {
+  async tapImportSrp(): Promise<void> {
     await Gestures.waitAndTap(this.importSrpButton);
   }
 }

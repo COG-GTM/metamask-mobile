@@ -24,19 +24,19 @@ class AccountActionsBottomSheet {
     );
   }
 
-  async tapEditAccount() {
+  async tapEditAccount(): Promise<void> {
     await Gestures.waitAndTap(this.editAccount);
   }
 
-  async tapShowPrivateKey() {
+  async tapShowPrivateKey(): Promise<void> {
     await Gestures.waitAndTap(this.showPrivateKey);
   }
 
-  async tapShowSRP() {
+  async tapShowSRP(): Promise<void> {
     await Gestures.waitAndTap(this.showSrp);
   }
 
-  async renameActiveAccount(newName) {
+  async renameActiveAccount(newName: string): Promise<void> {
     await this.tapEditAccount();
     await Gestures.clearField(EditAccountNameView.accountNameInput);
     await TestHelpers.typeTextAndHideKeyboard(

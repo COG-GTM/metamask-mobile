@@ -13,11 +13,11 @@ class SortModal {
     );
   }
 
-  async tapSortAlphabetically() {
+  async tapSortAlphabetically(): Promise<void> {
     await Gestures.waitAndTap(this.sortAlphabetically);
   }
 
-  async tapSortFiatAmount() {
+  async tapSortFiatAmount(): Promise<void> {
     await Gestures.waitAndTap(this.sortFiatAmount);
   }
 }

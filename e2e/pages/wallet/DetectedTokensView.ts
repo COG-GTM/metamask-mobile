@@ -9,7 +9,7 @@ class DetectedTokensView {
       : Matchers.getElementByLabel(DetectedTokensSelectorIDs.IMPORT_BUTTON_ID);
   }
 
-  async tapImport() {
+  async tapImport(): Promise<void> {
     await Gestures.waitAndTap(this.importButton);
   }
 }
