@@ -11,11 +11,11 @@ class WalletActionModal {
     return Selectors.getElementByPlatform(WalletActionsBottomSheetSelectorsIDs.RECEIVE_BUTTON);
   }
 
-  async tapSendButton() {
+  async tapSendButton(): Promise<void> {
     await Gestures.waitAndTap(this.sendButton);
   }
 
-  async tapReceiveButton() {
+  async tapReceiveButton(): Promise<void> {
     await Gestures.waitAndTap(this.receiveButton);
   }
 }

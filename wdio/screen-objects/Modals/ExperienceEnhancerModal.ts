@@ -17,17 +17,17 @@ class ExperienceEnhancerModal {
     );
   }
 
-  async waitForDisplay() {
-    const element = await this.container;
+  async waitForDisplay(): Promise<void> {
+    const element = (await this.container)!;
     await element.waitForDisplayed();
   }
 
-  async waitForDisappear() {
-    const element = await this.container;
+  async waitForDisappear(): Promise<void> {
+    const element = (await this.container)!;
     await element.waitForExist({ reverse: true });
   }
 
-  async tapNoThanks() {
+  async tapNoThanks(): Promise<void> {
     await Gestures.waitAndTap(this.noThanks);
   }
 }

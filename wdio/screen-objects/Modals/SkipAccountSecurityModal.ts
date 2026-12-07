@@ -9,14 +9,14 @@ class SkipAccountSecurityModal {
     );
   }
 
-  async proceedWithoutWalletSecure() {
+  async proceedWithoutWalletSecure(): Promise<void> {
     const setTimeout = 2000;
     await driver.pause(setTimeout);
     await Gestures.waitAndTap(this.skipBackupText);
     await Gestures.tapTextByXpath('Skip');
   }
 
-  async isVisible() {
+  async isVisible(): Promise<void> {
     await expect(this.skipBackupText).toBeDisplayed();
   }
 }

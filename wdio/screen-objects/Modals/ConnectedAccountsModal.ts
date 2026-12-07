@@ -13,17 +13,17 @@ class ConnectedAccountsModal {
     );
   }
 
-  async isVisible() {
+  async isVisible(): Promise<void> {
     await expect(this.connectedModalContainer).toBeDisplayed();
   }
 
-  async isNotVisible() {
+  async isNotVisible(): Promise<void> {
     await expect(this.connectedModalContainer).not.toBeDisplayed();
   }
 
-  async tapDisconnectAllButton() {
+  async tapDisconnectAllButton(): Promise<void> {
     await Gestures.waitAndTap(this.disconnectAllButton);
-    const element = await this.disconnectAllButton;
+    const element = (await this.disconnectAllButton)!;
     await element.waitForExist({ reverse: true });
   }
 }

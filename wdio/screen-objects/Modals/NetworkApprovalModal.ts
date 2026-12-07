@@ -26,31 +26,31 @@ class NetworkApprovalModal {
     );
   }
 
-  async isApproveNetworkModal() {
-    const element = await this.ApproveNetworkModal;
+  async isApproveNetworkModal(): Promise<void> {
+    const element = (await this.ApproveNetworkModal)!;
     await element.waitForDisplayed();
   }
 
-  async isApproveNetworkButton() {
-    const element = await this.ApproveNetworkApproveButton;
+  async isApproveNetworkButton(): Promise<void> {
+    const element = (await this.ApproveNetworkApproveButton)!;
     await element.waitForDisplayed();
   }
 
-  async isCloseNetworkButton() {
-    const element = await this.closeNetworkButton;
+  async isCloseNetworkButton(): Promise<void> {
+    const element = (await this.closeNetworkButton)!;
     await element.waitForDisplayed();
   }
 
-  async tapApproveButton() {
+  async tapApproveButton(): Promise<void> {
     await Gestures.waitAndTap(this.ApproveNetworkApproveButton);
   }
 
-  async tapSwitchToNetwork() {
+  async tapSwitchToNetwork(): Promise<void> {
     await Gestures.waitAndTap(this.SwitchToNetworkButton);
   }
 
-  async isSwitchToNetworkButtonDisplayed() {
-    const element = await this.SwitchToNetworkButton;
+  async isSwitchToNetworkButtonDisplayed(): Promise<void> {
+    const element = (await this.SwitchToNetworkButton)!;
     await element.waitForDisplayed();
   }
 }

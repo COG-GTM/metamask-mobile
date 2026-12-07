@@ -28,36 +28,36 @@ class AddressBookModal {
     return Selectors.getElementByPlatform(ADDRESS_ALIAS_TITLE_ID);
   }
 
-  async waitForDisplayed() {
-    const container = await this.container;
+  async waitForDisplayed(): Promise<void> {
+    const container = (await this.container)!;
     await container.waitForDisplayed();
   }
 
-  async fillAddressAliasField(text) {
+  async fillAddressAliasField(text: string): Promise<void> {
     await Gestures.typeText(this.addressInputField, text);
   }
 
-  async isCancelButtonEnabled() {
+  async isCancelButtonEnabled(): Promise<void> {
     expect(this.cancelButton).toBeEnabled();
   }
 
-  async isSaveButtonEnabled() {
+  async isSaveButtonEnabled(): Promise<void> {
     expect(this.saveButton).toBeEnabled();
   }
 
-  async tapOnSaveButton() {
+  async tapOnSaveButton(): Promise<void> {
     await Gestures.waitAndTap(this.saveButton);
   }
 
-  async tapTitle() {
+  async tapTitle(): Promise<void> {
     await Gestures.waitAndTap(this.title);
   }
 
-  async isContactNameVisible(contact) {
+  async isContactNameVisible(contact: string): Promise<void> {
     expect(await Selectors.getXpathElementByText(contact)).toBeDisplayed();
   }
 
-  async isDeletedContactNameNotVisible(contact) {
+  async isDeletedContactNameNotVisible(contact: string): Promise<void> {
     expect(await Selectors.getXpathElementByText(contact)).not.toBeDisplayed();
   }
 }

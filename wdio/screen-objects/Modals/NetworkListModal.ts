@@ -23,33 +23,33 @@ class NetworkListModal {
     return Selectors.getXpathByContentDesc(CellComponentSelectorsIDs.SELECT);
   }
 
-  async changeNetwork(networkName) {
+  async changeNetwork(networkName: string): Promise<void> {
     await Gestures.tapTextByXpath(networkName);
   }
 
-  async waitForDisplayed() {
-    const scroll = await this.title;
+  async waitForDisplayed(): Promise<void> {
+    const scroll = (await this.title)!;
     await scroll.waitForDisplayed();
   }
 
-  async waitForDisappear() {
-    const scroll = await this.title;
+  async waitForDisappear(): Promise<void> {
+    const scroll = (await this.title)!;
     await scroll.waitForDisplayed({ reverse: true });
   }
 
-  async tapAddNetworkButton() {
+  async tapAddNetworkButton(): Promise<void> {
     await Gestures.waitAndTap(this.addNetworkButton);
   }
 
-  async tapTestNetworkSwitch() {
+  async tapTestNetworkSwitch(): Promise<void> {
     await Gestures.waitAndTap(this.testNetworkSwitch);
   }
 
-  async isTestNetworkToggle(value) {
+  async isTestNetworkToggle(value: string): Promise<void> {
     await expect(this.testNetworkSwitch).toHaveTextContaining(value);
   }
 
-  async isNetworksDisplayed(value) {
+  async isNetworksDisplayed(value: number): Promise<void> {
     await expect(this.networksButton).toBeElementsArrayOfSize(value);
   }
 }

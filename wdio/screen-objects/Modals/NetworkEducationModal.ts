@@ -23,21 +23,21 @@ class NetworkEducationModal {
     );
   }
 
-  async waitForDisplayed() {
-    const screen = await this.container;
+  async waitForDisplayed(): Promise<void> {
+    const screen = (await this.container)!;
     await screen.waitForDisplayed();
   }
 
-  async tapGotItButton() {
+  async tapGotItButton(): Promise<void> {
     await Gestures.waitAndTap(this.networkEducationCloseButton);
   }
 
-  async waitForDisappear() {
-    const element = await this.container;
+  async waitForDisappear(): Promise<void> {
+    const element = (await this.container)!;
     await element.waitForExist({ reverse: true });
   }
 
-  async isNetworkEducationNetworkName(name) {
+  async isNetworkEducationNetworkName(name: string): Promise<void> {
     await expect(this.networkEducationNetworkName).toHaveText(name);
   }
 }
