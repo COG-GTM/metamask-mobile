@@ -30,14 +30,13 @@ class NetworkEducationModal {
     );
   }
 
-  async tapGotItButton() {
+  async tapGotItButton(): Promise<void> {
     await Gestures.waitAndTap(this.closeButton);
   }
 
-  async tapNetworkName() {
+  async tapNetworkName(): Promise<void> {
     await Gestures.waitAndTap(this.networkName);
     await Gestures.waitAndTap(this.networkName);
-
   }
 }
 

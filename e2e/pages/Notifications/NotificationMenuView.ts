@@ -1,4 +1,3 @@
-// @ts-check
 import {
   NotificationMenuViewSelectorsIDs,
   NotificationMenuViewSelectorsText,
@@ -24,23 +23,17 @@ class EnableNotificationsModal {
     );
   }
 
-  selectNotificationItem(
-    /** @type {string} */
-    id,
-  ) {
+  selectNotificationItem(id: string) {
     return Matchers.getElementByID(NotificationMenuViewSelectorsIDs.ITEM(id));
   }
 
-  async tapOnWalletTab() {
+  async tapOnWalletTab(): Promise<void> {
     await Gestures.waitAndTap(this.wallet_tab);
   }
-  async tapOnAnnouncementsTab() {
+  async tapOnAnnouncementsTab(): Promise<void> {
     await Gestures.waitAndTap(this.announcements_tab);
   }
-  async tapOnNotificationItem(
-    /** @type {string} */
-    id,
-  ) {
+  async tapOnNotificationItem(id: string): Promise<void> {
     await Gestures.waitAndTap(this.selectNotificationItem(id));
   }
 }
