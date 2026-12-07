@@ -23,11 +23,11 @@ class SkipAccountSecurityModal {
         );
   }
 
-  async tapIUnderstandCheckBox() {
+  async tapIUnderstandCheckBox(): Promise<void> {
     await Gestures.waitAndTap(this.iUnderstandCheckbox);
   }
 
-  async tapSkipButton() {
+  async tapSkipButton(): Promise<void> {
     await Gestures.waitAndTap(this.skipButton);
   }
 }

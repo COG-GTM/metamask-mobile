@@ -19,11 +19,11 @@ class OnboardingView {
       : Matchers.getElementByID(OnboardingSelectorIDs.NEW_WALLET_BUTTON);
   }
 
-  async tapCreateWallet() {
+  async tapCreateWallet(): Promise<void> {
     await Gestures.waitAndTap(this.newWalletButton);
   }
 
-  async tapImportWalletFromSeedPhrase() {
+  async tapImportWalletFromSeedPhrase(): Promise<void> {
     await Gestures.waitAndTap(this.importSeedButton);
   }
 }

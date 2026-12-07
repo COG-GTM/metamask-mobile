@@ -15,7 +15,7 @@ class ProtectYourWalletView {
     );
   }
 
-  async tapOnRemindMeLaterButton() {
+  async tapOnRemindMeLaterButton(): Promise<void> {
     await Gestures.waitAndTap(this.remindMeLaterButton);
   }
 }

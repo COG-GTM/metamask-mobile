@@ -15,7 +15,7 @@ class ExperienceEnhancerBottomSheet {
     );
   }
 
-  async tapIAgree() {
+  async tapIAgree(): Promise<void> {
     await Gestures.waitAndTap(this.iAgree);
   }
 }

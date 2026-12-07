@@ -6,8 +6,10 @@ import Matchers from '../../utils/Matchers';
 import Gestures from '../../utils/Gestures';
 
 class OnboardingCarouselView {
-  get container() {
-    return Matchers.getElementByID(OnboardingCarouselSelectorIDs.CONTAINER_ID);
+  get container(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      OnboardingCarouselSelectorIDs.CONTAINER_ID,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get getStartedButton() {
@@ -44,11 +46,11 @@ class OnboardingCarouselView {
     );
   }
 
-  async swipeCarousel() {
+  async swipeCarousel(): Promise<void> {
     await Gestures.swipe(this.container, 'left');
   }
 
-  async tapOnGetStartedButton() {
+  async tapOnGetStartedButton(): Promise<void> {
     await Gestures.waitAndTap(this.getStartedButton);
   }
 }

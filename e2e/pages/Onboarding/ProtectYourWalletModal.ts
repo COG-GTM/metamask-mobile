@@ -19,7 +19,7 @@ class ProtectYourWalletModal {
     );
   }
 
-  async tapRemindMeLaterButton() {
+  async tapRemindMeLaterButton(): Promise<void> {
     await Gestures.waitAndTap(this.remindMeLaterButton);
   }
 }

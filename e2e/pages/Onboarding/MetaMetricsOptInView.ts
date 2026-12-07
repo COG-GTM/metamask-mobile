@@ -9,10 +9,10 @@ class MetaMetricsOptIn {
     );
   }
 
-  get optInMetricsContent() {
+  get optInMetricsContent(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_PRIVACY_POLICY_DESCRIPTION_CONTENT_1_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get iAgreeButton() {
@@ -27,12 +27,12 @@ class MetaMetricsOptIn {
     );
   }
 
-  async tapAgreeButton() {
+  async tapAgreeButton(): Promise<void> {
     await Gestures.swipe(this.optInMetricsContent, 'up', 'fast', 0.9);
     await Gestures.waitAndTap(this.iAgreeButton);
   }
 
-  async tapNoThanksButton() {
+  async tapNoThanksButton(): Promise<void> {
     await Gestures.swipe(this.optInMetricsContent, 'up', 'fast', 0.9);
     await Gestures.waitAndTap(this.noThanksButton);
   }
