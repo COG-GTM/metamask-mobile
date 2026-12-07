@@ -19,6 +19,11 @@ import OnboardingSucessScreen from '../screen-objects/OnboardingSucessScreen';
 import ExperienceEnhancerModal from '../screen-objects/Modals/ExperienceEnhancerModal';
 import SettingsScreen from '../screen-objects/SettingsScreen';
 
+// getPlatform is attached to the driver at runtime in wdio.conf.js
+type PlatformDriver = WebdriverIO.Browser & {
+  getPlatform(): Promise<string>;
+};
+
 Then(/^the Welcome screen is displayed$/, async () => {
   await WelcomeScreen.isScreenDisplayed();
 });
@@ -106,7 +111,7 @@ Given(
   },
 );
 
-Given(/^I import wallet using seed phrase "([^"]*)?"/, async (phrase) => {
+Given(/^I import wallet using seed phrase "([^"]*)?"/, async (phrase: string) => {
   const validAccount = Accounts.getValidAccount();
   await ImportFromSeedScreen.typeSecretRecoveryPhrase(phrase);
   await ImportFromSeedScreen.typeNewPassword(validAccount.password);
@@ -121,32 +126,32 @@ Given(/^I tap No thanks on the onboarding welcome tutorial/, async () => {
   await OnboardingWizardModal.tapNoThanksButton();
 });
 
-Then(/^"([^"]*)?" is visible/, async (text) => {
+Then(/^"([^"]*)?" is visible/, async (text: string) => {
   const timeout = 2500;
   await driver.pause(timeout);
   await CommonScreen.isTextDisplayed(text);
 });
 
-Then(/^"([^"]*)?" is displayed on (.*) (.*) view/, async (text) => {
+Then(/^"([^"]*)?" is displayed on (.*) (.*) view/, async (text: string) => {
   const timeout = 1000;
   await driver.pause(timeout);
   await CommonScreen.isTextDisplayed(text);
 });
 
-Then(/^"([^"]*)?" is displayed/, async (text) => {
+Then(/^"([^"]*)?" is displayed/, async (text: string) => {
   const timeout = 1000;
   await driver.pause(timeout);
   await CommonScreen.isTextDisplayed(text);
 });
 
-Then(/^version "([^"]*)?" is displayed for app upgrade step/, async (text) => {
+Then(/^version "([^"]*)?" is displayed for app upgrade step/, async (text: string) => {
   const appUpgradeText = process.env[text];
   const timeout = 1000;
   await driver.pause(timeout);
   await CommonScreen.isTextDisplayed(appUpgradeText);
 });
 
-Then(/^"([^"]*)?" is not displayed/, async (text) => {
+Then(/^"([^"]*)?" is not displayed/, async (text: string) => {
   const timeout = 1000;
   await driver.pause(timeout);
   await CommonScreen.isTextElementNotDisplayed(text);
@@ -158,7 +163,7 @@ Then(/^Sending token takes me to main wallet view/, async () => {
   await WalletMainScreen.isMainWalletViewVisible();
 });
 
-Then(/^I tap on button with text "([^"]*)?"/, async (text) => {
+Then(/^I tap on button with text "([^"]*)?"/, async (text: string) => {
   const timeout = 1000;
   await driver.pause(timeout);
   await CommonScreen.tapOnText(text);
@@ -166,7 +171,7 @@ Then(/^I tap on button with text "([^"]*)?"/, async (text) => {
 
 Then(
   /^I see "([^"]*)?" visible in the top navigation bar/,
-  async (networkName) => {
+  async (networkName: string) => {
     const timeout = 1000;
     await driver.pause(timeout);
     await WalletMainScreen.isNetworkNameCorrect(networkName);
@@ -180,7 +185,7 @@ When(/^I log into my wallet$/, async () => {
 });
 
 When(/^I kill the app$/, async () => {
-  const platform = await driver.getPlatform();
+  const platform = await (driver as PlatformDriver).getPlatform();
   if (platform === 'iOS') {
     await driver.terminateApp('io.metamask.MetaMask-QA');
   }
@@ -191,7 +196,7 @@ When(/^I kill the app$/, async () => {
 });
 
 When(/^I relaunch the app$/, async () => {
-  const platform = await driver.getPlatform();
+  const platform = await (driver as PlatformDriver).getPlatform();
   if (platform === 'iOS') {
     await driver.activateApp('io.metamask.MetaMask-QA');
   }
@@ -208,7 +213,7 @@ When(/^I fill my password in the Login screen$/, async () => {
   await LoginScreen.typePassword(validAccount.password);
   await LoginScreen.tapTitle();
 });
-When(/^I unlock wallet with (.*)$/, async (password) => {
+When(/^I unlock wallet with (.*)$/, async (password: string) => {
   await LoginScreen.waitForScreenToDisplay();
   await LoginScreen.typePassword(password);
   await LoginScreen.tapTitle();
@@ -218,19 +223,19 @@ When(/^I unlock wallet with (.*)$/, async (password) => {
 
 Then(
   /^I tap (.*) "([^"]*)?" on (.*) (.*) view/,
-  async (elementType, button) => {
+  async (elementType: string, button: string) => {
     await CommonScreen.checkNoNotification(); // Notification appears a little late and inteferes with clicking function
     await CommonScreen.tapOnText(button);
   },
 );
 
-Then(/^I tap (.*) containing text "([^"]*)?"/, async (elementType, button) => {
+Then(/^I tap (.*) containing text "([^"]*)?"/, async (elementType: string, button: string) => {
   await CommonScreen.tapTextContains(button);
 });
 
 Then(
   /^I tap button "([^"]*)?" to navigate to (.*) view/,
-  async (button) => {
+  async (button: string) => {
     await CommonScreen.tapOnText(button);
     await CommonScreen.tapOnText(button);
   },
@@ -238,14 +243,14 @@ Then(
 
 Then(
   /^(.*) "([^"]*)?" is displayed on (.*) (.*) view/,
-  async (elementType, text) => {
+  async (elementType: string, text: string) => {
     await CommonScreen.isTextDisplayed(text);
   },
 );
 
 Then(
   /^(.*) "([^"]*)?" is not displayed on (.*) (.*) view/,
-  async (elementType, textElement) => {
+  async (elementType: string, textElement: string) => {
     await CommonScreen.isTextElementNotDisplayed(textElement);
   },
 );
@@ -275,7 +280,7 @@ When(/^I tap on the Activity tab option$/, async () => {
 });
 
 When(/^I install upgrade the app$/, async () => {
-  await driver.installApp(process.env.BROWSERSTACK_ANDROID_APP_URL)
+  await driver.installApp(process.env.BROWSERSTACK_ANDROID_APP_URL as string)
 });
 
 When(/^I scroll up$/, async () => {
@@ -283,7 +288,7 @@ When(/^I scroll up$/, async () => {
 });
 
 Then(/^removed test app$/, async () => {
-  const platform = await driver.getPlatform();
+  const platform = await (driver as PlatformDriver).getPlatform();
   // TODO: Use environment variables for bundle IDs
   if (platform === 'iOS') {
     await driver.removeApp('io.metamask.MetaMask-QA');
@@ -295,7 +300,7 @@ Then(/^removed test app$/, async () => {
 });
 
 
-Then(/^I am on the "([^"]*)" account$/, async (accountName) => {
+Then(/^I am on the "([^"]*)" account$/, async (accountName: string) => {
   await CommonScreen.isTextDisplayed(accountName)
 });
 
@@ -303,7 +308,7 @@ When(/^I tap on the Identicon$/, async () => {
   await WalletMainScreen.tapIdenticon();
 });
 
-Then(/^tokens (.*) in account should be displayed$/, async (token) => {
+Then(/^tokens (.*) in account should be displayed$/, async (token: string) => {
   await CommonScreen.isTextDisplayed(token)
 });
 

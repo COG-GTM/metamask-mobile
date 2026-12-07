@@ -7,7 +7,7 @@ import NotificationModal from '../screen-objects/Modals/NotificationModal';
 
 When(
   /^on Change password screen I input "([^"]*)?" in confirm field/,
-  async (text) => {
+  async (text: string) => {
     const timeout = 1000;
     await driver.pause(timeout);
     await ChangePasswordScreens.typePassword(text);
@@ -18,7 +18,7 @@ When(/^on Change password screen I tap CONFIRM/, async () => {
 });
 When(
   /^on Reset password screen I input "([^"]*)?" in confirm field/,
-  async (text) => {
+  async (text: string) => {
     await CreateNewWalletScreen.inputConfirmResetPasswordField(text);
     await ChangePasswordScreens.tapUnderstandTerms();
   },

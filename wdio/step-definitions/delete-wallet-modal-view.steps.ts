@@ -5,7 +5,7 @@ When(/^I tap I understand, continue on Delete wallet modal/, async () => {
   await DeleteWalletModal.tapIUnderstandContinue();
 });
 
-When(/^I type "([^"]*)?" on Delete wallet modal permanently/, async (text) => {
+When(/^I type "([^"]*)?" on Delete wallet modal permanently/, async (text: string) => {
   await DeleteWalletModal.typeTextDelete(text);
 });
 
