@@ -30,15 +30,15 @@ class OnBoardingScreen {
     );
   }
 
-  async isScreenTitleVisible() {
+  async isScreenTitleVisible(): Promise<void> {
     await expect(this.title).toBeDisplayed();
   }
 
-  async clickImportWalletButton() {
+  async clickImportWalletButton(): Promise<void> {
     await Gestures.waitAndTap(this.importWalletButton);
   }
 
-  async tapCreateNewWalletButton() {
+  async tapCreateNewWalletButton(): Promise<void> {
     await Gestures.waitAndTap(this.createNewWalletButton);
   }
 }

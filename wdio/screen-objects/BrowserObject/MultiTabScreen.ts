@@ -19,26 +19,26 @@ class MultiTabScreen {
     return Selectors.getElementByPlatform(BrowserViewSelectorsIDs.NO_TABS_MESSAGE);
   }
 
-  async isTabsViewDisplayed() {
+  async isTabsViewDisplayed(): Promise<void> {
     await expect(await this.addButton).toBeDisplayed();
   }
 
-  async tapCloseAllButton() {
+  async tapCloseAllButton(): Promise<void> {
     await Gestures.waitAndTap(this.closeAllButton);
   }
 
-  async tapAddButton() {
+  async tapAddButton(): Promise<void> {
     const element = await this.addButton;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.addButton);
-    await element.waitForExist({ reverse: true });
+    await element!.waitForExist({ reverse: true });
   }
 
-  async tapDoneButton() {
+  async tapDoneButton(): Promise<void> {
     await Gestures.waitAndTap(this.doneButton);
   }
 
-  async isNoTabsMessageDisplayed() {
+  async isNoTabsMessageDisplayed(): Promise<void> {
     await expect(await this.noTabsMessage).toBeDisplayed();
   }
 }

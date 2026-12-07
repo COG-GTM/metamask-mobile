@@ -23,23 +23,23 @@ class MetaMetricsScreen {
     );
   }
 
-  async isScreenTitleVisible() {
+  async isScreenTitleVisible(): Promise<void> {
     await expect(this.screenTitle).toBeDisplayed();
   }
 
-  async tapIAgreeButton() {
+  async tapIAgreeButton(): Promise<void> {
     const element = await this.iAgreeButton;
-    await element.waitForDisplayed();
+    await element!.waitForDisplayed();
     await Gestures.swipeUp(0.5);
     await Gestures.swipeUp(0.5);
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.iAgreeButton);
   }
 
-  async tapNoThanksButton() {
+  async tapNoThanksButton(): Promise<void> {
     await Gestures.swipeUp(0.5);
     const element = await this.iAgreeButton;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.noThanksButton);
   }
 }

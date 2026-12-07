@@ -39,58 +39,58 @@ class OptionMenuModal {
     return Selectors.getElementByPlatform(SWITCH_NETWORK_OPTION);
   }
 
-  async isModalDisplayed() {
+  async isModalDisplayed(): Promise<void> {
     await expect(await this.container).toBeDisplayed();
   }
 
-  async isModalNotDisplayed() {
+  async isModalNotDisplayed(): Promise<void> {
     const container = await this.container;
-    await container.waitForExist({ reverse: true });
+    await container!.waitForExist({ reverse: true });
   }
 
-  async tapAddFavoriteOption() {
+  async tapAddFavoriteOption(): Promise<void> {
     await Gestures.waitAndTap(this.addFavoriteOption);
   }
 
-  async isAddFavoriteOptionDisplayed() {
+  async isAddFavoriteOptionDisplayed(): Promise<void> {
     await expect(await this.addFavoriteOption).toBeDisplayed();
   }
 
-  async tapNewTabOption() {
+  async tapNewTabOption(): Promise<void> {
     await Gestures.waitAndTap(this.newTabOption);
     const element = await this.newTabOption;
-    await element.waitForExist({ reverse: true });
+    await element!.waitForExist({ reverse: true });
   }
 
-  async isNewTabOptionDisplayed() {
+  async isNewTabOptionDisplayed(): Promise<void> {
     await expect(await this.newTabOption).toBeDisplayed();
   }
 
-  async tapReloadOption() {
+  async tapReloadOption(): Promise<void> {
     await Gestures.waitAndTap(this.reloadOption);
   }
 
-  async isReloadOptionDisplayed() {
+  async isReloadOptionDisplayed(): Promise<void> {
     await expect(await this.reloadOption).toBeDisplayed();
   }
 
-  async tapShareOption() {
+  async tapShareOption(): Promise<void> {
     await Gestures.waitAndTap(this.shareOption);
   }
 
-  async isShareOptionDisplayed() {
+  async isShareOptionDisplayed(): Promise<void> {
     await expect(await this.shareOption).toBeDisplayed();
   }
 
-  async isOpenBrowserOptionDisplayed() {
+  async isOpenBrowserOptionDisplayed(): Promise<void> {
     await expect(await this.openBrowserOption).toBeDisplayed();
   }
 
-  async tapSwitchOption() {
+  async tapSwitchOption(): Promise<void> {
     await Gestures.waitAndTap(this.switchNetworkOption);
   }
 
-  async isSwitchOptionDisplayed() {
+  async isSwitchOptionDisplayed(): Promise<void> {
     await expect(await this.switchNetworkOption).toBeDisplayed();
   }
 }

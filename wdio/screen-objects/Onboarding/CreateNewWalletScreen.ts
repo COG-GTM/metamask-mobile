@@ -47,11 +47,11 @@ class CreateNewWalletScreen {
     return Selectors.getXpathByContentDesc(SUBMIT_BUTTON);
   }
 
-  async inputPasswordInFirstField(firstPassword) {
+  async inputPasswordInFirstField(firstPassword: string): Promise<void> {
     await Gestures.typeText(this.newWalletPasswordField, firstPassword);
   }
 
-  async inputConfirmPasswordField(secondPassword) {
+  async inputConfirmPasswordField(secondPassword: string): Promise<void> {
     await Gestures.typeText(this.newWalletPasswordConfirm, secondPassword);
     await driver.hideKeyboard();
     await Gestures.waitAndTap(this.termsAndConditionCheckBox);
@@ -60,31 +60,31 @@ class CreateNewWalletScreen {
     // await Gestures.tap('Create password');
   }
 
-  async inputConfirmResetPasswordField(secondPassword) {
+  async inputConfirmResetPasswordField(secondPassword: string): Promise<void> {
     await Gestures.typeText(this.newWalletPasswordConfirm, secondPassword);
     await driver.hideKeyboard();
   }
 
-  async tapSubmitButton() {
+  async tapSubmitButton(): Promise<void> {
     await Gestures.waitAndTap(this.newWalletSubmitButton);
   }
 
-  async tapRemindMeLater() {
+  async tapRemindMeLater(): Promise<void> {
     await Gestures.waitAndTap(this.remindMeLaterButton);
   }
 
-  async isAccountCreated() {
+  async isAccountCreated(): Promise<void> {
     await driver.pause(5000);
     await expect(this.secureWalletScreen).toBeDisplayed();
   }
 
-  async isNewAccountScreenFieldsVisible() {
+  async isNewAccountScreenFieldsVisible(): Promise<void> {
     await expect(this.newWalletPasswordField).toBeDisplayed();
   }
 
-  async isNotVisible() {
+  async isNotVisible(): Promise<void> {
     const secureWalletScreen = await this.secureWalletScreen;
-    await secureWalletScreen.waitForExist({ reverse: true });
+    await secureWalletScreen!.waitForExist({ reverse: true });
   }
 }
 

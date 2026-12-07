@@ -11,11 +11,11 @@ class SendLinkScreen {
     return Selectors.getElementByPlatform(SendLinkViewSelectorsIDs.CLOSE_QR_MODAL_BUTTON);
   }
 
-  async closePaymentRequest() {
+  async closePaymentRequest(): Promise<void> {
     await Gestures.tap(this.requestCloseButton);
   }
 
-  async closeQRPayment() {
+  async closeQRPayment(): Promise<void> {
     await Gestures.tap(this.closeRequestPaymentQRIcon);
   }
 }

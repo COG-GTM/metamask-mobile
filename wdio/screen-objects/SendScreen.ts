@@ -41,7 +41,7 @@ class SendScreen {
   }
 
   get confirmAmount() {
-    // eslint-disable-next-line no-undef
+    // @ts-expect-error CONFIRM_TXN_AMOUNT is never imported here (ReferenceError at runtime)
     return Selectors.getElementByPlatform(CONFIRM_TXN_AMOUNT);
   }
 
@@ -49,50 +49,50 @@ class SendScreen {
     return Selectors.getElementByPlatform(ADD_ADDRESS_BUTTON);
   }
 
-  async typeAddressInSendAddressField(address) {
+  async typeAddressInSendAddressField(address: string): Promise<void> {
     await Gestures.typeText(this.sendAddressInputField, address);
   }
 
-  async isSendWarningMessageVisible(message) {
+  async isSendWarningMessageVisible(message: string): Promise<void> {
     expect(await Selectors.getXpathElementByText(message)).toBeDisplayed();
   }
 
-  async isTextVisible(message) {
+  async isTextVisible(message: string): Promise<void> {
     expect(await Selectors.getXpathElementByText(message)).toBeDisplayed();
   }
 
-  async isContinueTextVisible() {
+  async isContinueTextVisible(): Promise<void> {
     await expect(this.understandWarningcontinue).toBeDisplayed();
   }
 
-  async tapAddAddressButton() {
+  async tapAddAddressButton(): Promise<void> {
     await Gestures.tapTextByXpath(this.addAddressButton);
   }
 
-  async tapCancelButton() {
+  async tapCancelButton(): Promise<void> {
     await Gestures.waitAndTap(this.sendCancelButton);
   }
 
-  async isAmountScreenDisplayed() {
+  async isAmountScreenDisplayed(): Promise<void> {
     const amountScreen = await this.amountScreen;
-    await amountScreen.waitForDisplayed();
+    await amountScreen!.waitForDisplayed();
   }
 
-  async isChangedContactNameVisible(contactName) {
+  async isChangedContactNameVisible(contactName: string): Promise<void> {
     expect(await Selectors.getXpathElementByText(contactName)).toBeDisplayed();
   }
 
-  async isContactNameVisible(contact) {
+  async isContactNameVisible(contact: string): Promise<void> {
     expect(await Selectors.getXpathElementByText(contact)).toBeDisplayed();
   }
 
-  async isDeletedContactNameNotVisible(contact) {
+  async isDeletedContactNameNotVisible(contact: string): Promise<void> {
     expect(await Selectors.getXpathElementByText(contact)).not.toBeDisplayed();
   }
 
-  async waitForDisplayed() {
+  async waitForDisplayed(): Promise<void> {
     const screen = await this.container;
-    await screen.waitForDisplayed();
+    await screen!.waitForDisplayed();
   }
 }
 

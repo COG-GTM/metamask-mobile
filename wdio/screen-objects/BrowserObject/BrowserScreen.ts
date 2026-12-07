@@ -16,6 +16,7 @@ class BrowserScreen {
   }
 
   get accountIconButton() {
+    // @ts-expect-error ACCOUNT_BUTTON no longer exists in BrowserViewSelectorsIDs (undefined at runtime)
     return Selectors.getElementByPlatform(BrowserViewSelectorsIDs.ACCOUNT_BUTTON);
   }
 
@@ -51,67 +52,67 @@ class BrowserScreen {
     return Selectors.getElementByPlatform(BrowserViewSelectorsIDs.AVATAR_IMAGE);
   }
 
-  async isScreenContentDisplayed() {
+  async isScreenContentDisplayed(): Promise<void> {
     const screen = await this.container;
-    await screen.waitForDisplayed();
+    await screen!.waitForDisplayed();
   }
 
-  async tapUrlBar() {
+  async tapUrlBar(): Promise<void> {
     await driver.pause(500);
     const urlBarTitle = await this.urlBarTitle;
-    await urlBarTitle.waitForEnabled();
+    await urlBarTitle!.waitForEnabled();
     await Gestures.waitAndTap(this.urlBarTitle);
   }
 
-  async tapAccountButton() {
+  async tapAccountButton(): Promise<void> {
     await Gestures.waitAndTap(this.accountIconButton);
   }
 
-  async tapOptionButton() {
+  async tapOptionButton(): Promise<void> {
     const element = await this.optionButton;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.optionButton);
   }
 
-  async numberOfTapsEqualsTo(expectedNumber) {
+  async numberOfTapsEqualsTo(expectedNumber: number): Promise<void> {
     const textFromElement = await this.tabsButtonTextElement;
-    const actualNumber = parseInt(await textFromElement.getText());
+    const actualNumber = parseInt(await textFromElement!.getText());
     await expect(await expectedNumber).toEqual(actualNumber);
   }
 
-  async tapTabsButton() {
+  async tapTabsButton(): Promise<void> {
     const element = await this.tabsButton;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.tabsButton);
   }
 
-  async tapHomeButton() {
+  async tapHomeButton(): Promise<void> {
     const element = await this.homeButton;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.homeButton);
   }
 
-  async tapBackButton() {
+  async tapBackButton(): Promise<void> {
     const element = await this.backButton;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await Gestures.waitAndTap(this.backButton);
   }
 
-  async tapForwardButton() {
+  async tapForwardButton(): Promise<void> {
     await Gestures.waitAndTap(this.forwardButton);
   }
 
-  async tapSearchButton() {
+  async tapSearchButton(): Promise<void> {
     await Gestures.waitAndTap(this.searchButton);
   }
 
-  async tapNetworkAvatarIcon() {
+  async tapNetworkAvatarIcon(): Promise<void> {
     await Gestures.waitAndTap(this.networkAvatarIcon);
   }
 
-  async waitForBackButtonEnabled() {
+  async waitForBackButtonEnabled(): Promise<void> {
     const element = await this.backButton;
-    await element.waitForEnabled();
+    await element!.waitForEnabled();
     await driver.pause(2000);
   }
 }

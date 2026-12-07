@@ -35,50 +35,50 @@ class AddressBarScreen {
     return Selectors.getXpathElementByResourceId(BrowserURLBarSelectorsIDs.URL_CLEAR_ICON);
   }
 
-  async isAddressInputViewDisplayed() {
+  async isAddressInputViewDisplayed(): Promise<void> {
     await expect(await this.urlModalInput).toBeDisplayed();
   }
 
-  async isAddressInputViewNotDisplayed() {
+  async isAddressInputViewNotDisplayed(): Promise<void> {
     await expect(await this.urlModalInput).not.toBeDisplayed();
   }
 
-  async submitUrlWebsite() {
+  async submitUrlWebsite(): Promise<void> {
     await driver.pressKeyCode(66);
     await driver.pause(500);
   }
 
-  async isUrlValueContains(text) {
+  async isUrlValueContains(text: string): Promise<void> {
     await expect(this.urlModalInput).toHaveTextContaining(text);
   }
 
-  async isUrlInputEmpty() {
+  async isUrlInputEmpty(): Promise<void> {
     await expect(this.urlModalInput).toHaveText('Search or Type URL');
   }
 
-  async tapClearButton() {
+  async tapClearButton(): Promise<void> {
     await Gestures.waitAndTap(this.urlClearIcon);
   }
 
-  async editUrlInput(text) {
+  async editUrlInput(text: string): Promise<void> {
     await Gestures.typeText(this.urlModalInput, text);
   }
 
-  async tapUrlCancelButton() {
+  async tapUrlCancelButton(): Promise<void> {
     await Gestures.waitAndTap(this.urlCancelButton);
     const element = await this.urlCancelButton;
-    await element.waitForExist({ reverse: true });
+    await element!.waitForExist({ reverse: true });
   }
 
-  async isUniswapSuggestionDisplayed() {
+  async isUniswapSuggestionDisplayed(): Promise<void> {
     await expect(await this.uniswapSuggestionsButton).toBeDisplayed();
   }
 
-  async tapUniswapSuggestionButton() {
+  async tapUniswapSuggestionButton(): Promise<void> {
     await Gestures.waitAndTap(this.uniswapSuggestionsButton);
   }
 
-  async tapHomeSuggestionButton() {
+  async tapHomeSuggestionButton(): Promise<void> {
     await Gestures.waitAndTap(this.homeSuggestionsButton);
   }
 }
