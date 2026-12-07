@@ -11,14 +11,14 @@ class EditAccountNameView {
   get accountNameInput() {
     return Matchers.getElementByID(
       EditAccountNameSelectorIDs.ACCOUNT_NAME_INPUT,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  async tapSave() {
+  async tapSave(): Promise<void> {
     await Gestures.waitAndTap(this.saveButton);
   }
 
-  async updateAccountName(accountName) {
+  async updateAccountName(accountName: string): Promise<void> {
     await Gestures.clearField(this.accountNameInput);
     await Gestures.typeTextAndHideKeyboard(this.accountNameInput, accountName);
   }

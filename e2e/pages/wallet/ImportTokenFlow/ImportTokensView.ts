@@ -9,7 +9,7 @@ class ImportTokensView {
   get searchTokenResult() {
     return Matchers.getElementByID(
       ImportTokenViewSelectorsIDs.SEARCH_TOKEN_RESULT,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get nextButton() {
@@ -23,7 +23,9 @@ class ImportTokensView {
   }
 
   get symbolInput() {
-    return Matchers.getElementByID(ImportTokenViewSelectorsIDs.SYMBOL_INPUT);
+    return Matchers.getElementByID(
+      ImportTokenViewSelectorsIDs.SYMBOL_INPUT,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get tokenSymbolText() {
@@ -31,7 +33,9 @@ class ImportTokensView {
   }
 
   get addressInput() {
-    return Matchers.getElementByID(ImportTokenViewSelectorsIDs.ADDRESS_INPUT);
+    return Matchers.getElementByID(
+      ImportTokenViewSelectorsIDs.ADDRESS_INPUT,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get customTokenTab() {
@@ -41,46 +45,48 @@ class ImportTokensView {
   }
 
   get searchTokenBar() {
-    return Matchers.getElementByID(ImportTokenViewSelectorsIDs.SEARCH_BAR);
+    return Matchers.getElementByID(
+      ImportTokenViewSelectorsIDs.SEARCH_BAR,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  async tapSymbolInput() {
+  async tapSymbolInput(): Promise<void> {
     await Gestures.waitAndTap(this.symbolInput);
   }
 
-  async tapTokenSymbolText() {
+  async tapTokenSymbolText(): Promise<void> {
     await Gestures.waitAndTap(this.tokenSymbolText);
   }
 
-  async scrollDownOnImportCustomTokens() {
+  async scrollDownOnImportCustomTokens(): Promise<void> {
     await Gestures.swipe(this.symbolInput, 'up', 'slow', 0.6);
   }
 
-  async typeTokenAddress(address) {
+  async typeTokenAddress(address: string): Promise<void> {
     await Gestures.typeTextAndHideKeyboard(this.addressInput, address);
   }
 
-  async switchToCustomTab() {
+  async switchToCustomTab(): Promise<void> {
     await Gestures.waitAndTap(this.customTokenTab);
   }
 
-  async searchToken(tokenName) {
+  async searchToken(tokenName: string): Promise<void> {
     await Gestures.typeTextAndHideKeyboard(this.searchTokenBar, tokenName);
   }
 
-  async tapOnToken() {
+  async tapOnToken(): Promise<void> {
     await Gestures.TapAtIndex(this.searchTokenResult, 0);
   }
 
-  async tapOnNextButton() {
+  async tapOnNextButton(): Promise<void> {
     await Gestures.waitAndTap(this.nextButton);
   }
 
-  async tapOnNetworkInput() {
+  async tapOnNetworkInput(): Promise<void> {
     await Gestures.waitAndTap(this.networkInput);
   }
 
-  async tapNetworkOption(networkName) {
+  async tapNetworkOption(networkName: string): Promise<void> {
     await Gestures.waitAndTap(Matchers.getElementByText(networkName));
   }
 }

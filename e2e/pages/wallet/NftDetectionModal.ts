@@ -15,11 +15,11 @@ class NftDetectionModal {
     return Matchers.getElementByID(NftDetectionModalSelectorsIDs.ALLOW_BUTTON);
   }
 
-  async tapCancelButton() {
+  async tapCancelButton(): Promise<void> {
     await Gestures.waitAndTap(this.cancelButton);
   }
 
-  async tapAllowButton() {
+  async tapAllowButton(): Promise<void> {
     await Gestures.waitAndTap(this.allowButton);
   }
 }

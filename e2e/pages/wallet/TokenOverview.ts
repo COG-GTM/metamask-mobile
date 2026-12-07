@@ -2,7 +2,7 @@ import Matchers from '../../utils/Matchers';
 import Gestures from '../../utils/Gestures';
 import {
   TokenOverviewSelectorsIDs,
-  TokenOverviewSelectorsText
+  TokenOverviewSelectorsText,
 } from '../../selectors/wallet/TokenOverview.selectors';
 import { WalletActionsBottomSheetSelectorsIDs } from '../../selectors/wallet/WalletActionsBottomSheet.selectors';
 import { WalletViewSelectorsIDs } from '../../selectors/wallet/WalletView.selectors';
@@ -14,7 +14,9 @@ class TokenOverview {
   }
 
   get tokenPrice() {
-    return Matchers.getElementByID(TokenOverviewSelectorsIDs.TOKEN_PRICE);
+    return Matchers.getElementByID(
+      TokenOverviewSelectorsIDs.TOKEN_PRICE,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get sendButton() {
@@ -34,7 +36,9 @@ class TokenOverview {
   }
 
   get actionSheetSendButton() {
-    return Matchers.getElementByID(WalletActionsBottomSheetSelectorsIDs.SEND_BUTTON);
+    return Matchers.getElementByID(
+      WalletActionsBottomSheetSelectorsIDs.SEND_BUTTON,
+    );
   }
 
   get swapButton() {
@@ -85,59 +89,59 @@ class TokenOverview {
     return Matchers.getElementByText(TokenOverviewSelectorsText['3y']);
   }
 
-  async tapSendButton() {
+  async tapSendButton(): Promise<void> {
     await Gestures.waitAndTap(this.sendButton);
   }
 
-  async tapActionSheetSendButton() {
+  async tapActionSheetSendButton(): Promise<void> {
     await Gestures.waitAndTap(this.actionSheetSendButton);
   }
 
-  async tapSwapButton() {
+  async tapSwapButton(): Promise<void> {
     await Gestures.waitAndTap(this.swapButton);
   }
 
-  async tapStakeMoreButton() {
+  async tapStakeMoreButton(): Promise<void> {
     await Gestures.waitAndTap(this.stakeMoreButton);
   }
 
-  async tapUnstakeButton() {
+  async tapUnstakeButton(): Promise<void> {
     await Gestures.waitAndTap(this.unstakeButton);
   }
 
-  async tapBackButton() {
-      await Gestures.waitAndTap(this.closeButton);
+  async tapBackButton(): Promise<void> {
+    await Gestures.waitAndTap(this.closeButton);
   }
 
-  async tapClaimButton() {
+  async tapClaimButton(): Promise<void> {
     await Gestures.waitAndTap(this.claimButton);
   }
 
-  async scrollOnScreen() {
+  async scrollOnScreen(): Promise<void> {
     await Gestures.swipe(this.tokenPrice, 'up', 'fast', 0.6);
   }
 
-  async tapChartPeriod1d() {
+  async tapChartPeriod1d(): Promise<void> {
     await Gestures.waitAndTap(this.chartPeriod1d);
   }
 
-  async tapChartPeriod1w() {
+  async tapChartPeriod1w(): Promise<void> {
     await Gestures.waitAndTap(this.chartPeriod1w);
   }
 
-  async tapChartPeriod1m() {
+  async tapChartPeriod1m(): Promise<void> {
     await Gestures.waitAndTap(this.chartPeriod1m);
   }
 
-  async tapChartPeriod3m() {
+  async tapChartPeriod3m(): Promise<void> {
     await Gestures.waitAndTap(this.chartPeriod3m);
   }
 
-  async tapChartPeriod1y() {
+  async tapChartPeriod1y(): Promise<void> {
     await Gestures.waitAndTap(this.chartPeriod1y);
   }
 
-  async tapChartPeriod3y() {
+  async tapChartPeriod3y(): Promise<void> {
     await Gestures.waitAndTap(this.chartPeriod3y);
   }
 }

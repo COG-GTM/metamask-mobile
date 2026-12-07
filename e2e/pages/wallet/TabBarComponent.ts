@@ -23,23 +23,23 @@ class TabBarComponent {
     return Matchers.getElementByID(TabBarSelectorIDs.ACTIVITY);
   }
 
-  async tapBrowser() {
+  async tapBrowser(): Promise<void> {
     await Gestures.waitAndTap(this.tabBarBrowserButton);
   }
 
-  async tapWallet() {
+  async tapWallet(): Promise<void> {
     await Gestures.waitAndTap(this.tabBarWalletButton);
   }
 
-  async tapActions() {
+  async tapActions(): Promise<void> {
     await Gestures.waitAndTap(this.tabBarActionButton);
   }
 
-  async tapSettings() {
+  async tapSettings(): Promise<void> {
     await Gestures.waitAndTap(this.tabBarSettingButton);
   }
 
-  async tapActivity() {
+  async tapActivity(): Promise<void> {
     await Gestures.waitAndTap(this.tabBarActivityButton);
   }
 }

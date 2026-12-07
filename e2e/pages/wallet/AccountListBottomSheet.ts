@@ -11,7 +11,9 @@ import TestHelpers from '../../helpers';
 
 class AccountListBottomSheet {
   get accountList() {
-    return Matchers.getElementByID(AccountListBottomSheetSelectorsIDs.ACCOUNT_LIST_ID);
+    return Matchers.getElementByID(
+      AccountListBottomSheetSelectorsIDs.ACCOUNT_LIST_ID,
+    );
   }
 
   get accountTypeLabel() {
@@ -27,7 +29,7 @@ class AccountListBottomSheet {
   get title() {
     return Matchers.getElementByText(
       AccountListBottomSheetSelectorsText.ACCOUNTS_LIST_TITLE,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get addAccountButton() {
@@ -48,76 +50,82 @@ class AccountListBottomSheet {
     );
   }
 
-  async getAccountElementByAccountName(accountName) {
+  async getAccountElementByAccountName(accountName: string) {
     return Matchers.getElementByIDAndLabel(
       CellComponentSelectorsIDs.BASE_TITLE,
       accountName,
     );
   }
 
-  getSelectElement(index) {
-    return Matchers.getElementByID(CellComponentSelectorsIDs.SELECT, index);
+  getSelectElement(index: number) {
+    return Matchers.getElementByID(
+      CellComponentSelectorsIDs.SELECT,
+      index,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  getMultiselectElement(index) {
-    return Matchers.getElementByID(CellComponentSelectorsIDs.MULTISELECT, index);
+  getMultiselectElement(index: number) {
+    return Matchers.getElementByID(
+      CellComponentSelectorsIDs.MULTISELECT,
+      index,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   /**
    * Retrieves the title/name of an element using the `cellbase-avatar-title` ID.
-   * Note: The `select-with-menu` ID element seems to never receive the tap event, 
+   * Note: The `select-with-menu` ID element seems to never receive the tap event,
    * so this method fetches the title/name instead.
    *
-   * @param {number} index - The index of the element to retrieve.
-   * @returns {Detox.IndexableNativeElement} The matcher for the element's title/name.
+   * @param index - The index of the element to retrieve.
+   * @returns The matcher for the element's title/name.
    */
-  getSelectWithMenuElementName(index) {
+  getSelectWithMenuElementName(index: number) {
     return Matchers.getElementByID(
       CellComponentSelectorsIDs.BASE_TITLE,
       index,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  async tapEditAccountActionsAtIndex(index) {
+  async tapEditAccountActionsAtIndex(index: number): Promise<void> {
     const accountActionsButton = Matchers.getElementByID(
       `${WalletViewSelectorsIDs.ACCOUNT_ACTIONS}-${index}`,
     );
     await Gestures.waitAndTap(accountActionsButton);
   }
 
-  async accountNameInList(accountName) {
+  async accountNameInList(accountName: string) {
     return Matchers.getElementByText(accountName, 1);
   }
-  async tapAccountIndex(index) {
+  async tapAccountIndex(index: number): Promise<void> {
     await Gestures.tap(this.getMultiselectElement(index));
   }
 
-  async tapToSelectActiveAccountAtIndex(index) {
+  async tapToSelectActiveAccountAtIndex(index: number): Promise<void> {
     await Gestures.tap(this.getSelectWithMenuElementName(index));
   }
 
-  async longPressAccountAtIndex(index) {
+  async longPressAccountAtIndex(index: number): Promise<void> {
     await Gestures.tapAndLongPress(this.getSelectWithMenuElementName(index));
   }
 
-  async tapAddAccountButton() {
+  async tapAddAccountButton(): Promise<void> {
     await Gestures.waitAndTap(this.addAccountButton);
   }
 
-  async longPressImportedAccount() {
+  async longPressImportedAccount(): Promise<void> {
     await Gestures.tapAndLongPress(this.getSelectElement(1));
   }
 
-  async swipeToDismissAccountsModal() {
+  async swipeToDismissAccountsModal(): Promise<void> {
     await Gestures.swipe(this.title, 'down', 'fast', 0.6);
     await TestHelpers.delay(2000);
   }
 
-  async tapYesToRemoveImportedAccountAlertButton() {
+  async tapYesToRemoveImportedAccountAlertButton(): Promise<void> {
     await Gestures.waitAndTap(this.removeAccountAlertText);
   }
 
-  async tapConnectAccountsButton() {
+  async tapConnectAccountsButton(): Promise<void> {
     await Gestures.waitAndTap(this.connectAccountsButton);
   }
 }

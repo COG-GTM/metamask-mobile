@@ -18,7 +18,7 @@ class ToastModal {
     return Matchers.getElementByText(ToastSelectorsText.CLOSE_BUTTON);
   }
 
-  async tapToastCloseButton() {
+  async tapToastCloseButton(): Promise<void> {
     await Gestures.waitAndTap(this.toastCloseButton);
   }
 }
