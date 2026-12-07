@@ -14,7 +14,7 @@ Then(/^I am taken to the Import Account screen/, async () => {
   await ImportAccountScreen.isVisible();
 });
 
-When(/^I type (.*) into the private key input field/, async (privateKey) => {
+When(/^I type (.*) into the private key input field/, async (privateKey: string) => {
   await ImportAccountScreen.typePrivateKeyAndDismissKeyboard(privateKey);
 });
 
@@ -29,7 +29,7 @@ Then(/^The account is imported/, async () => {
   await ImportSuccessScreen.tapCloseButton();
 });
 
-Then(/^I should see an error (.*)/, async (errorMessage) => {
+Then(/^I should see an error (.*)/, async (errorMessage: string) => {
   await driver.pause(1000);
   await ImportAccountScreen.isAlertTextVisible(errorMessage);
   await driver.acceptAlert();

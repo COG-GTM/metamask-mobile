@@ -11,7 +11,7 @@ When(/^I tap on the Add a Network button/, async () => {
   await NetworkListModal.tapAddNetworkButton();
 });
 
-When(/^"([^"]*)?" tab is displayed on networks screen/, async (netWorkTab) => {
+When(/^"([^"]*)?" tab is displayed on networks screen/, async (netWorkTab: string) => {
   switch (netWorkTab) {
     case 'POPULAR':
       await NetworksScreen.isPopularNetworksTabVisible();
@@ -28,7 +28,7 @@ When(/^I am on the Popular network view/, async () => {
   await NetworksScreen.isPopularNetworksTabVisible();
 });
 
-When(/^I tap on network "([^"]*)?" to add it/, async (network) => {
+When(/^I tap on network "([^"]*)?" to add it/, async (network: string) => {
   await NetworksScreen.selectNetwork(network);
 });
 
@@ -42,7 +42,7 @@ When(/^I select approve/, async () => {
 
 When(
   /^the network approval modal has button "([^"]*)?" displayed/,
-  async (buttons) => {
+  async (buttons: string) => {
     switch (buttons) {
       case 'Switch Network':
         await NetworkApprovalModal.isSwitchToNetworkButtonDisplayed();
@@ -66,12 +66,12 @@ When(/^I am back to the wallet view/, async () => {
 
 When(
   /^I should see the added network name "([^"]*)?" in the top navigation bar/,
-  async (network) => {
+  async (network: string) => {
     await WalletMainScreen.isNetworkNavbarTitle(network);
   },
 );
 
-Then(/^In settings I tap on "([^"]*)?"/, async (option) => {
+Then(/^In settings I tap on "([^"]*)?"/, async (option: string) => {
   await NetworksScreen.tapOptionInSettings(option); // Can be moved later on to more common page object folder
   const setTimeout = 2000;
   await driver.pause(setTimeout);
@@ -79,7 +79,7 @@ Then(/^In settings I tap on "([^"]*)?"/, async (option) => {
 
 Then(
   /^"([^"]*)?" should be visible below the Custom Networks section/,
-  async (network) => {
+  async (network: string) => {
     await NetworksScreen.isNetworkVisible(network);
   },
 );
@@ -90,13 +90,13 @@ Then(/^I tap on the Add Network button/, async () => {
 
 Then(
   /^"([^"]*)?" is not visible in the Popular Networks section/,
-  async (network) => {
+  async (network: string) => {
     await NetworksScreen.isNetworkNotVisible(network);
     await NetworksScreen.tapCloseNetworkScreen();
   },
 );
 
-Then(/^I tap on the "([^"]*)?" tab/, async (netWorkTab) => {
+Then(/^I tap on the "([^"]*)?" tab/, async (netWorkTab: string) => {
   switch (netWorkTab) {
     case 'POPULAR':
       await NetworksScreen.tapPopularNetworksTab();
@@ -113,7 +113,7 @@ Then(/^the Network name input box is visible/, async () => {
   await NetworksScreen.isNetworkNameVisible();
 });
 
-Then(/^I type "([^"]*)?" into Network name field/, async (data) => {
+Then(/^I type "([^"]*)?" into Network name field/, async (data: string) => {
   await NetworksScreen.typeIntoNetworkName(data);
 });
 
@@ -121,7 +121,7 @@ Then(/^the RPC URL input box is visible/, async () => {
   await NetworksScreen.isRPCUrlFieldVisible();
 });
 
-Then(/^I type "([^"]*)?" into the RPC url field/, async (data) => {
+Then(/^I type "([^"]*)?" into the RPC url field/, async (data: string) => {
   await NetworksScreen.typeIntoRPCURLField(data);
 });
 
@@ -129,7 +129,7 @@ Then(/^the Chain ID input box is visible/, async () => {
   await NetworksScreen.isChainIDInputVisible();
 });
 
-Then(/^I type "([^"]*)?" into the Chain ID field/, async (data) => {
+Then(/^I type "([^"]*)?" into the Chain ID field/, async (data: string) => {
   await NetworksScreen.typeIntoCHAINIDInputField(data);
 });
 
@@ -137,7 +137,7 @@ Then(/^the Network Symbol input box is visible/, async () => {
   await NetworksScreen.isNetworkSymbolFieldVisible();
 });
 
-Then(/^I type "([^"]*)?" into the Network symbol field/, async (data) => {
+Then(/^I type "([^"]*)?" into the Network symbol field/, async (data: string) => {
   await driver.hideKeyboard();
   await NetworksScreen.typeIntoNetworkSymbol(data);
 });
@@ -157,36 +157,36 @@ Then(/^I tap on the Add button to add Custom Network/, async () => {
   await NetworksScreen.tapCustomAddButton();
 });
 
-Then(/^I tap and hold network "([^"]*)?"/, async (network) => {
+Then(/^I tap and hold network "([^"]*)?"/, async (network: string) => {
   await NetworksScreen.tapAndHoldNetwork(network);
 });
 
-Then(/^I should see an alert window with the text "([^"]*)?"/, async (text) => {
+Then(/^I should see an alert window with the text "([^"]*)?"/, async (text: string) => {
   await NetworksScreen.isButtonTextVisibleByXpath(text);
 });
 
-When(/^I click "([^"]*)?" on remove network modal/, async (text) => {
+When(/^I click "([^"]*)?" on remove network modal/, async (text: string) => {
   await NetworksScreen.tapRemoveNetworkButton(text);
 });
 
 Then(
   /^"([^"]*)?" should be removed from the list of RPC networks/,
-  async (network) => {
+  async (network: string) => {
     await NetworksScreen.isNetworkRemoved(network);
   },
 );
 
-Then(/^I tap on network "([^"]*)?" on networks screen/, async (network) => {
+Then(/^I tap on network "([^"]*)?" on networks screen/, async (network: string) => {
   await NetworksScreen.tapOnNetwork(network);
 });
 
-Then(/^I switch to "([^"]*)?" in the network list modal /, async (text) => {
+Then(/^I switch to "([^"]*)?" in the network list modal /, async (text: string) => {
   const setTimeout = 1500;
   await driver.pause(setTimeout);
   await NetworkListModal.changeNetwork(text);
 });
 
-Then(/^a "([^"]*)?" button should be visible/, async (buttons) => {
+Then(/^a "([^"]*)?" button should be visible/, async (buttons: string) => {
   switch (buttons) {
     case 'Delete':
       await NetworksScreen.isDeleteNetworkButtonVisible();
@@ -199,7 +199,7 @@ Then(/^a "([^"]*)?" button should be visible/, async (buttons) => {
   }
 });
 
-Then(/^I tap the "([^"]*)?" button/, async (buttons) => {
+Then(/^I tap the "([^"]*)?" button/, async (buttons: string) => {
   switch (buttons) {
     case 'Delete':
       await NetworksScreen.tapDeleteNetworkButton();
@@ -253,7 +253,7 @@ Given(/^Ganache network is selected$/, async () => {
 
 Then(
   /^"([^"]*)" should be displayed in network educational modal$/,
-  async (network) => {
+  async (network: string) => {
     await NetworkEducationModal.waitForDisplayed();
     await NetworkEducationModal.isNetworkEducationNetworkName(network);
     await NetworkEducationModal.tapGotItButton();

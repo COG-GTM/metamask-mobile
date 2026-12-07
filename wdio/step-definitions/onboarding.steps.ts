@@ -9,7 +9,7 @@ import SkipAccountSecurityModal from '../screen-objects/Modals/SkipAccountSecuri
 import OnboardingWizardModal from '../screen-objects/Modals/OnboardingWizardModal';
 import AddressBarScreen from '../screen-objects/BrowserObject/AddressBarScreen';
 
-Then(/^"([^"]*)?" carousel item is displayed/, async (text) => {
+Then(/^"([^"]*)?" carousel item is displayed/, async (text: string) => {
   switch (text) {
     case 'Welcome to MetaMask':
       await WelcomeScreen.verifyCarouselTitle(1);
@@ -29,7 +29,7 @@ When(/^I swipe left on the carousel/, async () => {
   await WelcomeScreen.swipeNextSlide();
 });
 
-When(/^I tap "([^"]*)"/, async (text) => {
+When(/^I tap "([^"]*)"/, async (text: string) => {
   switch (text) {
     case 'Get started':
       await WelcomeScreen.clickGetStartedButton();
@@ -59,27 +59,27 @@ Then(/^Wallet setup screen is displayed/, async () => {
   await OnboardingScreen.isScreenTitleVisible();
 });
 
-When(/^I type (.*) in SRP field/, async (text) => {
+When(/^I type (.*) in SRP field/, async (text: string) => {
   await ImportFromSeedScreen.typeSecretRecoveryPhrase(text);
 });
 
-When(/^I type (.*) in new password field/, async (text) => {
+When(/^I type (.*) in new password field/, async (text: string) => {
   await ImportFromSeedScreen.typeNewPassword(text);
 });
 
-When(/^I type (.*) in confirm password field/, async (text) => {
+When(/^I type (.*) in confirm password field/, async (text: string) => {
   await ImportFromSeedScreen.typeConfirmPassword(text);
 });
 
-Then(/^device alert (.*) is displayed/, async (text) => {
+Then(/^device alert (.*) is displayed/, async (text: string) => {
   await ImportFromSeedScreen.isAlertTextVisible(text);
 });
 
-Then(/^password strength (.*) is displayed/, async (text) => {
+Then(/^password strength (.*) is displayed/, async (text: string) => {
   await ImportFromSeedScreen.isPasswordStrengthTextCorrect(text);
 });
 
-When(/^On Wallet Setup Screen I tap "([^"]*)?"/, async (text) => {
+When(/^On Wallet Setup Screen I tap "([^"]*)?"/, async (text: string) => {
   switch (text) {
     case 'Create a new wallet':
       await OnboardingScreen.tapCreateNewWalletButton();
@@ -99,15 +99,15 @@ When(
   },
 );
 
-When(/^I input a new password "([^"]*)?"/, async (password) => {
+When(/^I input a new password "([^"]*)?"/, async (password: string) => {
   await CreateNewWalletScreen.inputPasswordInFirstField(password);
 });
 
-When(/^I confirm the new password "([^"]*)?"/, async (password) => {
+When(/^I confirm the new password "([^"]*)?"/, async (password: string) => {
   await CreateNewWalletScreen.inputConfirmPasswordField(password);
 });
 
-When(/^Select "([^"]*)?" on remind secure modal/, async (button) => {
+When(/^Select "([^"]*)?" on remind secure modal/, async (button: string) => {
   await SkipAccountSecurityModal.isVisible();
   switch (button) {
     case 'Skip':

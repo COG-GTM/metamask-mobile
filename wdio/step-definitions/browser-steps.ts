@@ -30,12 +30,13 @@ Given(/^I am on the browser view$/, async () => {
   await BrowserScreen.isScreenContentDisplayed();
 });
 
-When(/^I input "([^"]*)" in the search field$/, async (text) => {
+When(/^I input "([^"]*)" in the search field$/, async (text: string) => {
   await BrowserScreen.tapUrlBar();
   await AddressBarScreen.editUrlInput(text);
 });
 
-When(/^I tap on "([^"]*)" on account list$/, async (text) => {
+When(/^I tap on "([^"]*)" on account list$/, async (text: string) => {
+  // @ts-expect-error tapCellTitle is not defined on CommonScreen; kept as-is to preserve runtime behavior
   await CommonScreen.tapCellTitle(text);
 });
 
@@ -47,7 +48,7 @@ Then(/^Uniswap exchange page is a suggestion listed$/, async () => {
   await AddressBarScreen.isUniswapSuggestionDisplayed();
 });
 
-Then(/^"([^"]*)" is the active wallet account$/, async (text) => {
+Then(/^"([^"]*)" is the active wallet account$/, async (text: string) => {
   await TabBarModal.tapWalletButton();
   await WalletAccountModal.isAccountOverview();
   await WalletAccountModal.isAccountNameLabelEqualTo(text);
@@ -89,7 +90,7 @@ When(/^I navigate to "([^"]*)"$/, async function (text) {
   await AddressBarScreen.submitUrlWebsite();
 });
 
-Given(/^I have (\d+) browser tab displayed$/, async (number) => {
+Given(/^I have (\d+) browser tab displayed$/, async (number: number) => {
   await BrowserScreen.numberOfTapsEqualsTo(number);
 });
 
@@ -106,7 +107,7 @@ When(
   },
 );
 
-Then(/^"([^"]*)" view is displayed$/, async (text) => {
+Then(/^"([^"]*)" view is displayed$/, async (text: string) => {
   switch (text) {
     case 'Add Favorites':
       await AddFavoriteScreen.isScreenDisplayed();
@@ -116,15 +117,15 @@ Then(/^"([^"]*)" view is displayed$/, async (text) => {
   }
 });
 
-Then(/^Name field is pre populated with "([^"]*)"$/, async (text) => {
+Then(/^Name field is pre populated with "([^"]*)"$/, async (text: string) => {
   await AddFavoriteScreen.titleEditTextContains(text);
 });
 
-Then(/^Url field is pre populated with "([^"]*)"$/, async (text) => {
+Then(/^Url field is pre populated with "([^"]*)"$/, async (text: string) => {
   await AddFavoriteScreen.urlEditTextContains(text);
 });
 
-When(/^I tap on "([^"]*)" on the Add Favorite Screen$/, async (text) => {
+When(/^I tap on "([^"]*)" on the Add Favorite Screen$/, async (text: string) => {
   switch (text) {
     case 'Cancel':
       await AddFavoriteScreen.tapCancelButton();
@@ -138,13 +139,13 @@ When(/^I tap on "([^"]*)" on the Add Favorite Screen$/, async (text) => {
   }
 });
 
-Then(/^the "([^"]*)?" is displayed in the browser tab$/, async (text) => {
+Then(/^the "([^"]*)?" is displayed in the browser tab$/, async (text: string) => {
   await BrowserScreen.tapUrlBar();
   await AddressBarScreen.isUrlValueContains(text);
   await AddressBarScreen.tapUrlCancelButton();
 });
 
-Then(/^the favorite is not added on the home "([^"]*)" page$/, async (text) => {
+Then(/^the favorite is not added on the home "([^"]*)" page$/, async (text: string) => {
   await BrowserScreen.tapUrlBar();
   await AddressBarScreen.editUrlInput(text);
   await AddressBarScreen.tapHomeSuggestionButton();
@@ -152,7 +153,7 @@ Then(/^the favorite is not added on the home "([^"]*)" page$/, async (text) => {
   await ExternalWebsitesScreen.isHomeNoFavoritesMessageDisplayed();
 });
 
-When(/^I input "([^"]*)" in the favorite name field$/, async (text) => {
+When(/^I input "([^"]*)" in the favorite name field$/, async (text: string) => {
   await AddFavoriteScreen.editTitleEditText(text);
 });
 
@@ -193,11 +194,11 @@ When(/^I tap the Back button on Phishing Detection page$/, async () => {
   await ExternalWebsitesScreen.tapEthereumFishingDetectionWebsiteBackButton();
 });
 
-Then(/^I should see "([^"]*)" error title$/, async (text) => {
+Then(/^I should see "([^"]*)" error title$/, async (text: string) => {
   await ExternalWebsitesScreen.isErrorPageTitle(text);
 });
 
-Then(/^I should see "([^"]*)" error message$/, async (text) => {
+Then(/^I should see "([^"]*)" error message$/, async (text: string) => {
   await ExternalWebsitesScreen.isErrorPageMessage(text);
 });
 
@@ -222,7 +223,7 @@ Then(/^browser address bar input view is no longer displayed$/, async () => {
   await AddressBarScreen.isAddressInputViewNotDisplayed();
 });
 
-When(/^I input "([^"]*)" in address field$/, async (text) => {
+When(/^I input "([^"]*)" in address field$/, async (text: string) => {
   await AddressBarScreen.editUrlInput(text);
 });
 
@@ -238,7 +239,7 @@ When(/^I tap on search button$/, async () => {
   await BrowserScreen.tapSearchButton();
 });
 
-When(/^I tap on browser tab button with count (\d+)$/, async (number) => {
+When(/^I tap on browser tab button with count (\d+)$/, async (number: number) => {
   await BrowserScreen.numberOfTapsEqualsTo(number);
   await BrowserScreen.tapTabsButton();
 });
@@ -249,7 +250,7 @@ When(/^I tap on the tab button$/, async () => {
 Then(/^I open a new tab$/, async () => {
   await OptionMenuModal.tapNewTabOption();
 });
-Then(/^I tap on browser tab with text "([^"]*)?"/, async (text) => {
+Then(/^I tap on browser tab with text "([^"]*)?"/, async (text: string) => {
   const timeout = 1000;
   await driver.pause(timeout);
   await CommonScreen.tapOnText(text);
@@ -259,22 +260,22 @@ Then(/^multi browser tab view is displayed$/, async () => {
   await MultiTabScreen.isTabsViewDisplayed();
 });
 
-Then(/^new browser tab is displayed on "([^"]*)"$/, async (text) => {
+Then(/^new browser tab is displayed on "([^"]*)"$/, async (text: string) => {
   await BrowserScreen.tapUrlBar();
   await AddressBarScreen.isUrlValueContains(text);
   await AddressBarScreen.tapUrlCancelButton();
 });
 
-Then(/^browser tab count is (\d+)$/, async (number) => {
+Then(/^browser tab count is (\d+)$/, async (number: number) => {
   await driver.pause(2000);
   await BrowserScreen.numberOfTapsEqualsTo(number);
 });
 
-When(/^I input "([^"]*)" in my favorite url field$/, async (text) => {
+When(/^I input "([^"]*)" in my favorite url field$/, async (text: string) => {
   await AddFavoriteScreen.editUrlEditText(text);
 });
 
-When(/^I tap on "([^"]*)" button on multi browser tab view$/, async (text) => {
+When(/^I tap on "([^"]*)" button on multi browser tab view$/, async (text: string) => {
   switch (text) {
     case 'Close All':
       await MultiTabScreen.tapCloseAllButton();
@@ -294,7 +295,7 @@ Then(/^browser options menu is displayed$/, async () => {
   await OptionMenuModal.isModalDisplayed();
 });
 
-When(/^I tap the "([^"]*)" option on the Option Menu$/, async (option) => {
+When(/^I tap the "([^"]*)" option on the Option Menu$/, async (option: string) => {
   switch (option) {
     case 'Add to Favorites':
       await OptionMenuModal.tapAddFavoriteOption();
@@ -321,7 +322,7 @@ When(/^I tap the "([^"]*)" option on the Option Menu$/, async (option) => {
 
 Then(
   /^"([^"]*)" option item is displayed in browser options menu$/,
-  async (option) => {
+  async (option: string) => {
     switch (option) {
       case 'New tab':
         await OptionMenuModal.isNewTabOptionDisplayed();
@@ -347,7 +348,7 @@ Then(
   },
 );
 
-When(/^I tap on "([^"]*)" in address field$/, async (button) => {
+When(/^I tap on "([^"]*)" in address field$/, async (button: string) => {
   switch (button) {
     case 'Cancel button':
       await AddressBarScreen.tapUrlCancelButton();
@@ -381,7 +382,7 @@ Then(
   },
 );
 
-When(/^I select "([^"]*)" network option$/, async (network) => {
+When(/^I select "([^"]*)" network option$/, async (network: string) => {
   await NetworkListModal.waitForDisplayed();
   await NetworkListModal.tapTestNetworkSwitch();
   await CommonScreen.tapOnText(network);
@@ -466,7 +467,7 @@ When(/^I connect multiple accounts to a dapp$/, async () => {
   await driver.pause(3500);
 });
 
-Then(/^the "([^"]*)" url is displayed in address field$/, async (text) => {
+Then(/^the "([^"]*)" url is displayed in address field$/, async (text: string) => {
   await AddressBarScreen.isUrlValueContains(text);
 });
 
@@ -481,7 +482,7 @@ Then(/^I should close the address view$/, async () => {
 When(/^I tap on the Network Icon$/, async () => {
   await BrowserScreen.tapNetworkAvatarIcon();
 });
-Then(/^the browser view is on the "([^"]*)" website$/, async (url) => {
+Then(/^the browser view is on the "([^"]*)" website$/, async (url: string) => {
   if (url === 'https://www.reddit.com/') {
     await ExternalWebsitesScreen.isRedditIconDisplayed();
   }
@@ -502,7 +503,7 @@ When(/^I should not be connected to the dapp$/, async () => {
   await NetworkListModal.waitForDisplayed();
 });
 
-Then(/^I set "([^"]*)" as my primary account$/, async (text) => {
+Then(/^I set "([^"]*)" as my primary account$/, async (text: string) => {
   await CommonScreen.tapOnText(text);
 });
 

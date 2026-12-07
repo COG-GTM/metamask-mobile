@@ -8,7 +8,7 @@ Given(/^the Network List Modal is Displayed$/, async () => {
   await NetworkListModal.waitForDisplayed();
 });
 
-Then(/^the Test Network toggle value should be "([^"]*)"$/, async (value) => {
+Then(/^the Test Network toggle value should be "([^"]*)"$/, async (value: string) => {
   await NetworkListModal.isTestNetworkToggle(value);
 });
 

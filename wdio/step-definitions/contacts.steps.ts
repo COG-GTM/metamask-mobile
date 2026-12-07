@@ -9,7 +9,7 @@ Then(/^I am on the contacts view/, async () => {
   await Contacts.waitForDisplayed();
 });
 
-Then(/^I tap on the "([^"]*)?" button/, async (text) => {
+Then(/^I tap on the "([^"]*)?" button/, async (text: string) => {
   await CommonScreen.tapOnText(text);
 });
 
@@ -17,28 +17,28 @@ Then(/^I tap button Add contact which is now enabled/, async () => {
   await AddContact.tapAddContactButton();
 });
 
-Then(/^I input "([^"]*)?" into the contact name field/, async (name) => {
+Then(/^I input "([^"]*)?" into the contact name field/, async (name: string) => {
   await AddContact.waitForDisplay();
   await AddContact.fillContactNameField(name);
 });
 
-Then(/^I input "([^"]*)?" in the Address field/, async (name) => {
+Then(/^I input "([^"]*)?" in the Address field/, async (name: string) => {
   await AddContact.fillAddressField(name);
 });
 
-Then(/^I tap on contact name "([^"]*)?"/, async (name) => {
+Then(/^I tap on contact name "([^"]*)?"/, async (name: string) => {
   await driver.pause(2500);
   await Contacts.tapOnText(name); // duplicate of line # in the wallet-view.step file
 });
 
-Then(/^the saved contact "([^"]*)?" should appear/, async (contactName) => {
+Then(/^the saved contact "([^"]*)?" should appear/, async (contactName: string) => {
   await Contacts.waitForDisplayed();
   await AddressBookModal.isContactNameVisible(contactName);
 });
 
 Then(
   /^the deleted contact "([^"]*)?" should not appear/,
-  async (contactName) => {
+  async (contactName: string) => {
     await Contacts.waitForDisplayed();
     await AddressBookModal.isDeletedContactNameNotVisible(contactName);
   },
@@ -46,7 +46,7 @@ Then(
 
 Then(
   /^I have a saved contact "([^"]*)?" on the contacts view/,
-  async (name) => {
+  async (name: string) => {
     await AddressBookModal.isContactNameVisible(name);
   },
 );
@@ -57,7 +57,7 @@ Then(/I tap on Edit button to edit Saved contact details/, async () => {
   await AddContact.waitForAddContactButton();
 });
 
-Then(/I can edit the contact name to "([^"]*)?"/, async (name) => {
+Then(/I can edit the contact name to "([^"]*)?"/, async (name: string) => {
   await AddContact.waitForAddContactButton();
   await AddContact.fillContactNameField(name);
   await driver.hideKeyboard();
@@ -72,7 +72,7 @@ Then(
 
 Then(
   /^I should not see "([^"]*)?" appear in the contact list/,
-  async (contactName) => {
+  async (contactName: string) => {
     const timeout = 1000;
     await driver.pause(timeout);
     await AddressBookModal.isDeletedContactNameNotVisible(contactName);

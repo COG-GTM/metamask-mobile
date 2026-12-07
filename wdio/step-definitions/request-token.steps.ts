@@ -11,11 +11,11 @@ Then(/^I tap on the close payment request icon/, async () => {
   await SendLinkScreen.closePaymentRequest();
 });
 
-When(/^I type "([^"]*)?" into the Request Amount field/, async (amount) => {
+When(/^I type "([^"]*)?" into the Request Amount field/, async (amount: string) => {
   await RequestTokenScreen.typeAmountInRequest(amount);
 });
 
-Then(/^I type "([^"]*)?" in the Search Assets field/, async (searchRequest) => {
+Then(/^I type "([^"]*)?" in the Search Assets field/, async (searchRequest: string) => {
   const timeout = 1000;
   await driver.pause(timeout);
   await RequestTokenScreen.inputSearchRequestField(searchRequest);
