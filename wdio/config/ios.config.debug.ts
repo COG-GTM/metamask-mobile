@@ -1,8 +1,12 @@
-import { config } from '../../wdio.conf';
+import { config as baseConfig } from '../../wdio.conf';
+
+const config = baseConfig as WebdriverIO.Config & {
+  cucumberOpts: WebdriverIO.CucumberOpts;
+};
 
 // Appium capabilities
 // https://appium.io/docs/en/writing-running-appium/caps/
-config.capabilities = [
+const capabilities = [
   {
     platformName: 'iOS',
     noReset: false,
@@ -18,9 +22,10 @@ config.capabilities = [
     language: 'en',
   },
 ];
+config.capabilities = capabilities;
 
 config.cucumberOpts.tagExpression = '@performance and @iosApp'; // pass tag to run tests specific to ios
 
 const _config = config;
- 
+
 export { _config as config };

@@ -1,5 +1,18 @@
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace WebdriverIO {
+    interface Browser {
+      // Not part of the webdriverio/appium typings but used by the wdio tests.
+      getPlatform(): Promise<string>;
+    }
+  }
+}
+
 class Selectors {
-  static async getElementByPlatform(id, isNested = false) {
+  static async getElementByPlatform(
+    id: string,
+    isNested = false,
+  ): Promise<WebdriverIO.Element | undefined> {
     if (!isNested) {
       return $(`~${id}`);
     }
@@ -18,11 +31,15 @@ class Selectors {
     }
   }
 
-  static async getXpathByContentDesc(id) {
+  static async getXpathByContentDesc(
+    id: string,
+  ): Promise<WebdriverIO.ElementArray> {
     return driver.$$(`//*[@content-desc='${id}']`);
   }
 
-  static async getXpathElementByText(text) {
+  static async getXpathElementByText(
+    text: string,
+  ): Promise<WebdriverIO.Element | undefined> {
     const platform = await driver.getPlatform();
     if (platform === 'iOS') {
       return await $(`//*[@name='${text}']`);
@@ -33,7 +50,9 @@ class Selectors {
     }
   }
 
-  static async getXpathElementByTextContains(text) {
+  static async getXpathElementByTextContains(
+    text: string,
+  ): Promise<WebdriverIO.Element | undefined> {
     const platform = await driver.getPlatform();
     if (platform === 'iOS') {
       return await $(`//*[contains(@name, '${text}')]`);
@@ -44,7 +63,9 @@ class Selectors {
     }
   }
 
-  static async getXpathElementByResourceId(id) {
+  static async getXpathElementByResourceId(
+    id: string,
+  ): Promise<WebdriverIO.Element | undefined> {
     const platform = await driver.getPlatform();
     if (platform === 'iOS') {
       return await $(`~${id}`);
@@ -55,7 +76,7 @@ class Selectors {
     }
   }
 
-  static async getElementByCss(css) {
+  static async getElementByCss(css: string): Promise<WebdriverIO.Element> {
     return await $(css);
   }
 }

@@ -1,8 +1,14 @@
 import { removeSync } from 'fs-extra';
+import { Local } from 'browserstack-local';
 import generateTestReports from '../utils/generateTestReports';
-import { config } from '../../wdio.conf';
+import { config as baseConfig } from '../../wdio.conf';
 
-const browserstack = require('browserstack-local');
+type BrowserStackConfig = WebdriverIO.Config & {
+  cucumberOpts: WebdriverIO.CucumberOpts;
+};
+
+const config = baseConfig as BrowserStackConfig;
+let bsLocal: Local;
 
 // BrowserStack credentials
 config.user = process.env.BROWSERSTACK_USERNAME;
@@ -33,7 +39,8 @@ const upgradeCapabilities = [
     'appium:deviceName': process.env.BROWSERSTACK_DEVICE || 'iPhone 15 Pro',
     'appium:platformVersion': process.env.BROWSERSTACK_OS_VERSION || '17.3',
     'appium:automationName': 'XCUITest',
-    'appium:app': process.env.PRODUCTION_APP_URL || process.env.BROWSERSTACK_IOS_APP_URL,
+    'appium:app':
+      process.env.PRODUCTION_APP_URL || process.env.BROWSERSTACK_IOS_APP_URL,
     'appium:noReset': true,
     'appium:settings[snapshotMaxDepth]': 62,
     'appium:settings[customSnapshotTimeout]': 50000,
@@ -48,26 +55,27 @@ const isAppUpgrade = process.argv.includes('--upgrade');
 const isPerformance = process.argv.includes('--performance');
 const { selectedCapabilities, defaultTagExpression } = (() => {
   if (isAppUpgrade) {
-      return {
-          selectedCapabilities: upgradeCapabilities,
-          defaultTagExpression: '@upgrade and @iosApp',
-      };
+    return {
+      selectedCapabilities: upgradeCapabilities,
+      defaultTagExpression: '@upgrade and @iosApp',
+    };
   } else if (isPerformance) {
-      return {
-          selectedCapabilities: defaultCapabilities,
-          defaultTagExpression: '@performance and @iosApp',
-      };
+    return {
+      selectedCapabilities: defaultCapabilities,
+      defaultTagExpression: '@performance and @iosApp',
+    };
   } else {
-      return {
-          selectedCapabilities: defaultCapabilities,
-          defaultTagExpression: '@smoke and @iosApp',
-      };
+    return {
+      selectedCapabilities: defaultCapabilities,
+      defaultTagExpression: '@smoke and @iosApp',
+    };
   }
 })();
 
 // Apply the selected configuration
 config.capabilities = selectedCapabilities;
-config.cucumberOpts.tagExpression = process.env.BROWSERSTACK_TAG_EXPRESSION || defaultTagExpression;
+config.cucumberOpts.tagExpression =
+  process.env.BROWSERSTACK_TAG_EXPRESSION || defaultTagExpression;
 
 config.waitforTimeout = 10000;
 config.connectionRetryTimeout = 90000;
@@ -75,16 +83,18 @@ config.connectionRetryCount = 3;
 // BrowserStack Local setup
 config.onPrepare = function () {
   removeSync('./wdio/reports');
-  return new Promise((resolve, reject) => {
-    exports.bs_local = new browserstack.Local();
-    exports.bs_local.start({ key: config.key }, (error) => error ? reject(error) : resolve());
+  return new Promise<void>((resolve, reject) => {
+    bsLocal = new Local();
+    bsLocal.start({ key: config.key }, (error?: Error) =>
+      error ? reject(error) : resolve(),
+    );
   });
 };
 
 config.onComplete = function () {
   generateTestReports();
-  return new Promise((resolve, reject) => {
-    exports.bs_local.stop((error) => error ? reject(error) : resolve());
+  return new Promise<void>((resolve, reject) => {
+    bsLocal.stop((error?: Error) => (error ? reject(error) : resolve()));
   });
 };
 
@@ -93,4 +103,4 @@ delete config.port;
 delete config.path;
 delete config.services;
 
-module.exports = { config };
+export { config };

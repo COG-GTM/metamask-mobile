@@ -6,10 +6,27 @@ import {
   renameSync,
   writeFileSync,
 } from 'fs';
-import { Parser } from 'xml2js';
-import { generate } from 'multiple-cucumber-html-reporter';
 
-function generateTestReports() {
+interface JUnitReport {
+  testsuites: { testsuite: { $: { name: string } }[] };
+}
+
+// xml2js and multiple-cucumber-html-reporter ship without type declarations.
+/* eslint-disable @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports */
+const { Parser } = require('xml2js') as {
+  Parser: new () => {
+    parseString(
+      xml: string,
+      callback: (err: Error | null, result: JUnitReport) => void,
+    ): void;
+  };
+};
+const { generate } = require('multiple-cucumber-html-reporter') as {
+  generate: (options: { jsonDir: string; reportPath: string }) => void;
+};
+/* eslint-enable @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports */
+
+function generateTestReports(): void {
   // Generate the report when it all tests are done
   generate({
     jsonDir: './wdio/reports/json',
