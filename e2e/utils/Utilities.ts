@@ -9,12 +9,12 @@ export default class Utilities {
    *
    * @param {string[]} regexstrings - An array of strings to be formatted for exact matching in a regex pattern.
    * @returns {string} A string formatted for exact matching within a regex pattern,
-   *                    encapsulating the input strings in a way that they can be matched as literals.
+   * encapsulating the input strings in a way that they can be matched as literals.
    * @example
    * // returns '\\("apple","banana","cherry"\\)'
    * formatForExactMatchGroup(['apple', 'banana', 'cherry']);
    */
-  static formatForExactMatchGroup(regexstrings) {
+  static formatForExactMatchGroup(regexstrings: string[]): string {
     return `\\("${regexstrings.join('","')}"\\)`;
   }
 
@@ -27,7 +27,7 @@ export default class Utilities {
    * @returns {string} A regex pattern string formatted for exact matching of blacklisted URLs.
    * @example
    */
-  static get BlacklistURLs() {
+  static get BlacklistURLs(): string {
     return this.formatForExactMatchGroup(blacklistURLs);
   }
 }

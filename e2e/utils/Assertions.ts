@@ -1,8 +1,14 @@
-import { waitFor } from 'detox';
+import { waitFor, expect as detoxExpect } from 'detox';
 import Matchers from './Matchers';
 
 // Global timeout variable
 const TIMEOUT = 15000;
+
+type MaybePromise<T> = T | Promise<T>;
+type DetoxElement =
+  | Detox.NativeElement
+  | Detox.WebElement
+  | Detox.SystemElement;
 
 /**
  * Class representing a set of assertions for Detox testing.
@@ -13,9 +19,13 @@ class Assertions {
    * @param {Promise<Detox.IndexableNativeElement | Detox.IndexableSystemElement | Detox.NativeElement>} elementId - The ID of the element to check.
    * @param timeout
    */
-  static async checkIfVisible(elementId, timeout = TIMEOUT) {
+  static async checkIfVisible(
+    elementId: MaybePromise<DetoxElement>,
+    timeout = TIMEOUT,
+  ): Promise<boolean> {
     try {
-      await waitFor(await elementId)
+      // Detox only types waitFor() for native elements; callers also pass system/web elements.
+      await waitFor((await elementId) as Detox.NativeElement)
         .toBeVisible()
         .withTimeout(timeout);
       return true;
@@ -24,14 +34,15 @@ class Assertions {
     }
   }
 
-
   /**
    * Check if an element with the specified web selector exists.
    * @param {Promise<Detox.IndexableNativeElement | Detox.IndexableSystemElement | Detox.NativeElement>} elementId - The ID of the element to check.
    */
-  static async webViewElementExists(elementId) {
+  static async webViewElementExists(
+    elementId: MaybePromise<DetoxElement>,
+  ): Promise<void> {
     // rename this. We are checking if element is visible.
-    return await expect(await elementId).toExist();
+    return await detoxExpect((await elementId) as Detox.WebElement).toExist();
   }
 
   /**
@@ -39,10 +50,14 @@ class Assertions {
    * @param {Promise<Detox.IndexableNativeElement | Detox.IndexableSystemElement>} elementId - The ID of the element to check.
    * @param {number} [timeout=TIMEOUT] - Timeout in milliseconds.
    */
-  static async checkIfNotVisible(elementId, timeout = TIMEOUT) {
+  static async checkIfNotVisible(
+    elementId: MaybePromise<DetoxElement>,
+    timeout = TIMEOUT,
+  ): Promise<void> {
     // rename this. We are checking if element is not visible.
 
-    return await waitFor(await elementId)
+    // Detox only types waitFor() for native elements; callers also pass system/web elements.
+    return await waitFor((await elementId) as Detox.NativeElement)
       .not.toBeVisible()
       .withTimeout(timeout);
   }
@@ -53,7 +68,11 @@ class Assertions {
    * @param {string} text - The text content to check.
    * @param {number} [timeout=TIMEOUT] - Timeout in milliseconds.
    */
-  static async checkIfElementToHaveText(elementId, text, timeout = TIMEOUT) {
+  static async checkIfElementToHaveText(
+    elementId: MaybePromise<Detox.NativeElement>,
+    text: string,
+    timeout = TIMEOUT,
+  ): Promise<void> {
     // Rename me. The naming convention here is terrible.
 
     return await waitFor(await elementId)
@@ -67,7 +86,11 @@ class Assertions {
    * @param {string} label - The label content to check.
    * @param {number} [timeout=TIMEOUT] - Timeout in milliseconds.
    */
-  static async checkIfElementHasLabel(elementId, label, timeout = TIMEOUT) {
+  static async checkIfElementHasLabel(
+    elementId: MaybePromise<Detox.NativeElement>,
+    label: string,
+    timeout = TIMEOUT,
+  ): Promise<void> {
     return await waitFor(await elementId)
       .toHaveLabel(label)
       .withTimeout(timeout);
@@ -78,9 +101,12 @@ class Assertions {
    * @param {string} text - The text to check if displayed.
    * @param {number} [timeout=TIMEOUT] - Timeout in milliseconds.
    */
-  static async checkIfTextIsDisplayed(text, timeout = TIMEOUT) {
-    const element = Matchers.getElementByText(text);
-    return this.checkIfVisible(element, timeout);
+  static async checkIfTextIsDisplayed(
+    text: string,
+    timeout = TIMEOUT,
+  ): Promise<boolean> {
+    const textElement = Matchers.getElementByText(text);
+    return this.checkIfVisible(textElement, timeout);
   }
 
   /**
@@ -88,9 +114,12 @@ class Assertions {
    * @param {string} text - The text to check if not displayed.
    * @param {number} [timeout=TIMEOUT] - Timeout in milliseconds.
    */
-  static async checkIfTextIsNotDisplayed(text, timeout = TIMEOUT) {
-    const element = Matchers.getElementByText(text);
-    return this.checkIfNotVisible(element, timeout);
+  static async checkIfTextIsNotDisplayed(
+    text: string,
+    timeout = TIMEOUT,
+  ): Promise<void> {
+    const textElement = Matchers.getElementByText(text);
+    return this.checkIfNotVisible(textElement, timeout);
   }
 
   /**
@@ -99,7 +128,11 @@ class Assertions {
    * @param {string} text - The text content to check.
    * @param {number} [timeout=TIMEOUT] - Timeout in milliseconds.
    */
-  static async checkIfElementNotToHaveText(elementId, text, timeout = TIMEOUT) {
+  static async checkIfElementNotToHaveText(
+    elementId: MaybePromise<Detox.NativeElement>,
+    text: string,
+    timeout = TIMEOUT,
+  ): Promise<void> {
     // Rename me. The naming convention here is terrible.
 
     return await waitFor(await elementId)
@@ -114,10 +147,10 @@ class Assertions {
    * @param {number} [timeout=TIMEOUT] - Timeout in milliseconds.
    */
   static async checkIfElementDoesNotHaveLabel(
-    elementId,
-    label,
+    elementId: MaybePromise<Detox.NativeElement>,
+    label: string,
     timeout = TIMEOUT,
-  ) {
+  ): Promise<void> {
     // Rename me. The naming convention here is terrible.
 
     return await waitFor(await elementId)
@@ -129,16 +162,20 @@ class Assertions {
    * Check if the toggle with the specified ID is in the "on" state.
    * @param {Promise<Detox.IndexableNativeElement>} elementID - The ID of the toggle element.
    */
-  static async checkIfToggleIsOn(elementID) {
-    return expect(await elementID).toHaveToggleValue(true);
+  static async checkIfToggleIsOn(
+    elementID: MaybePromise<Detox.NativeElement>,
+  ): Promise<void> {
+    return detoxExpect(await elementID).toHaveToggleValue(true);
   }
 
   /**
    * Check if the toggle with the specified ID is in the "off" state.
    * @param {Promise<Detox.IndexableNativeElement>} elementID - The ID of the toggle element.
    */
-  static async checkIfToggleIsOff(elementID) {
-    return expect(await elementID).toHaveToggleValue(false);
+  static async checkIfToggleIsOff(
+    elementID: MaybePromise<Detox.NativeElement>,
+  ): Promise<void> {
+    return detoxExpect(await elementID).toHaveToggleValue(false);
   }
 
   /**
@@ -146,7 +183,10 @@ class Assertions {
    * @param {string} actualText - The actual text value to check.
    * @param {string} expectedText - The expected text value to match against.
    */
-  static async checkIfTextMatches(actualText, expectedText) {
+  static async checkIfTextMatches(
+    actualText: string,
+    expectedText: string,
+  ): Promise<void> {
     try {
       if (!actualText || !expectedText) {
         throw new Error('Both actual and expected text must be provided');
@@ -168,7 +208,10 @@ class Assertions {
    * @param {Object} actualObject - The actual object to check.
    * @param {Object} expectedObject - The expected object to match against.
    */
-  static async checkIfObjectsMatch(actualObject, expectedObject) {
+  static async checkIfObjectsMatch(
+    actualObject: object,
+    expectedObject: object,
+  ): Promise<void> {
     try {
       if (!actualObject || !expectedObject) {
         throw new Error('Both actual and expected objects must be provided');
@@ -194,7 +237,10 @@ class Assertions {
    * @param {Array} array - The array to check.
    * @param {number} expectedLength - The expected length of the array.
    */
-  static async checkIfArrayHasLength(array, expectedLength) {
+  static async checkIfArrayHasLength(
+    array: unknown[],
+    expectedLength: number,
+  ): Promise<void> {
     try {
       if (!Array.isArray(array)) {
         throw new Error('The provided value is not an array');
@@ -219,9 +265,11 @@ class Assertions {
    * Note: This assertion does not test UI elements. It is intended for testing values such as events from the mock server or other non-UI data.
    * @param {*} value - The value to check.
    */
-  static async checkIfValueIsPresent(value) {
+  static async checkIfValueIsPresent(value: unknown): Promise<boolean> {
     if (value === null || value === undefined || value === '') {
-      throw new Error('Value is not present (null, undefined, or empty string)');
+      throw new Error(
+        'Value is not present (null, undefined, or empty string)',
+      );
     }
     return true;
   }
