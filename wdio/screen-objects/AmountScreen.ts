@@ -9,7 +9,7 @@ import {
 
 class AmountScreen {
   // Never assigned: isTokenCorrect has always read an undefined property.
-  declare readonly confirmAmount: undefined;
+  readonly confirmAmount: undefined;
 
   get amountInputField() {
     return Selectors.getElementByPlatform(TRANSACTION_AMOUNT_INPUT);
