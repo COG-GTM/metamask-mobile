@@ -63,55 +63,55 @@ class OnboardingWizardModal {
     );
   }
 
-  async isVisible() {
+  async isVisible(): Promise<void> {
     await expect(this.container).toBeDisplayed();
   }
 
-  async isNotVisible() {
+  async isNotVisible(): Promise<void> {
     await expect(this.container).not.toBeDisplayed();
   }
 
-  async tapNoThanksButton() {
+  async tapNoThanksButton(): Promise<void> {
     await Gestures.waitAndTap(this.noThanksButton);
   }
 
-  async tapTakeTourButton() {
+  async tapTakeTourButton(): Promise<void> {
     await Gestures.waitAndTap(this.takeTourButton);
   }
 
-  async isHeaderDisplayedByXPath(text) {
+  async isHeaderDisplayedByXPath(text: string): Promise<void> {
     await expect(await Selectors.getXpathElementByText(text)).toBeDisplayed();
   }
 
-  async isStep2ContentDisplayed() {
+  async isStep2ContentDisplayed(): Promise<void> {
     await expect(await this.step2Description).toBeDisplayed();
   }
 
-  async isStep3ContentDisplayed() {
+  async isStep3ContentDisplayed(): Promise<void> {
     await expect(await this.step3Description).toBeDisplayed();
   }
 
-  async isStep4ContentDisplayed() {
+  async isStep4ContentDisplayed(): Promise<void> {
     await expect(await this.step4Description).toBeDisplayed();
   }
 
-  async isStep5ContentDisplayed() {
+  async isStep5ContentDisplayed(): Promise<void> {
     await expect(await this.step5Description).toBeDisplayed();
   }
 
-  async isStep6ContentDisplayed() {
+  async isStep6ContentDisplayed(): Promise<void> {
     await expect(await this.step6Description).toBeDisplayed();
   }
 
-  async tapGotItButton() {
+  async tapGotItButton(): Promise<void> {
     await Gestures.tap(this.onBoardingWizardGotItButton);
   }
 
-  async isGotItButtonNotDisplayed() {
+  async isGotItButtonNotDisplayed(): Promise<void> {
     await expect(this.onBoardingWizardGotItButton).not.toBeExisting();
   }
 
-  async tapBackButton() {
+  async tapBackButton(): Promise<void> {
     await Gestures.waitAndTap(this.backButton);
   }
 }

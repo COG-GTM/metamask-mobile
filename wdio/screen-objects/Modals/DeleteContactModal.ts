@@ -19,16 +19,16 @@ class DeleteContactModal {
     return Selectors.getXpathElementByText(DELETE_CONTACT_MODAL_CANCEL_BUTTON);
   }
 
-  async waitForTitle() {
-    const title = await this.title;
+  async waitForTitle(): Promise<void> {
+    const title = (await this.title)!;
     await title.waitForDisplayed();
   }
 
-  async tapDeleteButton() {
+  async tapDeleteButton(): Promise<void> {
     await Gestures.waitAndTap(this.deleteButton);
   }
 
-  async tapCancelButton() {
+  async tapCancelButton(): Promise<void> {
     await Gestures.waitAndTap(this.cancelButton);
   }
 }

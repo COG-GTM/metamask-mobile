@@ -26,11 +26,11 @@ class TabBarModal {
     return Selectors.getXpathElementByResourceId(TabBarSelectorIDs.ACTIVITY);
   }
 
-  async tapWalletButton() {
-    const walletButton = await this.walletButton;
+  async tapWalletButton(): Promise<void> {
+    const walletButton = (await this.walletButton)!;
     await walletButton.waitForDisplayed();
 
-    const browserScreen = await BrowserScreen.container;
+    const browserScreen = (await BrowserScreen.container)!;
     let isBrowserDisplayed = true;
 
     while (isBrowserDisplayed) {
@@ -40,23 +40,23 @@ class TabBarModal {
     }
   }
 
-  async tapBrowserButton() {
+  async tapBrowserButton(): Promise<void> {
     await Gestures.waitAndTap(this.browserButton);
   }
 
-  async tapActionButton() {
-    const actionButton = await this.actionButton;
+  async tapActionButton(): Promise<void> {
+    const actionButton = (await this.actionButton)!;
     await actionButton.waitForEnabled();
     await driver.pause(3000);
     await Gestures.longPress(actionButton, 500);
   }
 
-  async tapSettingButton() {
+  async tapSettingButton(): Promise<void> {
     await driver.pause(10000);
     await Gestures.waitAndTap(this.settingsButton);
   }
 
-  async tapActivityButton() {
+  async tapActivityButton(): Promise<void> {
     await Gestures.waitAndTap(this.activityButton);
   }
 }

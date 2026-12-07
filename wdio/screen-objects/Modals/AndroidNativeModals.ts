@@ -6,7 +6,7 @@ class AndroidNativeModals {
     return Selectors.getXpathElementByResourceId(ANDROID_SHARE_MODAL);
   }
 
-  async isShareModalDisabled() {
+  async isShareModalDisabled(): Promise<void> {
     await expect(this.shareModal).toBeDisplayed();
   }
 }

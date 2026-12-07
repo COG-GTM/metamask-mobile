@@ -21,15 +21,15 @@ class DeleteWalletModal {
     );
   }
 
-  async tapIUnderstandContinue(text) {
+  async tapIUnderstandContinue(text?: string): Promise<void> {
     await Gestures.waitAndTap(this.iUnderstandContinueButton);
   }
 
-  async typeTextDelete(deleteText) {
-    await Gestures.typeText(this.deleteInput, deleteText, false);
+  async typeTextDelete(deleteText: string): Promise<void> {
+    await Gestures.typeText(this.deleteInput, deleteText);
   }
 
-  async tapDeleteMyWallet() {
+  async tapDeleteMyWallet(): Promise<void> {
     await Gestures.waitAndTap(this.deleteMyWalletButton);
   }
 }

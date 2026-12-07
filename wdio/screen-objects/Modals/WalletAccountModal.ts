@@ -15,29 +15,29 @@ class WalletAccountModal {
     return Selectors.getXpathElementByResourceId(WalletViewSelectorsIDs.ACCOUNT_OVERVIEW);
   }
 
-  async longPressAccountNameLabel() {
+  async longPressAccountNameLabel(): Promise<void> {
     await Gestures.longPress(this.accountNameLabelText, 1000);
   }
 
-  async editAccountNameLabel(text) {
+  async editAccountNameLabel(text: string): Promise<void> {
     await Gestures.typeText(this.accountNameLabelInput, text);
   }
 
-  async isAccountNameLabelEditable() {
+  async isAccountNameLabelEditable(): Promise<void> {
     await expect(this.accountNameLabelInput).toBeDisplayed();
   }
 
-  async isAccountNameLabelEqualTo(expected) {
+  async isAccountNameLabelEqualTo(expected: string): Promise<void> {
     await expect(this.accountNameLabelText).toHaveText(expected);
   }
 
-  async isAccountInputLabelEqualTo(expected) {
-    const textFromElement = await this.accountNameLabelInput;
+  async isAccountInputLabelEqualTo(expected: string): Promise<void> {
+    const textFromElement = (await this.accountNameLabelInput)!;
     const accountName = await textFromElement.getText();
     await expect(accountName).toContain(expected);
   }
 
-  async isAccountOverview() {
+  async isAccountOverview(): Promise<void> {
     await expect(await this.walletAccountOverview).toBeDisplayed();
   }
 }

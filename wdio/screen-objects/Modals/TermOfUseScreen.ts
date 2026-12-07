@@ -25,45 +25,45 @@ class TermOfUseScreen {
     return Selectors.getXpathElementByResourceId(TermsOfUseModalSelectorsIDs.WEBVIEW);
   }
 
-  async isDisplayed() {
-    const container = await this.container;
+  async isDisplayed(): Promise<void> {
+    const container = (await this.container)!;
     await container.waitForDisplayed();
   }
 
-  async textIsDisplayed() {
-    const termsText = await Selectors.getXpathElementByTextContains(
+  async textIsDisplayed(): Promise<void> {
+    const termsText = (await Selectors.getXpathElementByTextContains(
       'Last Updated',
-    );
+    ))!;
     await termsText.waitForDisplayed();
   }
 
-  async isNotDisplayed() {
-    const container = await this.container;
+  async isNotDisplayed(): Promise<void> {
+    const container = (await this.container)!;
     await container.waitForExist({ reverse: true });
   }
 
-  async tapAgreeCheckBox() {
+  async tapAgreeCheckBox(): Promise<void> {
     await Gestures.waitAndTap(this.checkbox);
   }
 
-  async tapScrollEndButton() {
+  async tapScrollEndButton(): Promise<void> {
     await Gestures.swipeUp(0.5);
     await Gestures.swipeUp(0.5);
     await Gestures.swipeUp(0.5);
     await Gestures.waitAndTap(this.scrollEndArrowButton);
   }
 
-  async acceptIsEnabled() {
-    const element = await this.acceptButton;
+  async acceptIsEnabled(): Promise<boolean> {
+    const element = (await this.acceptButton)!;
     return element.isEnabled();
   }
 
-  async isCheckBoxChecked() {
-    const element = await this.checkbox;
+  async isCheckBoxChecked(): Promise<boolean> {
+    const element = (await this.checkbox)!;
     return element.isEnabled();
   }
 
-  async tapAcceptButton() {
+  async tapAcceptButton(): Promise<void> {
     await Gestures.tap(this.acceptButton);
   }
 }

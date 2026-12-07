@@ -11,13 +11,13 @@ class AddAccountModal {
     return Selectors.getXpathElementByResourceId(AddAccountBottomSheetSelectorsIDs.IMPORT_ACCOUNT_BUTTON);
   }
 
-  async tapNewAccountButton() {
+  async tapNewAccountButton(): Promise<void> {
     await Gestures.waitAndTap(this.newAccountButton);
-    const newAccountButton = await this.newAccountButton;
+    const newAccountButton = (await this.newAccountButton)!;
     await newAccountButton.waitForExist({ reverse: true });
   }
 
-  async tapImportAccountButton() {
+  async tapImportAccountButton(): Promise<void> {
     await Gestures.waitAndTap(this.importAccountButton);
   }
 }

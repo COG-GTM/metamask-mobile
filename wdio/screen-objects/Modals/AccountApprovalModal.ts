@@ -29,48 +29,48 @@ class AccountApprovalModal {
     return Selectors.getXpathElementByText('Next');
   }
 
-  async tapConnectMultipleAccountsButton() {
+  async tapConnectMultipleAccountsButton(): Promise<void> {
     await Gestures.waitAndTap(this.connectMultipleAccountsButton);
-    const element = await this.connectMultipleAccountsButton;
+    const element = (await this.connectMultipleAccountsButton)!;
     await element.waitForExist({ reverse: true });
   }
 
-  async tapConnectButtonByText() {
+  async tapConnectButtonByText(): Promise<void> {
     await Gestures.tapTextByXpath('Connect'); // needed for browser specific tests
   }
 
-  async tapConfirmButtonByText() {
+  async tapConfirmButtonByText(): Promise<void> {
     await Gestures.tapTextByXpath('Confirm'); // needed for browser specific tests
   }
 
-  async tapUseDefaultApproveByText() {
+  async tapUseDefaultApproveByText(): Promise<void> {
     await Gestures.tapTextByXpath('Use default'); // needed for browser specific tests
   }
 
-  async setTokenAmount(amount) {
+  async setTokenAmount(amount: string): Promise<void> {
     await Gestures.typeText(this.amountInputField, amount);
   }
 
-  async tapNextButtonByText() {
+  async tapNextButtonByText(): Promise<void> {
     await Gestures.waitAndTap(this.nextButton);
   }
 
-  async tapApproveButtonByText() {
+  async tapApproveButtonByText(): Promise<void> {
     await Gestures.tapTextByXpath('Approve'); // needed for browser specific tests
   }
 
-  async isVisible() {
-    const modalContainer = await this.modalContainer;
+  async isVisible(): Promise<void> {
+    const modalContainer = (await this.modalContainer)!;
     await modalContainer.waitForDisplayed();
   }
 
-  async waitForDisappear() {
-    const element = await this.modalContainer;
+  async waitForDisappear(): Promise<void> {
+    const element = (await this.modalContainer)!;
     await element.waitForExist({ reverse: true });
   }
 
-  async tapSelectAllButton() {
-    const selectAllButton = await this.selectAllButton;
+  async tapSelectAllButton(): Promise<void> {
+    const selectAllButton = (await this.selectAllButton)!;
     await selectAllButton.waitForDisplayed();
     let text = await selectAllButton.getText();
     while (text === 'Select all') {
