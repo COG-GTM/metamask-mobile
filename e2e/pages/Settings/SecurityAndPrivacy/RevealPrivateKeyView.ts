@@ -6,21 +6,21 @@ import Matchers from '../../../utils/Matchers';
 import Gestures from '../../../utils/Gestures';
 
 class RevealPrivateKey {
-  get container() {
+  get container(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       RevealSeedViewSelectorsIDs.REVEAL_CREDENTIAL_CONTAINER_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get passwordInputToRevealCredential() {
+  get passwordInputToRevealCredential(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       RevealSeedViewSelectorsIDs.PASSWORD_INPUT_BOX_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get passwordWarning() {
+  get passwordWarning(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       RevealSeedViewSelectorsIDs.PASSWORD_WARNING_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get scrollViewIdentifier() {
@@ -29,38 +29,38 @@ class RevealPrivateKey {
     );
   }
 
-  get privateKey() {
+  get privateKey(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByText(
       RevealSeedViewSelectorsIDs.REVEAL_CREDENTIAL_TEXT,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get revealPrivateKeyButton() {
+  get revealPrivateKeyButton(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       RevealSeedViewSelectorsIDs.REVEAL_CREDENTIAL_BUTTON_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get revealCredentialCopyToClipboardButton() {
+  get revealCredentialCopyToClipboardButton(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       RevealSeedViewSelectorsIDs.REVEAL_CREDENTIAL_COPY_TO_CLIPBOARD_BUTTON,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get revealCredentialQRCodeTab() {
+  get revealCredentialQRCodeTab(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByText(
       RevealSeedViewSelectorsText.REVEAL_CREDENTIAL_QR_CODE_TAB_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get revealCredentialQRCodeImage() {
+  get revealCredentialQRCodeImage(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       RevealSeedViewSelectorsIDs.REVEAL_CREDENTIAL_QR_CODE_IMAGE_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get doneButton() {
+  get doneButton(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByText(
       RevealSeedViewSelectorsText.REVEAL_CREDENTIAL_DONE,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   async tapDoneButton() {
@@ -82,7 +82,7 @@ class RevealPrivateKey {
   async scrollToDone() {
     await Gestures.scrollToElement(this.doneButton, this.scrollViewIdentifier);
   }
-  async enterPasswordToRevealSecretCredential(password) {
+  async enterPasswordToRevealSecretCredential(password: string) {
     await Gestures.typeTextAndHideKeyboard(
       this.passwordInputToRevealCredential,
       password,

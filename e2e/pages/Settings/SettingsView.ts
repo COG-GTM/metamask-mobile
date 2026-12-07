@@ -7,59 +7,77 @@ import {
 import { CommonSelectorsText } from '../../selectors/Common.selectors';
 
 class SettingsView {
-  get generalSettingsButton() {
-    return Matchers.getElementByID(SettingsViewSelectorsIDs.GENERAL);
+  get generalSettingsButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SettingsViewSelectorsIDs.GENERAL,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get advancedButton() {
-    return Matchers.getElementByID(SettingsViewSelectorsIDs.ADVANCED);
+  get advancedButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SettingsViewSelectorsIDs.ADVANCED,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get contactsSettingsButton() {
-    return Matchers.getElementByID(SettingsViewSelectorsIDs.CONTACTS);
+  get contactsSettingsButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SettingsViewSelectorsIDs.CONTACTS,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get securityAndPrivacyButton() {
-    return Matchers.getElementByID(SettingsViewSelectorsIDs.SECURITY);
+  get securityAndPrivacyButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SettingsViewSelectorsIDs.SECURITY,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get networksButton() {
-    return Matchers.getElementByID(SettingsViewSelectorsIDs.NETWORKS);
+  get networksButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SettingsViewSelectorsIDs.NETWORKS,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get notificationsButton() {
-    return Matchers.getElementByID(SettingsViewSelectorsIDs.NOTIFICATIONS);
+  get notificationsButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SettingsViewSelectorsIDs.NOTIFICATIONS,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get aesCryptoTestForm() {
+  get aesCryptoTestForm(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       SettingsViewSelectorsIDs.AES_CRYPTO_TEST_FORM,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get lockSettingsButton() {
-    return Matchers.getElementByID(SettingsViewSelectorsIDs.LOCK);
+  get lockSettingsButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SettingsViewSelectorsIDs.LOCK,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
-  get contactSupportButton() {
-    return Matchers.getElementByID(SettingsViewSelectorsIDs.CONTACT);
+  get contactSupportButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SettingsViewSelectorsIDs.CONTACT,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get contactSupportSectionTitle() {
+  get contactSupportSectionTitle(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByText(
       SettingsViewSelectorsText.CONTACT_SUPPORT_TITLE,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get backupAndSyncSectionButton() {
+  get backupAndSyncSectionButton(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       SettingsViewSelectorsIDs.BACKUP_AND_SYNC,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get alertButton() {
-    return device.getPlatform() === 'android'
-      ? Matchers.getElementByText(CommonSelectorsText.YES_ALERT_BUTTON)
-      : Matchers.getElementByLabel(CommonSelectorsText.YES_ALERT_BUTTON);
+  get alertButton(): Promise<Detox.IndexableNativeElement> {
+    return (
+      device.getPlatform() === 'android'
+        ? Matchers.getElementByText(CommonSelectorsText.YES_ALERT_BUTTON)
+        : Matchers.getElementByLabel(CommonSelectorsText.YES_ALERT_BUTTON)
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get scrollViewIdentifier() {
