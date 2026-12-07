@@ -1,4 +1,3 @@
-// @ts-check
 import { NotificationDetailsViewSelectorsIDs } from '../../selectors/Notifications/NotificationDetailsView.selectors';
 import Gestures from '../../utils/Gestures';
 import Matchers from '../../utils/Matchers';
@@ -13,7 +12,7 @@ class NotificationsDetailView {
     );
   }
 
-  async tapOnBackButton() {
+  async tapOnBackButton(): Promise<void> {
     await Gestures.waitAndTap(this.backButton);
   }
 }

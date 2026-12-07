@@ -9,12 +9,12 @@ class SelectPaymentMethodView {
     );
   }
 
-  async tapPaymentMethodOption(paymentMethod) {
+  async tapPaymentMethodOption(paymentMethod: string): Promise<void> {
     const paymentMethodOption = Matchers.getElementByText(paymentMethod);
     await Gestures.waitAndTap(paymentMethodOption);
   }
 
-  async tapContinueButton() {
+  async tapContinueButton(): Promise<void> {
     await Gestures.waitAndTap(this.continueButton);
   }
 }

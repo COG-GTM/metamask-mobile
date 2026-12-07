@@ -7,7 +7,7 @@ class BuyGetStartedView {
     return Matchers.getElementByText(GetStartedSelectors.GET_STARTED);
   }
 
-  async tapGetStartedButton() {
+  async tapGetStartedButton(): Promise<void> {
     await Gestures.waitAndTap(this.getStartedButton);
   }
 }

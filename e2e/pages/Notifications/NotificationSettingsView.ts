@@ -1,4 +1,3 @@
-// @ts-check
 import {
   NotificationSettingsViewSelectorsIDs,
   NotificationSettingsViewSelectorsText,
@@ -27,28 +26,22 @@ class NotificationsSettingsView {
       NotificationSettingsViewSelectorsText.ACCOUNT_ACTIVITY_SECTION,
     );
   }
-  accountNotificationToggle(
-    /** @type {string} */
-    address,
-  ) {
+  accountNotificationToggle(address: string) {
     return Matchers.getElementByID(
       NotificationSettingsViewSelectorsIDs.ACCOUNT_NOTIFICATION_TOGGLE(address),
     );
   }
 
-  async tapNotificationToggle() {
+  async tapNotificationToggle(): Promise<void> {
     await Gestures.waitAndTap(this.notificationToggle);
   }
-  async tapPushNotificationsToggle() {
+  async tapPushNotificationsToggle(): Promise<void> {
     await Gestures.waitAndTap(this.pushNotificationsToggle);
   }
-  async tapFeatureAnnouncementsToggle() {
+  async tapFeatureAnnouncementsToggle(): Promise<void> {
     await Gestures.waitAndTap(this.featureAnnonucementsToggle);
   }
-  async tapAccountNotificationsToggle(
-    /** @type {string} */
-    address,
-  ) {
+  async tapAccountNotificationsToggle(address: string): Promise<void> {
     await Gestures.waitAndTap(this.accountNotificationToggle(address));
   }
 }

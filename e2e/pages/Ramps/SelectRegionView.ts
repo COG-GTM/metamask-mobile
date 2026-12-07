@@ -7,12 +7,12 @@ class SelectRegionView {
     return Matchers.getElementByText(SelectRegionSelectors.CONTINUE_BUTTON);
   }
 
-  async tapRegionOption(region) {
+  async tapRegionOption(region: string): Promise<void> {
     const regionOption = Matchers.getElementByText(region);
     await Gestures.waitAndTap(regionOption);
   }
 
-  async tapContinueButton() {
+  async tapContinueButton(): Promise<void> {
     await Gestures.waitAndTap(this.continueButton);
   }
 }

@@ -24,11 +24,11 @@ class NetworkAddedBottomSheet {
     );
   }
 
-  async tapSwitchToNetwork() {
+  async tapSwitchToNetwork(): Promise<void> {
     await Gestures.waitAndTap(this.switchNetworkButton);
   }
 
-  async tapCloseButton() {
+  async tapCloseButton(): Promise<void> {
     await Gestures.waitAndTap(this.closeNetworkButton);
   }
 }

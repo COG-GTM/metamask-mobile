@@ -2,6 +2,9 @@ import { NetworkApprovalBottomSheetSelectorsIDs } from '../../selectors/Network/
 import Matchers from '../../utils/Matchers';
 import Gestures from '../../utils/Gestures';
 
+// Matchers JSDoc returns NativeElement unions but Gestures JSDoc expects IndexableNativeElement; only NativeElement APIs are used.
+type GestureTarget = Promise<Detox.IndexableNativeElement>;
+
 class NetworkApprovalBottomSheet {
   get container() {
     return Matchers.getElementByID(
@@ -26,11 +29,11 @@ class NetworkApprovalBottomSheet {
     );
   }
 
-  async tapApproveButton() {
-    await Gestures.tap(this.approvedButton);
+  async tapApproveButton(): Promise<void> {
+    await Gestures.tap(this.approvedButton as GestureTarget);
   }
-  async tapCancelButton() {
-    await Gestures.tap(this.cancelButton);
+  async tapCancelButton(): Promise<void> {
+    await Gestures.tap(this.cancelButton as GestureTarget);
   }
 }
 

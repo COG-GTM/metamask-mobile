@@ -2,7 +2,7 @@ import Matchers from '../utils/Matchers';
 import Gestures from '../utils/Gestures';
 import {
   CommonSelectorsIDs,
-  CommonSelectorsText
+  CommonSelectorsText,
 } from '../selectors/Common.selectors';
 
 class CommonView {
@@ -22,15 +22,15 @@ class CommonView {
     return Matchers.getElementByText(CommonSelectorsText.OK_ALERT_BUTTON);
   }
 
-  async tapBackButton() {
+  async tapBackButton(): Promise<void> {
     await Gestures.waitAndTap(this.backButton);
   }
 
-  async tapOkAlert() {
+  async tapOkAlert(): Promise<void> {
     await Gestures.waitAndTap(this.okAlertByText);
   }
 
-  async tapOKAlertButton() {
+  async tapOKAlertButton(): Promise<void> {
     await Gestures.waitAndTap(this.okAlertButton);
   }
 }

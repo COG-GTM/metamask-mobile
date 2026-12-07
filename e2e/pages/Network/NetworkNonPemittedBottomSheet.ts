@@ -1,14 +1,9 @@
-import {
-  NetworkListModalSelectorsIDs,
-  NetworkListModalSelectorsText,
-} from '../../selectors/Network/NetworkListModal.selectors';
 import Matchers from '../../utils/Matchers';
 import Gestures from '../../utils/Gestures';
 import {
   NetworkNonPemittedBottomSheetSelectorsIDs,
   NetworkNonPemittedBottomSheetSelectorsText,
 } from '../../selectors/Network/NetworkNonPemittedBottomSheet.selectors';
-import TestHelpers from '../../helpers';
 
 class NetworkNonPemittedBottomSheet {
   get addThisNetworkTitle() {
@@ -59,31 +54,31 @@ class NetworkNonPemittedBottomSheet {
     );
   }
 
-  async tapAddThisNetworkButton() {
+  async tapAddThisNetworkButton(): Promise<void> {
     await Gestures.waitAndTap(this.addThisNetworkButton);
   }
 
-  async tapSepoliaNetworkName() {
+  async tapSepoliaNetworkName(): Promise<void> {
     await Gestures.waitAndTap(this.sepoliaNetworkName);
   }
 
-  async tapEthereumMainNetNetworkName() {
+  async tapEthereumMainNetNetworkName(): Promise<void> {
     await Gestures.waitAndTap(this.ethereumMainNetNetworkName);
   }
 
-  async tapLineaSepoliaNetworkName() {
+  async tapLineaSepoliaNetworkName(): Promise<void> {
     await Gestures.waitAndTap(this.lineaSepoliaNetworkName);
   }
 
-  async tapElysiumTestnetNetworkName() {
+  async tapElysiumTestnetNetworkName(): Promise<void> {
     await Gestures.waitAndTap(this.elysiumTestnetNetworkName);
   }
 
-  async tapChooseFromPermittedNetworksButton() {
+  async tapChooseFromPermittedNetworksButton(): Promise<void> {
     await Gestures.waitAndTap(this.chooseFromPermittedNetworksButton);
   }
 
-  async tapEditPermissionsButton() {
+  async tapEditPermissionsButton(): Promise<void> {
     await Gestures.waitAndTap(this.editPermissionsButton);
   }
 }

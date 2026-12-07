@@ -1,4 +1,3 @@
-// @ts-check
 import { EnableNotificationModalSelectorsIDs } from '../../selectors/Notifications/EnableNotificationModal.selectors';
 import Gestures from '../../utils/Gestures';
 import Matchers from '../../utils/Matchers';
@@ -18,7 +17,7 @@ class EnableNotificationsModal {
     );
   }
 
-  async tapOnConfirm() {
+  async tapOnConfirm(): Promise<void> {
     await Gestures.waitAndTap(this.enable_button);
   }
 }
