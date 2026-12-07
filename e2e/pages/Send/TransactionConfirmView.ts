@@ -40,16 +40,16 @@ class TransactionConfirmationView {
     );
   }
 
-  get transactionAmount() {
+  get transactionAmount(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       TransactionConfirmViewSelectorsIDs.CONFIRM_TXN_AMOUNT,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get estimatedGasLink() {
+  get estimatedGasLink(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       EditGasViewSelectorsIDs.ESTIMATED_FEE_TEST_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get transactionViewContainer() {
@@ -89,34 +89,34 @@ class TransactionConfirmationView {
     );
   }
 
-  async tapConfirmButton() {
+  async tapConfirmButton(): Promise<void> {
     await Gestures.waitAndTap(this.confirmButton);
   }
 
-  async tapCancelButton() {
+  async tapCancelButton(): Promise<void> {
     await Gestures.waitAndTap(this.cancelButton);
   }
 
-  async tapEstimatedGasLink(index = 0) {
+  async tapEstimatedGasLink(index = 0): Promise<void> {
     await Gestures.swipe(this.transactionAmount, 'up', 'fast');
     await TestHelpers.delay(1000);
     await Gestures.TapAtIndex(this.estimatedGasLink, index);
   }
 
-  async tapLowPriorityGasOption() {
+  async tapLowPriorityGasOption(): Promise<void> {
     await Gestures.waitAndTap(this.LowPriorityText);
   }
-  async tapMarketPriorityGasOption() {
+  async tapMarketPriorityGasOption(): Promise<void> {
     await Gestures.waitAndTap(this.MarketPriorityText);
   }
-  async tapAggressivePriorityGasOption() {
+  async tapAggressivePriorityGasOption(): Promise<void> {
     await Gestures.waitAndTap(this.AggressivePriorityText);
   }
 
-  async tapMaxPriorityFeeSaveButton() {
+  async tapMaxPriorityFeeSaveButton(): Promise<void> {
     await Gestures.waitAndTap(this.EditPrioritySaveButtonText);
   }
-  async tapAdvancedOptionsPriorityGasOption() {
+  async tapAdvancedOptionsPriorityGasOption(): Promise<void> {
     await Gestures.waitAndTap(this.EditPriorityAdvancedOptionsText);
   }
 }

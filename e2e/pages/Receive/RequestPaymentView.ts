@@ -7,16 +7,16 @@ class RequestPaymentView {
     return Matchers.getElementByID(RequestPaymentViewSelectors.BACK_BUTTON_ID);
   }
 
-  get tokenSearchInput() {
+  get tokenSearchInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       RequestPaymentViewSelectors.TOKEN_SEARCH_INPUT_BOX,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  get requestAmountInput() {
+  get requestAmountInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       RequestPaymentViewSelectors.REQUEST_AMOUNT_INPUT_BOX_ID,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get requestPaymentContainer() {
@@ -31,20 +31,20 @@ class RequestPaymentView {
     );
   }
 
-  async tapBackButton() {
+  async tapBackButton(): Promise<void> {
     await Gestures.waitAndTap(this.backButton);
   }
 
-  async searchForToken(token) {
+  async searchForToken(token: string): Promise<void> {
     await Gestures.typeTextAndHideKeyboard(this.tokenSearchInput, token);
   }
 
-  async tapOnToken(token) {
-    const tokenElement = await Matchers.getElementByText(token, 1);
+  async tapOnToken(token: string): Promise<void> {
+    const tokenElement = Matchers.getElementByText(token, 1);
     await Gestures.waitAndTap(tokenElement);
   }
 
-  async typeInTokenAmount(amount) {
+  async typeInTokenAmount(amount: string): Promise<void> {
     await Gestures.typeTextAndHideKeyboard(this.requestAmountInput, amount);
   }
 }

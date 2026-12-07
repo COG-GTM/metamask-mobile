@@ -14,6 +14,7 @@ class ImportSrpView {
   }
 
   get clearButton() {
+    // @ts-expect-error CLEAR_BUTTON is not defined in ImportSRPIDs (pre-existing); kept to preserve runtime behavior
     return Matchers.getElementByID(ImportSRPIDs.CLEAR_BUTTON);
   }
 
@@ -21,21 +22,21 @@ class ImportSrpView {
     return Matchers.getElementByID(ImportSRPIDs.SRP_SELECTION_DROPDOWN);
   }
 
-  inputOfIndex(srpIndex) {
+  inputOfIndex(srpIndex: number): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       ImportSRPIDs.SRP_INPUT_WORD_NUMBER + `-${srpIndex}`,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  async tapImportButton() {
+  async tapImportButton(): Promise<void> {
     await Gestures.waitAndTap(this.importButton);
   }
 
-  async enterSrpWord(srpIndex, word) {
+  async enterSrpWord(srpIndex: number, word: string): Promise<void> {
     await Gestures.typeTextAndHideKeyboard(this.inputOfIndex(srpIndex), word);
   }
 
-  async selectNWordSrp(numberOfWords) {
+  async selectNWordSrp(numberOfWords: number): Promise<void> {
     await Gestures.waitAndTap(this.dropdown);
     await Gestures.waitAndTap(
       Matchers.getElementByLabel(`I have a ${numberOfWords} word phrase`),

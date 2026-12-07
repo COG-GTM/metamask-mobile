@@ -7,10 +7,10 @@ class AddAddressModal {
     return Matchers.getElementByID(AddAddressModalSelectorsIDs.CONTAINER);
   }
 
-  get aliasInput() {
+  get aliasInput(): Promise<Detox.IndexableNativeElement> {
     return Matchers.getElementByID(
       AddAddressModalSelectorsIDs.ENTER_ALIAS_INPUT,
-    );
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get saveButton() {
@@ -23,15 +23,15 @@ class AddAddressModal {
     return Matchers.getElementByID(AddAddressModalSelectorsIDs.TITLE);
   }
 
-  async typeInAlias(name) {
+  async typeInAlias(name: string): Promise<void> {
     await Gestures.typeTextAndHideKeyboard(this.aliasInput, name);
   }
 
-  async tapSaveButton() {
+  async tapSaveButton(): Promise<void> {
     await Gestures.waitAndTap(this.saveButton);
   }
 
-  async tapTitle() {
+  async tapTitle(): Promise<void> {
     await Gestures.waitAndTap(this.title);
   }
 }

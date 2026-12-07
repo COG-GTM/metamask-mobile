@@ -63,8 +63,10 @@ class WalletView {
     return Matchers.getElementByText(WalletViewSelectorsText.NFTS_TAB);
   }
 
-  get nftTabContainer() {
-    return Matchers.getElementByID(WalletViewSelectorsIDs.NFT_TAB_CONTAINER);
+  get nftTabContainer(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      WalletViewSelectorsIDs.NFT_TAB_CONTAINER,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get importNFTButton() {
@@ -173,80 +175,84 @@ class WalletView {
     );
   }
 
-  get carouselSlide() {
-    return Matchers.getElementByID(WalletViewSelectorsIDs.CAROUSEL_SLIDE);
+  get carouselSlide(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      WalletViewSelectorsIDs.CAROUSEL_SLIDE,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  async tapCurrentMainWalletAccountActions() {
+  async tapCurrentMainWalletAccountActions(): Promise<void> {
     await Gestures.waitAndTap(this.currentMainWalletAccountActions);
   }
 
-  async tapOnToken(token, index = 0) {
-    const element = Matchers.getElementByText(
+  async tapOnToken(token?: string, index = 0): Promise<void> {
+    const tokenElement = Matchers.getElementByText(
       token || WalletViewSelectorsText.DEFAULT_TOKEN,
       index,
     );
-    await Gestures.waitAndTap(element);
+    await Gestures.waitAndTap(tokenElement);
   }
 
-  async tapIdenticon() {
+  async tapIdenticon(): Promise<void> {
     await Gestures.waitAndTap(this.accountIcon);
   }
 
-  async tapBellIcon() {
+  async tapBellIcon(): Promise<void> {
     await Gestures.waitAndTap(this.notificationBellIcon);
   }
 
-  async tapNetworksButtonOnNavBar() {
+  async tapNetworksButtonOnNavBar(): Promise<void> {
     await TestHelpers.tap(WalletViewSelectorsIDs.NAVBAR_NETWORK_BUTTON);
   }
 
-  async tapNftTab() {
+  async tapNftTab(): Promise<void> {
     await Gestures.waitAndTap(this.nftTab);
   }
 
-  async scrollDownOnNFTsTab() {
+  async scrollDownOnNFTsTab(): Promise<void> {
     await Gestures.swipe(this.nftTabContainer, 'up', 'slow', 0.6);
   }
 
-  async scrollUpOnNFTsTab() {
+  async scrollUpOnNFTsTab(): Promise<void> {
     await Gestures.swipe(this.nftTabContainer, 'down', 'slow', 0.6);
   }
 
-  async tapImportNFTButton() {
+  async tapImportNFTButton(): Promise<void> {
     await Gestures.waitAndTap(this.importNFTButton);
   }
 
   get testCollectible() {
     return device.getPlatform() === 'android'
       ? Matchers.getElementByID(WalletViewSelectorsIDs.COLLECTIBLE_FALLBACK, 1)
-      : Matchers.getElementByID(WalletViewSelectorsIDs.TEST_COLLECTIBLE,1);
+      : Matchers.getElementByID(WalletViewSelectorsIDs.TEST_COLLECTIBLE, 1);
   }
 
-  async tapOnNftName() {
+  async tapOnNftName(): Promise<void> {
     await Gestures.waitAndTap(this.testCollectible);
   }
 
-  async tapImportTokensButton() {
+  async tapImportTokensButton(): Promise<void> {
     await Gestures.waitAndTap(this.importTokensButton);
   }
 
-  async tapImportTokensFooterLink() {
+  async tapImportTokensFooterLink(): Promise<void> {
     await Gestures.waitAndTap(this.importTokensFooterLink);
   }
 
-  async tapOnNFTInWallet(nftName) {
+  async tapOnNFTInWallet(nftName: string): Promise<void> {
     const elem = Matchers.getElementByText(nftName);
     await Gestures.waitAndTap(elem);
   }
 
-  async removeTokenFromWallet(token) {
-    const elem = Matchers.getElementByText(token);
+  async removeTokenFromWallet(token: string): Promise<void> {
+    const elem = Matchers.getElementByText(
+      token,
+    ) as Promise<Detox.IndexableNativeElement>;
     await Gestures.tapAndLongPress(elem);
     await Gestures.waitAndTap(this.hideTokensLabel);
   }
 
-  async tokenInWallet(tokenName) {
+  async tokenInWallet(tokenName: string) {
     return Matchers.getElementByText(tokenName);
   }
 
@@ -256,59 +262,60 @@ class WalletView {
     );
   }
 
-  async nftIDInWallet(nftId) {
+  async nftIDInWallet(nftId: string) {
     return Matchers.getElementByID(nftId);
   }
 
-  async nftInWallet(nftName) {
+  async nftInWallet(nftName: string) {
     return Matchers.getElementByText(nftName);
   }
 
-  async tapNewTokensFound() {
+  async tapNewTokensFound(): Promise<void> {
     await Gestures.waitAndTap(this.tokenDetectionLinkButton);
   }
 
-  async tapPortfolio() {
+  async tapPortfolio(): Promise<void> {
     await Gestures.waitAndTap(this.portfolioButton);
   }
 
-  async tapTokenNetworkFilter() {
+  async tapTokenNetworkFilter(): Promise<void> {
     await Gestures.waitAndTap(this.tokenNetworkFilter);
   }
 
-  async tapSortBy() {
+  async tapSortBy(): Promise<void> {
     await Gestures.waitAndTap(this.sortBy);
   }
 
-  async tapTokenNetworkFilterAll() {
+  async tapTokenNetworkFilterAll(): Promise<void> {
     await Gestures.waitAndTap(this.tokenNetworkFilterAll);
   }
 
-  async tapTokenNetworkFilterCurrent() {
+  async tapTokenNetworkFilterCurrent(): Promise<void> {
     await Gestures.waitAndTap(this.tokenNetworkFilterCurrent);
   }
 
-  async tapOnEarnButton() {
+  async tapOnEarnButton(): Promise<void> {
     await Gestures.waitAndTap(this.earnButton);
   }
 
-  async tapOnStakedEthereum() {
+  async tapOnStakedEthereum(): Promise<void> {
     await Gestures.waitAndTap(this.stakedEthereumLabel);
   }
 
-  async tapOnStakeMore() {
+  async tapOnStakeMore(): Promise<void> {
     await Gestures.waitAndTap(this.stakeMoreButton);
   }
 
-  async tapCancelButton() {
+  async tapCancelButton(): Promise<void> {
     await Gestures.waitAndTap(this.cancelButton);
   }
 
-  async tapCarouselCloseButton() {
+  async tapCarouselCloseButton(): Promise<void> {
+    // @ts-expect-error carouselCloseButton is not defined on this class (pre-existing bug); kept as-is to preserve runtime behavior
     await Gestures.tap(this.carouselCloseButton);
   }
 
-  async tapCarouselSlide() {
+  async tapCarouselSlide(): Promise<void> {
     await Gestures.tap(this.carouselSlide);
   }
 }
