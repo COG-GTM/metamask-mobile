@@ -11,10 +11,9 @@ const PATCHED_WS_VERSIONS: Record<number, [number, number, number]> = {
 };
 
 const getLockedWsVersions = (): string[] => {
-  const lockfile = fs.readFileSync(
-    path.resolve(__dirname, '../../../yarn.lock'),
-    'utf8',
-  );
+  const lockfile = fs
+    .readFileSync(path.resolve(__dirname, '../../../yarn.lock'), 'utf8')
+    .replace(/\r\n/g, '\n');
   return lockfile
     .split(/\n\n+/)
     .filter((entry) => /^"?ws@/.test(entry))
