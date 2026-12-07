@@ -49,10 +49,7 @@ import EntryScriptWeb3 from '../../../core/EntryScriptWeb3';
 import ErrorBoundary from '../ErrorBoundary';
 import { getRpcMethodMiddleware } from '../../../core/RPCMethods/RPCMethodMiddleware';
 import downloadFile from '../../../util/browser/downloadFile';
-import {
-  MAX_MESSAGE_LENGTH,
-  MAX_PENDING_BRIDGE_MESSAGES,
-} from '../../../constants/dapp';
+import { MAX_MESSAGE_LENGTH } from '../../../constants/dapp';
 import sanitizeUrlInput from '../../../util/url/sanitizeUrlInput';
 import {
   getCaip25Caveat,
@@ -193,12 +190,6 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
   }>();
   // Increments on every navigation so a stale onLoadStart cannot bind a bridge after its await
   const navigationIdRef = useRef(0);
-  // Origin of the navigation whose bridge is pending; only its messages are queued
-  const pendingBridgeOriginRef = useRef<string>();
-  // Messages received while no bridge exists, tagged with the origin of the page that sent them
-  const pendingBridgeMessagesRef = useRef<
-    { senderOrigin: string; message: Record<string, unknown> }[]
-  >([]);
   const fromHomepage = useRef(false);
   const wizardScrollAdjustedRef = useRef(false);
   const searchEngine = useSelector(selectSearchEngine);
@@ -894,20 +885,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
           (nativeEvent as { senderOrigin?: string }).senderOrigin ??
           new URLParse(nativeEvent.url).origin;
         const bridge = backgroundBridgeRef.current;
-        if (!bridge) {
-          if (
-            senderOrigin === pendingBridgeOriginRef.current &&
-            pendingBridgeMessagesRef.current.length <
-              MAX_PENDING_BRIDGE_MESSAGES
-          ) {
-            pendingBridgeMessagesRef.current.push({
-              senderOrigin,
-              message: dataParsed,
-            });
-          }
-          return;
-        }
-        if (senderOrigin !== new URLParse(bridge.url).origin) {
+        if (!bridge || senderOrigin !== new URLParse(bridge.url).origin) {
           return;
         }
         bridge.onMessage(dataParsed);
@@ -967,15 +945,6 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
         isMainFrame,
       });
       backgroundBridgeRef.current = newBridge;
-
-      const bridgeOrigin = new URLParse(urlBridge).origin;
-      const pendingMessages = pendingBridgeMessagesRef.current;
-      pendingBridgeMessagesRef.current = [];
-      pendingMessages.forEach(({ senderOrigin, message }) => {
-        if (senderOrigin === bridgeOrigin) {
-          newBridge.onMessage(message);
-        }
-      });
     },
     [navigation, isHomepage, toggleUrlModal, tabId, injectHomePageScripts],
   );
@@ -1006,8 +975,6 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
       // Unbind a bridge of another origin before any await so no message is handled
       // under the previous origin while the new origin is being checked.
       const navigationId = ++navigationIdRef.current;
-      pendingBridgeOriginRef.current = urlOrigin;
-      pendingBridgeMessagesRef.current = [];
       const currentBridge = backgroundBridgeRef.current;
       if (
         currentBridge &&
@@ -1028,8 +995,6 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
       if (!isAllowed) {
         backgroundBridgeRef.current?.onDisconnect();
         backgroundBridgeRef.current = undefined;
-        pendingBridgeOriginRef.current = undefined;
-        pendingBridgeMessagesRef.current = [];
         return false;
       }
 

@@ -201,7 +201,6 @@ describe('BrowserTab background bridge origin binding', () => {
     await resolveScan();
     expect(mockBridges).toHaveLength(2);
     expect(mockBridges[1].url).toBe(EVIL);
-    expect(mockBridges[1].onMessage).toHaveBeenCalledWith(rpcMessage);
     expect(acmeBridge.onMessage).not.toHaveBeenCalled();
   });
 
@@ -284,7 +283,7 @@ describe('BrowserTab background bridge origin binding', () => {
     expect(acmeBridge.onMessage).toHaveBeenCalledWith(rpcMessage);
   });
 
-  it('does not queue messages from the departing page', async () => {
+  it('drops messages received while no bridge exists', async () => {
     await renderTab();
     const acmeBridge = await connectToAcme();
 
@@ -299,7 +298,7 @@ describe('BrowserTab background bridge origin binding', () => {
 
     const evilBridge = mockBridges[mockBridges.length - 1];
     expect(evilBridge.url).toBe(EVIL);
-    expect(evilBridge.onMessage).toHaveBeenCalledTimes(1);
+    expect(evilBridge.onMessage).not.toHaveBeenCalled();
     expect(acmeBridge.onMessage).not.toHaveBeenCalled();
   });
 });
