@@ -908,9 +908,6 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
           return;
         }
         if (senderOrigin !== new URLParse(bridge.url).origin) {
-          Logger.log(
-            `Browser::onMessage dropped message from ${senderOrigin} for bridge ${bridge.url}`,
-          );
           return;
         }
         bridge.onMessage(dataParsed);
