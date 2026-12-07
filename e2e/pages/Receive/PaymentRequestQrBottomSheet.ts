@@ -13,7 +13,7 @@ class PaymentRequestQrBottomSheet {
     );
   }
 
-  async tapCloseButton() {
+  async tapCloseButton(): Promise<void> {
     await Gestures.waitAndTap(this.closeButton);
   }
 }

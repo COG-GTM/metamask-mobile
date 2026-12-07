@@ -23,11 +23,11 @@ class SendLinkView {
       : Matchers.getElementByID(SendLinkViewSelectorsIDs.QR_CODE_BUTTON);
   }
 
-  async tapQRCodeButton() {
+  async tapQRCodeButton(): Promise<void> {
     await Gestures.waitAndTap(this.qrCodeButton);
   }
 
-  async tapCloseSendLinkButton() {
+  async tapCloseSendLinkButton(): Promise<void> {
     await Gestures.waitAndTap(this.closeSendLinkButton);
   }
 }

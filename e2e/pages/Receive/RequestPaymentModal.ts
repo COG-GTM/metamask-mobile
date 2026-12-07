@@ -11,7 +11,7 @@ class RequestPaymentModal {
       : Matchers.getElementByID(RequestPaymentModalSelectorsIDs.REQUEST_BUTTON);
   }
 
-  async tapRequestPaymentButton() {
+  async tapRequestPaymentButton(): Promise<void> {
     await Gestures.waitAndTap(this.requestPaymentButton);
   }
 }

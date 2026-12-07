@@ -2,10 +2,9 @@ import Matchers from '../../utils/Matchers';
 import Gestures from '../../utils/Gestures';
 import {
   AmountViewSelectorsIDs,
-  AmountViewSelectorsText
+  AmountViewSelectorsText,
 } from '../../selectors/SendFlow/AmountView.selectors';
 import TestHelpers from '../../helpers';
-
 
 class AmountView {
   get currencySwitch() {
@@ -26,29 +25,30 @@ class AmountView {
     return Matchers.getElementByID(AmountViewSelectorsIDs.SEND_BACK_BUTTON);
   }
 
-  get amountInputField() {
-    return Matchers.getElementByID(AmountViewSelectorsIDs.AMOUNT_INPUT);
+  get amountInputField(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      AmountViewSelectorsIDs.AMOUNT_INPUT,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
-  async tapNextButton() {
+  async tapNextButton(): Promise<void> {
     await TestHelpers.delay(1000);
     await Gestures.waitAndTap(this.nextButton);
   }
 
-  async tapBackButton() {
+  async tapBackButton(): Promise<void> {
     await Gestures.waitAndTap(this.backButton);
   }
 
-  async typeInTransactionAmount(amount) {
+  async typeInTransactionAmount(amount: string): Promise<void> {
     await TestHelpers.delay(1000);
     device.getPlatform() === 'android'
       ? await Gestures.typeTextAndHideKeyboard(this.amountInputField, amount)
       : await Gestures.replaceTextInField(this.amountInputField, amount);
     await TestHelpers.delay(1000);
-
   }
 
-  async tapCurrencySwitch() {
+  async tapCurrencySwitch(): Promise<void> {
     await Gestures.waitAndTap(this.currencySwitch);
   }
 }

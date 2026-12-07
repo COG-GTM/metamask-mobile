@@ -20,26 +20,25 @@ class StakeView {
     return Matchers.getElementByText(StakeViewSelectors.CONTINUE);
   }
 
-  async selectAmount(amount) {
-      const amountButton = await Matchers.getElementByText(amount);
-      await Gestures.waitAndTap(amountButton);
+  async selectAmount(amount: string): Promise<void> {
+    const amountButton = Matchers.getElementByText(amount);
+    await Gestures.waitAndTap(amountButton);
   }
 
-  async enterAmount(amount) {
-    for (let idx = 0; idx < amount.length; idx++) {
-      const element = Matchers.getElementByText(amount[idx]);
-      await Gestures.waitAndTap(element);
+  async enterAmount(amount: string): Promise<void> {
+    for (const digit of amount) {
+      const digitElement = Matchers.getElementByText(digit);
+      await Gestures.waitAndTap(digitElement);
     }
   }
 
-  async tapReview() {
+  async tapReview(): Promise<void> {
     await Gestures.waitAndTap(this.reviewButton);
   }
 
-  async tapContinue() {
+  async tapContinue(): Promise<void> {
     await Gestures.waitAndTap(this.continueButton);
   }
-
 }
 
 export default new StakeView();

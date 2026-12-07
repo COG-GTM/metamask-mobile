@@ -13,7 +13,7 @@ class ErrorBoundaryView {
     );
   }
 
-  async tapSRPLinkText() {
+  async tapSRPLinkText(): Promise<void> {
     await Gestures.waitAndTap(this.srpLinkText);
   }
 }

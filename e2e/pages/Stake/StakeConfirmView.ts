@@ -7,7 +7,7 @@ class StakeConfirmationView {
     return Matchers.getElementByText(StakeConfirmViewSelectors.CONFIRM);
   }
 
-  async tapConfirmButton() {
+  async tapConfirmButton(): Promise<void> {
     await Gestures.waitAndTap(this.confirmButton);
   }
 }

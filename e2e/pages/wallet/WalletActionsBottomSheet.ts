@@ -4,7 +4,9 @@ import Gestures from '../../utils/Gestures';
 
 class WalletActionsBottomSheet {
   get sendButton() {
-    return Matchers.getElementByID(WalletActionsBottomSheetSelectorsIDs.SEND_BUTTON);
+    return Matchers.getElementByID(
+      WalletActionsBottomSheetSelectorsIDs.SEND_BUTTON,
+    );
   }
 
   get receiveButton() {
@@ -14,34 +16,40 @@ class WalletActionsBottomSheet {
   }
 
   get swapButton() {
-    return Matchers.getElementByID(WalletActionsBottomSheetSelectorsIDs.SWAP_BUTTON);
+    return Matchers.getElementByID(
+      WalletActionsBottomSheetSelectorsIDs.SWAP_BUTTON,
+    );
   }
 
   get buyButton() {
-    return Matchers.getElementByID(WalletActionsBottomSheetSelectorsIDs.BUY_BUTTON);
+    return Matchers.getElementByID(
+      WalletActionsBottomSheetSelectorsIDs.BUY_BUTTON,
+    );
   }
 
   get sellButton() {
-    return Matchers.getElementByID(WalletActionsBottomSheetSelectorsIDs.SELL_BUTTON);
+    return Matchers.getElementByID(
+      WalletActionsBottomSheetSelectorsIDs.SELL_BUTTON,
+    );
   }
 
-  async tapSendButton() {
+  async tapSendButton(): Promise<void> {
     await Gestures.waitAndTap(this.sendButton);
   }
 
-  async tapReceiveButton() {
+  async tapReceiveButton(): Promise<void> {
     await Gestures.waitAndTap(this.receiveButton);
   }
 
-  async tapSwapButton() {
+  async tapSwapButton(): Promise<void> {
     await Gestures.waitAndTap(this.swapButton);
   }
 
-  async tapBuyButton() {
+  async tapBuyButton(): Promise<void> {
     await Gestures.waitAndTap(this.buyButton);
   }
 
-  async tapSellButton() {
+  async tapSellButton(): Promise<void> {
     await Gestures.waitAndTap(this.sellButton);
   }
 }

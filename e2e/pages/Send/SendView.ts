@@ -2,17 +2,17 @@ import TestHelpers from '../../helpers';
 import Gestures from '../../utils/Gestures';
 import Matchers from '../../utils/Matchers';
 import { SendViewSelectorsIDs } from '../../selectors/SendFlow/SendView.selectors';
-import {AddAddressModalSelectorsIDs} from '../../selectors/SendFlow/AddAddressModal.selectors';
-import Assertions from '../../utils/Assertions';
-
+import { AddAddressModalSelectorsIDs } from '../../selectors/SendFlow/AddAddressModal.selectors';
 
 class SendView {
   get cancelButton() {
     return Matchers.getElementByID(SendViewSelectorsIDs.SEND_CANCEL_BUTTON);
   }
 
-  get addressInputField() {
-    return Matchers.getElementByID(SendViewSelectorsIDs.ADDRESS_INPUT);
+  get addressInputField(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SendViewSelectorsIDs.ADDRESS_INPUT,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get nextButton() {
@@ -23,8 +23,10 @@ class SendView {
         );
   }
 
-  get backButton() {
-    return Matchers.getElementByID(SendViewSelectorsIDs.SEND_BACK_BUTTON);
+  get backButton(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SendViewSelectorsIDs.SEND_BACK_BUTTON,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get addAddressButton() {
@@ -32,7 +34,9 @@ class SendView {
   }
 
   get sendAddressConfirmation() {
-    return Matchers.getElementByID(AddAddressModalSelectorsIDs.ADD_ADDRESS_BUTTON);
+    return Matchers.getElementByID(
+      AddAddressModalSelectorsIDs.ADD_ADDRESS_BUTTON,
+    );
   }
 
   get removeAddressButton() {
@@ -42,55 +46,59 @@ class SendView {
     return Matchers.getElementByID(SendViewSelectorsIDs.ADDRESS_ERROR);
   }
 
-  get CurrentAccountElement() {
-    return Matchers.getElementByID(SendViewSelectorsIDs.MY_ACCOUNT_ELEMENT);
+  get CurrentAccountElement(): Promise<Detox.IndexableNativeElement> {
+    return Matchers.getElementByID(
+      SendViewSelectorsIDs.MY_ACCOUNT_ELEMENT,
+    ) as Promise<Detox.IndexableNativeElement>;
   }
 
   get zeroBalanceWarning() {
     return Matchers.getElementByID(SendViewSelectorsIDs.NO_ETH_MESSAGE);
   }
 
-  async tapCancelButton() {
+  async tapCancelButton(): Promise<void> {
     await Gestures.waitAndTap(this.cancelButton);
   }
 
-  async tapBackButton() {
+  async tapBackButton(): Promise<void> {
     await Gestures.TapAtIndex(this.backButton, 0);
   }
 
-  async scrollToSavedAccount() {
+  async scrollToSavedAccount(): Promise<void> {
     await Gestures.swipe(this.CurrentAccountElement, 'up');
   }
 
-  async tapAddressInputField() {
+  async tapAddressInputField(): Promise<void> {
     await Gestures.waitAndTap(this.addressInputField);
   }
 
-  async tapAccountName(account) {
+  async tapAccountName(account: string): Promise<void> {
     const accountName = Matchers.getElementByText(account);
     await Gestures.waitAndTap(accountName);
   }
 
-  async tapNextButton() {
+  async tapNextButton(): Promise<void> {
     await Gestures.waitAndTap(this.nextButton);
   }
 
-  async inputAddress(address) {
+  async inputAddress(address: string): Promise<void> {
     await Gestures.replaceTextInField(this.addressInputField, address);
   }
 
-  async tapAddAddressToAddressBook() {
+  async tapAddAddressToAddressBook(): Promise<void> {
     await Gestures.waitAndTap(this.addAddressButton);
   }
 
-  async removeAddress() {
+  async removeAddress(): Promise<void> {
     await Gestures.waitAndTap(this.removeAddressButton);
     await TestHelpers.delay(1000);
   }
 
-  async splitAddressText(){
-    const attributes = await (await this.sendAddressConfirmation).getAttributes();
-    return await attributes.label.split(' ');
+  async splitAddressText(): Promise<string[]> {
+    const attributes = await (
+      await this.sendAddressConfirmation
+    ).getAttributes();
+    return await (attributes as { label: string }).label.split(' ');
   }
 }
 export default new SendView();
