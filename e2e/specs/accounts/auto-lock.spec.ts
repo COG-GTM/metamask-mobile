@@ -21,7 +21,8 @@ import LoginView from '../../pages/wallet/LoginView';
 
 const fixtureServer = new FixtureServer();
 const isIOS = device.getPlatform() === 'ios';
-(isIOS ? describe : describe.skip)(Regression('Auto-Lock'), () => {  beforeAll(async () => {
+(isIOS ? describe : describe.skip)(Regression('Auto-Lock'), () => {
+  beforeAll(async () => {
     await TestHelpers.reverseServerPort();
     const fixture = new FixtureBuilder()
       .withImportedAccountKeyringController()
@@ -53,7 +54,9 @@ const isIOS = device.getPlatform() === 'ios';
     await TabBarComponent.tapWallet();
     await device.sendToHome();
     await TestHelpers.launchApp();
-    await Assertions.checkIfNotVisible(WalletView.container);
+    await Assertions.checkIfNotVisible(
+      WalletView.container as Promise<Detox.IndexableNativeElement>,
+    );
     await Assertions.checkIfVisible(LoginView.container);
   });
 });
