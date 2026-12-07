@@ -1,4 +1,8 @@
-import { USER_STORAGE_FEATURE_NAMES } from '@metamask/profile-sync-controller/sdk';
+import type { CompletedRequest, Mockttp } from 'mockttp';
+import {
+  USER_STORAGE_FEATURE_NAMES,
+  type GetUserStorageAllFeatureEntriesResponse,
+} from '@metamask/profile-sync-controller/sdk';
 import {
   determineIfFeatureEntryFromURL,
   getDecodedProxiedURL,
@@ -9,7 +13,7 @@ import { EventEmitter } from 'events';
 const baseUrl =
   'https://user-storage\\.api\\.cx\\.metamask\\.io\\/api\\/v1\\/userstorage';
 
-export const pathRegexps = {
+export const pathRegexps: Record<string, RegExp> = {
   [USER_STORAGE_FEATURE_NAMES.accounts]: new RegExp(
     `${baseUrl}/${USER_STORAGE_FEATURE_NAMES.accounts}`,
     'u',
@@ -24,12 +28,44 @@ export const pathRegexps = {
   ),
 };
 
+// HashedKey is taken from the last URL segment, which may be undefined
+interface UserStorageMockEntry {
+  HashedKey: string | undefined;
+  Data: string;
+}
+
+interface UserStoragePathData {
+  response: UserStorageMockEntry[];
+}
+
+export interface UserStorageMockRequest {
+  url: string;
+}
+
+export interface UserStorageMockPutRequest extends UserStorageMockRequest {
+  body: {
+    getJson: () => Promise<unknown>;
+  };
+}
+
+interface UserStoragePutBody {
+  batch_delete?: string[];
+  data?: string | Record<string, string>;
+}
+
+export interface UserStorageSetupPathOverrides {
+  getResponse?: GetUserStorageAllFeatureEntriesResponse;
+  getStatusCode?: number;
+  putStatusCode?: number;
+  deleteStatusCode?: number;
+}
+
 export class UserStorageMockttpController {
-  paths = new Map();
+  paths = new Map<string, UserStoragePathData>();
 
   eventEmitter = new EventEmitter();
 
-  async onGet(path, request, statusCode = 200) {
+  async onGet(path: string, request: UserStorageMockRequest, statusCode = 200) {
     const internalPathData = this.paths.get(path);
 
     if (!internalPathData) {
@@ -79,14 +115,20 @@ export class UserStorageMockttpController {
     };
   }
 
-  async onPut(path, request, statusCode = 204) {
+  async onPut(
+    path: string,
+    request: UserStorageMockPutRequest,
+    statusCode = 204,
+  ) {
     const isFeatureEntry = determineIfFeatureEntryFromURL(request.url);
 
-    const data = await request.body.getJson();
+    const data = (await request.body.getJson()) as
+      | UserStoragePutBody
+      | undefined;
 
     // We're handling batch delete inside the PUT method due to API limitations
     if (data?.batch_delete) {
-      const keysToDelete = data.batch_delete;
+      const keysToDelete: (string | undefined)[] = data.batch_delete;
 
       const internalPathData = this.paths.get(path);
 
@@ -173,7 +215,11 @@ export class UserStorageMockttpController {
     };
   }
 
-  async onDelete(path, request, statusCode = 204) {
+  async onDelete(
+    path: string,
+    request: UserStorageMockRequest,
+    statusCode = 204,
+  ) {
     const internalPathData = this.paths.get(path);
 
     if (!internalPathData) {
@@ -221,14 +267,15 @@ export class UserStorageMockttpController {
   }
 
   /**
-   * @param {string} path - path for feature
-   * @param {import('mockttp').Mockttp} server
-   * @param {{
-   *   getResponse?: import('@metamask/profile-sync-controller/sdk').GetUserStorageAllFeatureEntriesResponse
-   *   getStatusCode?: number
-   * }} overrides - initial state of this mock user storage
+   * @param path - path for feature
+   * @param server - mockttp server to register the user storage endpoints on
+   * @param overrides - initial state of this mock user storage
    */
-  async setupPath(path, server, overrides) {
+  async setupPath(
+    path: string,
+    server: Mockttp,
+    overrides?: UserStorageSetupPathOverrides,
+  ): Promise<void> {
     const previouslySetupPath = this.paths.get(path);
 
     this.paths.set(path, {
@@ -237,29 +284,29 @@ export class UserStorageMockttpController {
 
     await server
       .forGet('/proxy')
-      .matching((request) =>
+      .matching((request: CompletedRequest) =>
         pathRegexps[path].test(getDecodedProxiedURL(request.url)),
       )
       .always()
-      .thenCallback((request) =>
+      .thenCallback((request: CompletedRequest) =>
         this.onGet(path, request, overrides?.getStatusCode),
       );
     await server
       .forPut('/proxy')
-      .matching((request) =>
+      .matching((request: CompletedRequest) =>
         pathRegexps[path].test(getDecodedProxiedURL(request.url)),
       )
       .always()
-      .thenCallback((request) =>
+      .thenCallback((request: CompletedRequest) =>
         this.onPut(path, request, overrides?.putStatusCode),
       );
     await server
       .forDelete('/proxy')
-      .matching((request) =>
+      .matching((request: CompletedRequest) =>
         pathRegexps[path].test(getDecodedProxiedURL(request.url)),
       )
       .always()
-      .thenCallback((request) =>
+      .thenCallback((request: CompletedRequest) =>
         this.onDelete(path, request, overrides?.deleteStatusCode),
       );
   }

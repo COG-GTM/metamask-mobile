@@ -61,11 +61,11 @@ describe(SmokeNetworkAbstractions('Import Tokens'), () => {
 
     const tokens = await WalletView.getTokensInWallet();
     const tokensAttributes = await tokens.getAttributes();
-    const label = tokensAttributes.label;
+    const label = (tokensAttributes as Detox.ElementAttributes).label;
 
     // Ensure `label` contains "Aave" followed (somewhere) by "Ethereum".
     const textOrderRegex = new RegExp('Aave([\\s\\S]*?)Ethereum', 'i');
-    const isMatch = label.match(textOrderRegex);
+    const isMatch = label?.match(textOrderRegex);
     if (!isMatch) {
       throw new Error('Expected label to match the regex, but it did not.');
     }
@@ -77,11 +77,11 @@ describe(SmokeNetworkAbstractions('Import Tokens'), () => {
 
     const tokens = await WalletView.getTokensInWallet();
     const tokensAttributes = await tokens.getAttributes();
-    const label = tokensAttributes.label;
+    const label = (tokensAttributes as Detox.ElementAttributes).label;
 
     // Ensure `label` contains "Ethereum" followed (somewhere) by "Aave".
     const textOrderRegex = new RegExp('Ethereum([\\s\\S]*?)Aave', 'i');
-    const isMatch = label.match(textOrderRegex);
+    const isMatch = label?.match(textOrderRegex);
     if (!isMatch) {
       throw new Error('Expected label to match the regex, but it did not.');
     }

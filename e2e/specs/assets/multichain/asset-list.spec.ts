@@ -62,12 +62,16 @@ describe(SmokeNetworkAbstractions('Import Tokens'), () => {
     const avax = WalletView.tokenInWallet(AVAX_NAME);
     const bnb = WalletView.tokenInWallet(BNB_NAME);
     await Assertions.checkIfVisible(eth);
-    await Assertions.checkIfNotVisible(avax);
-    await Assertions.checkIfNotVisible(bnb);
+    await Assertions.checkIfNotVisible(
+      avax as Promise<Detox.IndexableNativeElement>,
+    );
+    await Assertions.checkIfNotVisible(
+      bnb as Promise<Detox.IndexableNativeElement>,
+    );
   });
 
   it.skip('should switch networks when clicking on swap if an asset on a different network is selected', async () => {
-    const BNB_NAME = 'BNB Smart Chain';
+    const BNB_NETWORK_NAME = 'BNB Smart Chain';
     await WalletView.tapTokenNetworkFilter();
     await WalletView.tapTokenNetworkFilterAll();
     const bnb = WalletView.tokenInWallet('BNB');
@@ -78,15 +82,15 @@ describe(SmokeNetworkAbstractions('Import Tokens'), () => {
 
     await Assertions.checkIfVisible(NetworkEducationModal.container);
     await Assertions.checkIfElementToHaveText(
-      NetworkEducationModal.networkName,
-      BNB_NAME,
+      NetworkEducationModal.networkName as Promise<Detox.IndexableNativeElement>,
+      BNB_NETWORK_NAME,
     );
     await NetworkEducationModal.tapGotItButton();
     await QuoteView.tapOnCancelButton();
   });
 
   it('should switch networks when clicking on send if an asset on a different network is selected', async () => {
-    const BNB_NAME = 'BNB Smart Chain';
+    const BNB_NETWORK_NAME = 'BNB Smart Chain';
     await WalletView.tapTokenNetworkFilter();
     await WalletView.tapTokenNetworkFilterAll();
     const bnb = WalletView.tokenInWallet('BNB');
@@ -97,8 +101,8 @@ describe(SmokeNetworkAbstractions('Import Tokens'), () => {
 
     await Assertions.checkIfVisible(NetworkEducationModal.container);
     await Assertions.checkIfElementToHaveText(
-      NetworkEducationModal.networkName,
-      BNB_NAME,
+      NetworkEducationModal.networkName as Promise<Detox.IndexableNativeElement>,
+      BNB_NETWORK_NAME,
     );
     await TestHelpers.delay(1500); // Nasty work. Only adding delay because app is slow on CI.
     await NetworkEducationModal.tapNetworkName(); // to dismiss keyboard
