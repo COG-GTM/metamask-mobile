@@ -1,4 +1,4 @@
-// @ts-check
+import type { Mockttp, RequestRuleBuilder } from 'mockttp';
 import {
   getMockAuthNonceResponse,
   getMockAuthLoginResponse,
@@ -61,7 +61,7 @@ const mockFeatureAnnouncementResponse = getMockFeatureAnnouncementResponse();
 mockFeatureAnnouncementResponse.url =
   mockFeatureAnnouncementResponse.url.replace(/:space_id.*/, '');
 
-export function getMockWalletNotificationItemId() {
+export function getMockWalletNotificationItemId(): string {
   return (
     mockListNotificationsResponse.response.find(
       (n) => n.data.kind === 'erc1155_sent',
@@ -69,7 +69,7 @@ export function getMockWalletNotificationItemId() {
   );
 }
 
-export function getMockFeatureAnnouncementItemId() {
+export function getMockFeatureAnnouncementItemId(): string {
   return (
     mockFeatureAnnouncementResponse.response.items?.at(0)?.fields?.id ??
     'DOES NOT EXIST'
@@ -79,9 +79,9 @@ export function getMockFeatureAnnouncementItemId() {
 /**
  * E2E mock setup for notification APIs (Notifications, Push Notifications)
  *
- * @param {import('mockttp').Mockttp} server - obj used to mock our endpoints
+ * @param server - obj used to mock our endpoints
  */
-export async function mockNotificationServices(server) {
+export async function mockNotificationServices(server: Mockttp) {
   // Auth
   mockAPICall(server, getMockAuthNonceResponse());
   mockAPICall(server, getMockAuthLoginResponse());
@@ -123,17 +123,14 @@ export async function mockNotificationServices(server) {
   };
 }
 
-/**
- *
- * @param {import('mockttp').Mockttp} server
- * @param {{
- *   requestMethod: 'GET' | 'POST' | 'PUT' | 'DELETE';
- *   url: string | RegExp;
- *   response: unknown;
- * }} response
- */
-function mockAPICall(server, response) {
-  let requestRuleBuilder;
+interface MockAPIResponse {
+  requestMethod: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  url: string | RegExp;
+  response: unknown;
+}
+
+function mockAPICall(server: Mockttp, response: MockAPIResponse) {
+  let requestRuleBuilder: RequestRuleBuilder | undefined;
 
   if (response.requestMethod === 'GET') {
     requestRuleBuilder = server.forGet('/proxy');

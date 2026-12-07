@@ -17,19 +17,24 @@ import AddAccountBottomSheet from '../../pages/wallet/AddAccountBottomSheet';
 import SRPListItemComponent from '../../pages/wallet/MultiSrp/Common/SRPListItemComponent';
 import AddNewHdAccountComponent from '../../pages/wallet/MultiSrp/AddAccountToSrp/AddNewHdAccountComponent';
 
+interface Srp {
+  index: number;
+  id: string;
+}
+
 const fixtureServer = new FixtureServer();
 
-const SRP_1 = {
+const SRP_1: Srp = {
   index: 1,
   id: '01JN61V4CZ5WSJXSS7END4FJQ9',
 };
 
-const SRP_2 = {
+const SRP_2: Srp = {
   index: 2,
   id: '01JN61V9ACE7ZA3ZRZFPYFYCJ1',
 };
 
-const addAccountToSrp = async (srp, accountName) => {
+const addAccountToSrp = async (srp: Srp, accountName?: string) => {
   await AccountListBottomSheet.tapAddAccountButton();
   await AddAccountBottomSheet.tapCreateAccount();
   await Assertions.checkIfVisible(AddNewHdAccountComponent.container);
