@@ -14,6 +14,11 @@ ignores:
   - cockatiel
   # Imported at runtime by patched dependencies (see patches/), which depcheck does not scan
   - 'deprecated-react-native-prop-types'
+  # Referenced only from "types" in wdio/tsconfig.json; resolved through @wdio/* and expect-webdriverio
+  - 'webdriverio'
+  - '@types/expect-webdriverio'
+  # Type-only imports in e2e/api-specs; installed through @open-rpc/schema-utils-js
+  - '@open-rpc/meta-schema'
 
   # Note: Everything below this line should be removed after investigation
   # TODO: Investigate each dependency to see whether it's used
