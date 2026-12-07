@@ -73,7 +73,11 @@ class ConnectBottomSheet {
   }
 
   async scrollToBottomOfModal() {
-    await Gestures.swipe(this.container, 'down', 'slow');
+    await Gestures.swipe(
+      this.container as Promise<Detox.IndexableNativeElement>,
+      'down',
+      'slow',
+    );
   }
 }
 

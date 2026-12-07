@@ -60,6 +60,7 @@ class Browser {
 
   get addFavouritesButton() {
     return Matchers.getElementByText(
+      // @ts-expect-error ADD_FAVORITES_BUTTON is not defined in BrowserViewSelectorsText (undefined at runtime)
       BrowserViewSelectorsText.ADD_FAVORITES_BUTTON,
     );
   }
@@ -118,7 +119,7 @@ class Browser {
     return Matchers.getElementByID(BrowserViewSelectorsIDs.NO_TABS_MESSAGE);
   }
 
-  async getFavoritesURL(url) {
+  async getFavoritesURL(url: string) {
     return Matchers.getElementByHref(
       BrowserViewSelectorsIDs.BROWSER_WEBVIEW_ID,
       url,
@@ -178,19 +179,29 @@ class Browser {
     await Gestures.waitAndTap(this.returnHomeButton);
   }
 
-  async tapDappInFavorites() {
+  async tapDappInFavorites(): Promise<void> {
+    // Matchers JSDoc returns a union with SecuredWebElementFacade, Gestures JSDoc only accepts IndexableWebElement
     if (device.getPlatform() === 'ios') {
-      await Gestures.tapWebElement(this.testDappURLInFavouritesTab);
+      await Gestures.tapWebElement(
+        this.testDappURLInFavouritesTab as Promise<Detox.IndexableWebElement>,
+      );
     } else {
-      await Gestures.tapWebElement(this.homePageFavouritesTab);
-      await Gestures.tapWebElement(this.testDappURLInFavouritesTab);
+      await Gestures.tapWebElement(
+        this.homePageFavouritesTab as Promise<Detox.IndexableWebElement>,
+      );
+      await Gestures.tapWebElement(
+        this.testDappURLInFavouritesTab as Promise<Detox.IndexableWebElement>,
+      );
     }
   }
 
-  async navigateToURL(url) {
+  async navigateToURL(url: string): Promise<void> {
     await device.disableSynchronization(); // because animations makes typing into the browser slow
 
-    await Gestures.typeTextAndHideKeyboard(this.urlInputBoxID, url);
+    await Gestures.typeTextAndHideKeyboard(
+      this.urlInputBoxID as Promise<Detox.IndexableNativeElement>,
+      url,
+    );
     await device.enableSynchronization(); // re-enabling synchronization
   }
 
