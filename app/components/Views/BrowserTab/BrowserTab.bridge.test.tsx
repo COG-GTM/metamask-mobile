@@ -268,4 +268,38 @@ describe('BrowserTab background bridge origin binding', () => {
     expect(mockBridges).toHaveLength(1);
     expect(mockBridges[0].url).toBe(EVIL);
   });
+
+  it('keeps the bridge during a same-origin navigation scan', async () => {
+    await renderTab();
+    const acmeBridge = await connectToAcme();
+
+    act(() => {
+      loadStart(`${ACME}/page2`);
+    });
+    act(() => {
+      postMessage(`${ACME}/page2`);
+    });
+
+    expect(acmeBridge.onDisconnect).not.toHaveBeenCalled();
+    expect(acmeBridge.onMessage).toHaveBeenCalledWith(rpcMessage);
+  });
+
+  it('does not queue messages from the departing page', async () => {
+    await renderTab();
+    const acmeBridge = await connectToAcme();
+
+    act(() => {
+      loadStart(`${EVIL}/`);
+    });
+    act(() => {
+      postMessage(`${EVIL}/`, ACME);
+      postMessage(`${EVIL}/`, EVIL);
+    });
+    await resolveScan();
+
+    const evilBridge = mockBridges[mockBridges.length - 1];
+    expect(evilBridge.url).toBe(EVIL);
+    expect(evilBridge.onMessage).toHaveBeenCalledTimes(1);
+    expect(acmeBridge.onMessage).not.toHaveBeenCalled();
+  });
 });

@@ -193,6 +193,8 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
   }>();
   // Increments on every navigation so a stale onLoadStart cannot bind a bridge after its await
   const navigationIdRef = useRef(0);
+  // Origin of the navigation whose bridge is pending; only its messages are queued
+  const pendingBridgeOriginRef = useRef<string>();
   // Messages received while no bridge exists, tagged with the origin of the page that sent them
   const pendingBridgeMessagesRef = useRef<
     { senderOrigin: string; message: Record<string, unknown> }[]
@@ -894,8 +896,9 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
         const bridge = backgroundBridgeRef.current;
         if (!bridge) {
           if (
+            senderOrigin === pendingBridgeOriginRef.current &&
             pendingBridgeMessagesRef.current.length <
-            MAX_PENDING_BRIDGE_MESSAGES
+              MAX_PENDING_BRIDGE_MESSAGES
           ) {
             pendingBridgeMessagesRef.current.push({
               senderOrigin,
@@ -1003,20 +1006,33 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
         started: true,
       };
 
-      // Unbind the previous page's bridge before any await so no message is handled
+      // Unbind a bridge of another origin before any await so no message is handled
       // under the previous origin while the new origin is being checked.
       const navigationId = ++navigationIdRef.current;
-      backgroundBridgeRef.current?.onDisconnect();
-      backgroundBridgeRef.current = undefined;
+      pendingBridgeOriginRef.current = urlOrigin;
       pendingBridgeMessagesRef.current = [];
+      const currentBridge = backgroundBridgeRef.current;
+      if (
+        currentBridge &&
+        new URLParse(currentBridge.url).origin !== urlOrigin
+      ) {
+        currentBridge.onDisconnect();
+        backgroundBridgeRef.current = undefined;
+      }
 
       // Cancel loading the page if we detect its a phishing page
       const isAllowed = await isAllowedOrigin(urlOrigin);
+      if (!isAllowed) {
+        handleNotAllowedUrl(urlOrigin); // should this be activeUrl.current instead of url?
+      }
       if (navigationId !== navigationIdRef.current) {
         return false;
       }
       if (!isAllowed) {
-        handleNotAllowedUrl(urlOrigin); // should this be activeUrl.current instead of url?
+        backgroundBridgeRef.current?.onDisconnect();
+        backgroundBridgeRef.current = undefined;
+        pendingBridgeOriginRef.current = undefined;
+        pendingBridgeMessagesRef.current = [];
         return false;
       }
 
