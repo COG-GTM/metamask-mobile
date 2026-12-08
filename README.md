@@ -148,6 +148,12 @@ yarn setup
 
 _Not the usual install command, this will run scripts and a lengthy postinstall flow_
 
+For Android, `yarn setup` creates `.android.env` from `.android.env.example`, which leaves `METAMASK_BUILD_TYPE` empty. The Android build loads `.android.env` after `.js.env`, so set it before running `yarn start:android`, otherwise the JS bundling step fails with `Invalid METAMASK_BUILD_TYPE`:
+
+```bash
+export METAMASK_BUILD_TYPE="main" # in .android.env
+```
+
 #### Running the app for native development
 
 **Run Metro bundler**
