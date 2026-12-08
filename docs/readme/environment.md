@@ -95,7 +95,7 @@ Ensure you are using the correct yarn version (yarn v1) as noted in the `package
 
 Install [Android Studio](https://developer.android.com/studio)
 
-- Install JDK 17 and point `JAVA_HOME` at it (CI builds Android with Java 17). The Gradle version this repo uses (8.10.2) does not run on newer JDKs, so if your Android Studio ships a newer bundled JBR (check with `"$JAVA_HOME/bin/java" -version`), don't use it for command-line builds
+- Install JDK 17 and point `JAVA_HOME` at it (CI builds Android with Java 17). The Gradle version this repo uses (8.10.2) runs on Java 23 at most, so if your Android Studio ships a newer bundled JBR such as 25 (check with `"$JAVA_HOME/bin/java" -version`), don't use it for command-line builds
 - Set `ANDROID_HOME` to your Android SDK location and add its `platform-tools` to `PATH`, so the build can find the SDK and `adb`. Defaults: `~/Library/Android/sdk` on macOS, `~/Android/Sdk` on Linux
   ```bash
   export ANDROID_HOME="$HOME/Library/Android/sdk" # macOS; use "$HOME/Android/Sdk" on Linux
