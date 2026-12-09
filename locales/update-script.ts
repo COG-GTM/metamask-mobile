@@ -1,35 +1,27 @@
 /* eslint-disable no-console */
 /* eslint-disable import/no-nodejs-modules */
+/* eslint-disable import/no-commonjs, @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires */
 
 import fs from 'fs';
-import path from 'path';
 
 type LocaleMessages = Record<string, Record<string, unknown>>;
 
 const languagesFolder = './languages';
 const languagesToUpdateFolder = './languagesToUpdate';
-// JSON locale files are resolved relative to this script (like `require`), other fs calls relative to cwd
-const en: LocaleMessages = JSON.parse(
-  fs.readFileSync(path.join(__dirname, languagesFolder, 'en.json'), 'utf8'),
-);
+const en: LocaleMessages = require(`${languagesFolder}/en.json`);
 
 /**
  * Checks every language on the language folder and updates all the languages to the same format as en.json
  */
 
 const updateLanguage = (language: string) => {
-  const languageToUpdate: LocaleMessages = JSON.parse(
-    fs.readFileSync(
-      path.join(__dirname, languagesToUpdateFolder, language),
-      'utf8',
-    ),
+  const languageToUpdate: LocaleMessages = require(
+    `${languagesToUpdateFolder}/${language}`,
   );
 
   let existentLanguage: LocaleMessages = {};
   if (fs.existsSync(`${languagesFolder}/${language}`)) {
-    existentLanguage = JSON.parse(
-      fs.readFileSync(path.join(__dirname, languagesFolder, language), 'utf8'),
-    );
+    existentLanguage = require(`${languagesFolder}/${language}`);
   }
 
   const updated: LocaleMessages = {};
