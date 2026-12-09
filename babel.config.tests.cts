@@ -1,13 +1,12 @@
-/* eslint-disable import/no-commonjs */
+import type { PluginItem, TransformOptions } from '@babel/core';
+import baseConfig = require('./babel.config');
 
-const baseConfig = require('./babel.config');
-
-const newPlugins = baseConfig.plugins.filter(
+const newPlugins: PluginItem[] = (baseConfig.plugins ?? []).filter(
   (plugin) => plugin !== 'transform-inline-environment-variables',
 );
 
-const newOverrides = [
-  ...baseConfig.overrides,
+const newOverrides: TransformOptions[] = [
+  ...(baseConfig.overrides ?? []),
   // Don't transform environment variables for files that depend on them.
   {
     exclude: ['app/components/UI/Earn/selectors/featureFlags/index.ts'],
@@ -15,8 +14,10 @@ const newOverrides = [
   },
 ];
 
-module.exports = {
+const testConfig: TransformOptions = {
   ...baseConfig,
   plugins: newPlugins,
   overrides: newOverrides,
 };
+
+export = testConfig;

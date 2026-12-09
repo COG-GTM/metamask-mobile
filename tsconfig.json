@@ -64,6 +64,7 @@
     "node_modules/expect-webdriverio/jest",
     "e2e/**/*",
     "shim.ts",
+    "babel.config.tests.cts",
     "locales/**/*",
     ".storybook/**/*"
   ],
