@@ -14,10 +14,10 @@
     "clean:node": "rm -rf node_modules && yarn --frozen-lockfile",
     "clean": "yarn clean:ios && yarn clean:android && yarn clean:node && yarn clean:ppom",
     "clean-android": "yarn clean:android && yarn clean:node",
-    "lint": "eslint '**/*.{js,ts,tsx}'",
-    "lint:fix": "eslint '**/*.{js,ts,tsx}' --fix",
+    "lint": "eslint '**/*.{js,ts,tsx,cts}'",
+    "lint:fix": "eslint '**/*.{js,ts,tsx,cts}' --fix",
     "lint:tsc": "tsc --project ./tsconfig.json",
-    "format": "prettier '**/*.{js,ts,tsx,json,feature}' --write",
+    "format": "prettier '**/*.{js,ts,tsx,cts,json,feature}' --write",
     "setup": "yarn clean && node scripts/setup.mjs",
     "setup:flask": "export METAMASK_BUILD_TYPE='flask' && yarn setup",
     "setup:expo": "yarn clean && node scripts/setup.mjs --no-build-ios --no-build-android",
@@ -101,8 +101,8 @@
     }
   },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx}": [
-      "eslint '**/*.{js,ts,tsx}'"
+    "*.{js,jsx,ts,tsx,cts}": [
+      "eslint '**/*.{js,ts,tsx,cts}'"
     ]
   },
   "resolutions": {
