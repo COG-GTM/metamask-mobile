@@ -1,5 +1,11 @@
 import type { Config } from 'jest';
 
+// Jest disables its ts-node hook after reading this file but leaves it registered, so
+// in-band runs make Babel skip its own .cts loader and fail on TS syntax. Requiring the
+// Babel config while the hook is active puts it in the require cache Babel reads from.
+// eslint-disable-next-line @typescript-eslint/no-require-imports, import/no-commonjs
+require('./babel.config.tests.cts');
+
 process.env.TZ = 'America/Toronto';
 
 process.env.SEGMENT_DELETE_API_SOURCE_ID = 'testSourceId';
