@@ -1,4 +1,3 @@
-
 import injectInpageProvider from './provider';
 
 if (shouldInject()) {
@@ -12,9 +11,9 @@ if (shouldInject()) {
  * Sets up the stream communication and submits site metadata
  *
  */
-async function start() {
+async function start(): Promise<void> {
   await domIsReady();
-  window._metamaskSetupProvider();
+  (window._metamaskSetupProvider as () => void)();
 }
 
 /**
@@ -22,12 +21,8 @@ async function start() {
  *
  * @returns {boolean} {@code true} if the provider should be injected.
  */
-function shouldInject() {
-  return (
-    doctypeCheck() &&
-    suffixCheck() &&
-    !blockedDomainCheck()
-  );
+function shouldInject(): boolean {
+  return doctypeCheck() && suffixCheck() && !blockedDomainCheck();
 }
 
 /**
@@ -35,7 +30,7 @@ function shouldInject() {
  *
  * @returns {boolean} {@code true} if the doctype is html or if none exists
  */
-function doctypeCheck() {
+function doctypeCheck(): boolean {
   const { doctype } = window.document;
   if (doctype) {
     return doctype.name === 'html';
@@ -53,7 +48,7 @@ function doctypeCheck() {
  *
  * @returns {boolean} whether or not the extension of the current document is prohibited
  */
-function suffixCheck() {
+function suffixCheck(): boolean {
   const prohibitedTypes = [/\\.xml$/u, /\\.pdf$/u];
   const currentUrl = window.location.pathname;
   for (let i = 0; i < prohibitedTypes.length; i++) {
@@ -69,7 +64,7 @@ function suffixCheck() {
  *
  * @returns {boolean} {@code true} if the current domain is blocked
  */
-function blockedDomainCheck() {
+function blockedDomainCheck(): boolean {
   // If making any changes, please also update the same list found in the MetaMask-Mobile & SDK repositories
   const blockedDomains = [
     'execution.consensys.io',
@@ -94,7 +89,7 @@ function blockedDomainCheck() {
   const { hostname: currentHostname, pathname: currentPathname } =
     window.location;
 
-  const trimTrailingSlash = (str) =>
+  const trimTrailingSlash = (str: string): string =>
     str.endsWith('/') ? str.slice(0, -1) : str;
 
   return (
@@ -114,13 +109,13 @@ function blockedDomainCheck() {
 /**
  * Returns a promise that resolves when the DOM is loaded (does not wait for images to load)
  */
-async function domIsReady() {
+async function domIsReady(): Promise<void> {
   // already loaded
   if (['interactive', 'complete'].includes(document.readyState)) {
     return;
   }
   // wait for load
-  await new Promise((resolve) =>
+  await new Promise<Event>((resolve) =>
     window.addEventListener('DOMContentLoaded', resolve, { once: true }),
   );
 }

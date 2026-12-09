@@ -1,9 +1,17 @@
-const { initializeProvider, shimWeb3 } = require('@metamask/providers');
-const ObjectMultiplex = require('@metamask/object-multiplex');
-const pump = require('pump');
-const { v4: uuid } = require('uuid');
-const MobilePortStream = require('./MobilePortStream');
-const ReactNativePostMessageStream = require('./ReactNativePostMessageStream');
+import MobilePortStream from './MobilePortStream';
+import ReactNativePostMessageStream from './ReactNativePostMessageStream';
+
+// Loaded with require() so webpack keeps resolving these packages through their
+// CommonJS entry points (`import` would pick @metamask/providers' .mjs build).
+const {
+  initializeProvider,
+  shimWeb3,
+}: typeof import('@metamask/providers') = require('@metamask/providers');
+const ObjectMultiplex: typeof import('@metamask/object-multiplex') = require('@metamask/object-multiplex');
+const pump: typeof import('pump') = require('pump');
+const { v4: uuid }: typeof import('uuid') = require('uuid');
+
+type ObjectMultiplexStream = InstanceType<typeof ObjectMultiplex>;
 
 const INPAGE = 'metamask-inpage';
 const CONTENT_SCRIPT = 'metamask-contentscript';
@@ -15,16 +23,16 @@ const metamaskStream = new ReactNativePostMessageStream({
   target: CONTENT_SCRIPT,
 });
 
-const init = () => {
+const init = (): void => {
   // Initialize provider object (window.ethereum)
   initializeProvider({
     connectionStream: metamaskStream,
     shouldSendMetadata: false,
     providerInfo: {
       uuid: uuid(),
-      name: process.env.METAMASK_BUILD_NAME,
-      icon: process.env.METAMASK_BUILD_ICON,
-      rdns: process.env.METAMASK_BUILD_APP_ID,
+      name: process.env.METAMASK_BUILD_NAME as string,
+      icon: process.env.METAMASK_BUILD_ICON as `data:image/svg+xml,${string}`,
+      rdns: process.env.METAMASK_BUILD_APP_ID as string,
     },
   });
 
@@ -38,15 +46,14 @@ const init = () => {
     enumerable: false,
     writable: false,
   });
-
-}
+};
 
 // Functions
 
 /**
  * Setup function called from content script after the DOM is ready.
  */
-function setupProviderStreams() {
+function setupProviderStreams(): void {
   // the transport-specific streams for communication between inpage and background
   const pageStream = new ReactNativePostMessageStream({
     name: CONTENT_SCRIPT,
@@ -82,11 +89,15 @@ function setupProviderStreams() {
 /**
  * Set up two-way communication between muxes for a single, named channel.
  *
- * @param {string} channelName - The name of the channel.
- * @param {ObjectMultiplex} muxA - The first mux.
- * @param {ObjectMultiplex} muxB - The second mux.
+ * @param channelName - The name of the channel.
+ * @param muxA - The first mux.
+ * @param muxB - The second mux.
  */
-function forwardTrafficBetweenMuxes(channelName, muxA, muxB) {
+function forwardTrafficBetweenMuxes(
+  channelName: string,
+  muxA: ObjectMultiplexStream,
+  muxB: ObjectMultiplexStream,
+): void {
   const channelA = muxA.createStream(channelName);
   const channelB = muxB.createStream(channelName);
   pump(channelA, channelB, channelA, (err) =>
@@ -100,10 +111,10 @@ function forwardTrafficBetweenMuxes(channelName, muxA, muxB) {
 /**
  * Error handler for page to extension stream disconnections
  *
- * @param {string} remoteLabel - Remote stream name
- * @param {Error} err - Stream connection error
+ * @param remoteLabel - Remote stream name
+ * @param err - Stream connection error
  */
-function logStreamDisconnectWarning(remoteLabel, err) {
+function logStreamDisconnectWarning(remoteLabel: string, err?: Error): void {
   let warningMsg = `MetamaskContentscript - lost connection to ${remoteLabel}`;
   if (err) {
     warningMsg += `\n${err.stack}`;
@@ -117,7 +128,7 @@ function logStreamDisconnectWarning(remoteLabel, err) {
  * Notifies the inpage context that streams have failed, via window.postMessage.
  * Relies on @metamask/object-multiplex and post-message-stream implementation details.
  */
-function notifyProviderOfStreamFailure() {
+function notifyProviderOfStreamFailure(): void {
   window.postMessage(
     {
       target: INPAGE, // the post-message-stream "target"

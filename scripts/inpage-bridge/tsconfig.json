@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2017", "dom"],
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {}
+  },
+  "include": ["src/**/*", "webpack.config.ts"],
+  "exclude": ["dist", "node_modules"],
+  // webpack-cli loads webpack.config.ts through ts-node; type-checking is done by `tsc -p scripts/inpage-bridge`
+  "ts-node": {
+    "transpileOnly": true
+  }
+}
