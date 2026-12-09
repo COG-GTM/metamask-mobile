@@ -64,8 +64,13 @@
     "node_modules/expect-webdriverio/jest",
     "e2e/**/*",
     "shim.ts",
+    "babel.config.tests.cts",
+    "index.ts",
+    "app.config.ts",
+    "react-native.config.ts",
     "locales/**/*",
-    ".storybook/**/*"
+    ".storybook/**/*",
+    "jest.config.ts"
   ],
   "exclude": [
     "node_modules",

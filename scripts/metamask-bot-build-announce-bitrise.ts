@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-const axios = require('axios');
+import axios from 'axios';
 
 const ANDROID_APK_LINK = process.env.BITRISE_PUBLIC_INSTALL_PAGE_URL;
 const SLACK_TOKEN = process.env.MM_SLACK_TOKEN;
@@ -8,10 +8,23 @@ const SLACK_SECRET = process.env.MM_SLACK_SECRET;
 const SLACK_ROOM = process.env.MM_SLACK_ROOM;
 const BITRISE_GIT_COMMIT = process.env.BITRISE_GIT_COMMIT;
 const BITRISE_GIT_COMMIT_MESSAGE = process.env.BITRISE_GIT_MESSAGE;
+
+interface SlackAttachment {
+  title_link: string | undefined;
+  title: string;
+  text: string;
+  thumb_url: string;
+}
+
+interface SlackMessage {
+  text: string;
+  attachments: SlackAttachment[];
+}
+
 start().catch(console.error);
 
-async function start() {
-  const content = {
+async function start(): Promise<void> {
+  const content: SlackMessage = {
     text: `NEW BUILDS AVAILABLE! Commit <https://github.com/MetaMask/metamask-mobile/commit/${BITRISE_GIT_COMMIT}|#${BITRISE_GIT_COMMIT_MESSAGE}>`,
     attachments: [
       {

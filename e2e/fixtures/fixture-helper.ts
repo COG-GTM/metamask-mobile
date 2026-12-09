@@ -346,7 +346,7 @@ export async function withFixtures(
     console.log(
       'The fixture server is started, and the initial state is successfully loaded.',
     );
-    // Due to the fact that the app was already launched on `init.js`, it is necessary to
+    // Due to the fact that the app was already launched on `init.ts`, it is necessary to
     // launch into a fresh installation of the app to apply the new fixture loaded perviously.
     if (restartDevice) {
       await TestHelpers.launchApp({

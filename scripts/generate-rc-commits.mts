@@ -1,9 +1,18 @@
 // eslint-disable-next-line import/no-nodejs-modules
 import fs from 'fs';
 // eslint-disable-next-line import/no-extraneous-dependencies
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { Octokit } from '@octokit/rest';
+
+interface TeamCommit {
+  message: string;
+  author: string;
+  hash: string;
+  prLink: string;
+}
+
+type CommitsByTeam = Record<string, TeamCommit[]>;
 
 // "GITHUB_TOKEN" is an automatically generated, repository-specific access token provided by GitHub Actions.
 const githubToken = process.env.GITHUB_TOKEN;
@@ -15,12 +24,12 @@ if (!githubToken) {
 // Initialize Octokit with your GitHub token
 const octokit = new Octokit({ auth: githubToken});
 
-async function getPRLabels(prNumber) {
+async function getPRLabels(prNumber: RegExpMatchArray): Promise<string[]> {
   try {
     const { data } = await octokit.pulls.get({
       owner: 'MetaMask',
       repo: 'metamask-mobile',
-      pull_number: prNumber[1],
+      pull_number: Number(prNumber[1]),
     });
 
     const labels = data.labels.map(label => label.name);
@@ -40,7 +49,7 @@ async function getPRLabels(prNumber) {
 }
 
 // Function to filter commits based on unique commit messages and group by teams
-async function filterCommitsByTeam(branchA, branchB) {
+async function filterCommitsByTeam(branchA: string, branchB: string): Promise<CommitsByTeam> {
   try {
     const git = simpleGit();
 
@@ -54,15 +63,15 @@ async function filterCommitsByTeam(branchA, branchB) {
       },
     };
 
-    const log = await git.log(logOptions);
-    const commitsByTeam = {};
+    const log = await git.log<{ hash: string; author: string; message: string }>(logOptions);
+    const commitsByTeam: CommitsByTeam = {};
 
     const MAX_COMMITS = 500; // Limit the number of commits to process
 
     for (const commit of log.all) {
       const { author, message, hash } = commit;
       if (Object.keys(commitsByTeam).length >= MAX_COMMITS) {
-        console.error('Too many commits for script to work')
+        console.error('Too many commits for script to work');
         break;
       }
 
@@ -70,7 +79,8 @@ async function filterCommitsByTeam(branchA, branchB) {
       const prMatch = message.match(/\(#(\d{4,5})\)$/u);
       if(prMatch){
         const prLink = prMatch ? `https://github.com/MetaMask/metamask-mobile/pull/${prMatch[1]}` : '';
-        const teams = await getPRLabels(prMatch);
+        // Teams are keyed by the comma-joined label list (Array#toString)
+        const teams = (await getPRLabels(prMatch)).join(',');
 
         // Initialize the team's commits array if it doesn't exist
         if (!commitsByTeam[teams]) {
@@ -92,8 +102,8 @@ async function filterCommitsByTeam(branchA, branchB) {
   }
 }
 
-function formatAsCSV(commitsByTeam) {
-  const csvContent = [];
+function formatAsCSV(commitsByTeam: CommitsByTeam): string[] {
+  const csvContent: string[] = [];
   for (const [team, commits] of Object.entries(commitsByTeam)) {
     commits.forEach((commit) => {
       const row = [
@@ -112,14 +122,14 @@ function formatAsCSV(commitsByTeam) {
 }
 
 // Helper function to escape CSV fields
-function escapeCSV(field) {
+function escapeCSV(field: string): string {
   if (field.includes(',') || field.includes('"') || field.includes('\n')) {
     return `"${field.replace(/"/g, '""')}"`; // Encapsulate in double quotes and escape existing quotes
   }
   return field;
 }
 // Helper function to create change type
-function assignChangeType(field) {
+function assignChangeType(field: string): string {
   if (field.includes('feat'))
     return 'Added';
   else if (field.includes('cherry') || field.includes('bump'))
@@ -137,7 +147,7 @@ async function main() {
   const fileTitle = 'commits.csv';
 
   if (args.length !== 2) {
-    console.error('Usage: node generate-rc-commits.mjs branchA branchB');
+    console.error('Usage: node --loader ts-node/esm generate-rc-commits.mts branchA branchB');
     process.exit(1);
   }
 

@@ -1,25 +1,30 @@
 /* eslint-disable no-console */
 /* eslint-disable import/no-nodejs-modules */
-/* eslint-disable import/no-commonjs */
+/* eslint-disable import/no-commonjs, @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires */
 
-const fs = require('fs');
+import fs from 'fs';
+
+type LocaleMessages = Record<string, Record<string, unknown>>;
+
 const languagesFolder = './languages';
 const languagesToUpdateFolder = './languagesToUpdate';
-const en = require(`${languagesFolder}/en.json`);
+const en: LocaleMessages = require(`${languagesFolder}/en.json`);
 
 /**
  * Checks every language on the language folder and updates all the languages to the same format as en.json
  */
 
-const updateLanguage = (language) => {
-  const languageToUpdate = require(`${languagesToUpdateFolder}/${language}`);
+const updateLanguage = (language: string) => {
+  const languageToUpdate: LocaleMessages = require(
+    `${languagesToUpdateFolder}/${language}`,
+  );
 
-  let existentLanguage = {};
+  let existentLanguage: LocaleMessages = {};
   if (fs.existsSync(`${languagesFolder}/${language}`)) {
     existentLanguage = require(`${languagesFolder}/${language}`);
   }
 
-  const updated = {};
+  const updated: LocaleMessages = {};
 
   for (const screenKey in en) {
     // Checks if either the new language file or the existent language file has the screen key
@@ -28,14 +33,12 @@ const updateLanguage = (language) => {
       for (const translationKey in en[screenKey]) {
         // Update the language either with the new translation or the existent one if it exists
         if (
-          languageToUpdate[screenKey] &&
-          languageToUpdate[screenKey][translationKey]
+          languageToUpdate[screenKey]?.[translationKey]
         ) {
           updated[screenKey][translationKey] =
             languageToUpdate[screenKey][translationKey];
         } else if (
-          existentLanguage[screenKey] &&
-          existentLanguage[screenKey][translationKey]
+          existentLanguage[screenKey]?.[translationKey]
         ) {
           updated[screenKey][translationKey] =
             existentLanguage[screenKey][translationKey];

@@ -1,3 +1,15 @@
+import type { Config } from 'jest';
+
+// Jest disables its ts-node hook after reading this file but leaves it registered, so
+// in-band runs make Babel skip its own .cts loader and fail on TS syntax. Requiring the
+// Babel config while the hook is active puts it in the require cache Babel reads from.
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports, import/no-commonjs
+  require('./babel.config.tests.cts');
+} catch {
+  // Loaded without ts-node (e.g. by depcheck), so Babel loads the .cts itself.
+}
+
 process.env.TZ = 'America/Toronto';
 
 process.env.SEGMENT_DELETE_API_SOURCE_ID = 'testSourceId';
@@ -14,7 +26,7 @@ process.env.LAUNCH_DARKLY_URL =
 
 process.env.MM_SMART_ACCOUNT_UI_ENABLED = 'true';
 
-const config = {
+const config: Config = {
   preset: 'react-native',
   setupFilesAfterEnv: ['<rootDir>/app/util/test/testSetup.tsx'],
   testEnvironment: 'jest-environment-node',
@@ -22,7 +34,10 @@ const config = {
     'node_modules/(?!((@metamask/)?(@react-native|react-native|redux-persist-filesystem|@react-navigation|@react-native-community|@react-native-masked-view|react-navigation|react-navigation-redux-helpers|@sentry|d3-color|@notifee)))',
   ],
   transform: {
-    '^.+\\.[jt]sx?$': ['babel-jest', { configFile: './babel.config.tests.js' }],
+    '^.+\\.[jt]sx?$': [
+      'babel-jest',
+      { configFile: './babel.config.tests.cts' },
+    ],
     '^.+\\.(png|jpg|jpeg|gif|webp|svg|mp4)$':
       '<rootDir>/app/util/test/assetFileTransformer.js',
   },
@@ -52,5 +67,4 @@ const config = {
   cache: false,
 };
 
-// eslint-disable-next-line import/no-commonjs
-module.exports = config;
+export default config;

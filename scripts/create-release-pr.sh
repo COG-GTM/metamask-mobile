@@ -80,7 +80,12 @@ echo "Changelog Branch Created"
 
 #Generate changelog and test plan csv
 echo "Generating changelog and test plan csv.."
-node ./scripts/generate-rc-commits.mjs "${PREVIOUS_VERSION}" "${RELEASE_BRANCH_NAME}" 
+# Release branches cut before the TS migration only have the .mjs generator
+if [ -f ./scripts/generate-rc-commits.mts ]; then
+  TS_NODE_PROJECT=scripts/tsconfig.json node --loader ts-node/esm ./scripts/generate-rc-commits.mts "${PREVIOUS_VERSION}" "${RELEASE_BRANCH_NAME}"
+else
+  node ./scripts/generate-rc-commits.mjs "${PREVIOUS_VERSION}" "${RELEASE_BRANCH_NAME}"
+fi
 ./scripts/changelog-csv.sh  "${RELEASE_BRANCH_NAME}" 
 
 echo "Adding and committing changes.."

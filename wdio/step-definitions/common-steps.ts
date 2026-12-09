@@ -19,7 +19,7 @@ import OnboardingSucessScreen from '../screen-objects/OnboardingSucessScreen';
 import ExperienceEnhancerModal from '../screen-objects/Modals/ExperienceEnhancerModal';
 import SettingsScreen from '../screen-objects/SettingsScreen';
 
-// getPlatform is attached to the driver at runtime in wdio.conf.js
+// getPlatform is attached to the driver at runtime in wdio.conf.ts
 type PlatformDriver = WebdriverIO.Browser & {
   getPlatform(): Promise<string>;
 };

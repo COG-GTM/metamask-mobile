@@ -8,5 +8,5 @@
       "expect-webdriverio"
     ]
   },
-  "include": ["./**/*", "../app/declarations/index.d.ts"]
+  "include": ["./**/*", "../wdio.conf.ts", "../app/declarations/index.d.ts"]
 }

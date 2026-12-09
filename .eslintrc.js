@@ -15,7 +15,7 @@ module.exports = {
   plugins: ['@typescript-eslint', '@metamask/design-tokens'],
   overrides: [
     {
-      files: ['*.{ts,tsx}'],
+      files: ['*.{ts,tsx,cts}'],
       extends: ['@metamask/eslint-config-typescript'],
       rules: {
         // TODO: re-enable
@@ -60,7 +60,13 @@ module.exports = {
       },
     },
     {
-      files: ['scripts/**/*.js', 'app.config.js'],
+      files: ['scripts/**/*.{ts,mts}'],
+      parserOptions: {
+        project: './scripts/tsconfig.json',
+      },
+    },
+    {
+      files: ['scripts/**/*.{js,ts,mts}', 'app.config.ts'],
       rules: {
         'no-console': 0,
         'import/no-commonjs': 0,
@@ -247,5 +253,5 @@ module.exports = {
     radix: 0,
   },
 
-  ignorePatterns: ['wdio.conf.js', 'app/util/termsOfUse/termsOfUseContent.ts'],
+  ignorePatterns: ['wdio.conf.ts', 'app/util/termsOfUse/termsOfUseContent.ts'],
 };
