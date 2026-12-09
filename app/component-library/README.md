@@ -6,7 +6,7 @@ If you are a designer you can visit the [MetaMask Design System Guides (Design)]
 
 ## Storybook
 
-We document our components using Storybook. To run storybook run application as normal and [uncomment these lines in index.js](https://github.com/MetaMask/metamask-mobile/blob/main/index.js#L84-L86)
+We document our components using Storybook. To run storybook run application as normal and uncomment the Storybook registration lines in `index.ts`
 
 ```
 /* Uncomment and comment regular registration below */

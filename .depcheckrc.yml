@@ -19,6 +19,8 @@ ignores:
   - '@types/expect-webdriverio'
   # Type-only imports in e2e/api-specs; installed through @open-rpc/schema-utils-js
   - '@open-rpc/meta-schema'
+  # Referenced as core.builder in .storybook/main.ts; depcheck's storybook parser only reads .storybook/main.js
+  - '@storybook/builder-webpack5'
 
   # Note: Everything below this line should be removed after investigation
   # TODO: Investigate each dependency to see whether it's used
