@@ -64,6 +64,9 @@
     "node_modules/expect-webdriverio/jest",
     "e2e/**/*",
     "shim.ts",
+    "index.ts",
+    "app.config.ts",
+    "react-native.config.ts",
     "locales/**/*",
     ".storybook/**/*"
   ],
