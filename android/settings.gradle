@@ -12,7 +12,7 @@ extensions.configure(com.facebook.react.ReactSettingsExtension) { ex ->
   def projectRoot = settings.layout.rootDirectory.dir('../')
   def autolinkingLockFiles = projectRoot.files('yarn.lock', 'package-lock.json', 'package.json', 'react-native.config.ts')
   if (System.getenv('EXPO_USE_COMMUNITY_AUTOLINKING') == '1') {
-    ex.autolinkLibrariesFromCommand(['npx', '@react-native-community/cli', 'config'], projectRoot.asFile, autolinkingLockFiles)
+    ex.autolinkLibrariesFromCommand(com.facebook.react.utils.TaskUtilsKt.windowsAwareCommandLine(['npx', '@react-native-community/cli', 'config'])*.toString(), projectRoot.asFile, autolinkingLockFiles)
   } else {
     def command = [
       'node',
