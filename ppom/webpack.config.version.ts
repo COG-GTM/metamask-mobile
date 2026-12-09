@@ -1,7 +1,8 @@
-const path = require('path');
+import path from 'path';
+import type { Configuration } from 'webpack';
 
-module.exports = {
-  entry: './src/blockaid-version.js',
+const config: Configuration = {
+  entry: './src/blockaid-version.ts',
   output: {
     path: path.resolve(__dirname, '../app/lib/ppom'),
     filename: 'blockaid-version.js',
@@ -11,3 +12,5 @@ module.exports = {
   },
   experiments: { outputModule: true },
 };
+
+export default config;
