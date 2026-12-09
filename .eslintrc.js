@@ -66,7 +66,7 @@ module.exports = {
       },
     },
     {
-      files: ['scripts/**/*.{js,ts,mts}', 'app.config.js'],
+      files: ['scripts/**/*.{js,ts,mts}', 'app.config.ts'],
       rules: {
         'no-console': 0,
         'import/no-commonjs': 0,

@@ -5,6 +5,7 @@
     "moduleResolution": "nodenext"
   },
   "include": ["./**/*.ts", "./**/*.mts"],
+  "exclude": ["inpage-bridge"],
   "ts-node": {
     "transpileOnly": true
   }

@@ -22,6 +22,8 @@ ignores:
   # Type-only imports in wdio.conf.ts; installed through @wdio/cli and @wdio/cucumber-framework
   - '@wdio/types'
   - '@cucumber/cucumber'
+  # Referenced as core.builder in .storybook/main.ts; depcheck's storybook parser only reads .storybook/main.js
+  - '@storybook/builder-webpack5'
 
   # Note: Everything below this line should be removed after investigation
   # TODO: Investigate each dependency to see whether it's used

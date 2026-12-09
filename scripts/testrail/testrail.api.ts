@@ -43,7 +43,9 @@ axios
   })
   .then((response) => {
     runID = response.data.id;
-    return axios.get<{ tests: TestRailTest[] }>(`${getAutomatedTestRun}${runID}`);
+    return axios.get<{ tests: TestRailTest[] }>(
+      `${getAutomatedTestRun}${runID}`,
+    );
   })
   .then((response) => {
     const automatedResults: TestRailResult[] = response.data.tests.map(
