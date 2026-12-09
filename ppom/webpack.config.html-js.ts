@@ -1,7 +1,8 @@
-const path = require('path');
+import path from 'path';
+import type { Configuration } from 'webpack';
 
-module.exports = {
-  entry: './src/ppom.html.js',
+const config: Configuration = {
+  entry: './src/ppom.html.ts',
   output: {
     path: path.resolve(__dirname, '../app/lib/ppom'),
     filename: 'ppom.html.js',
@@ -19,3 +20,5 @@ module.exports = {
   },
   experiments: { outputModule: true },
 };
+
+export default config;
