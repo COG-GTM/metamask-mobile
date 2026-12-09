@@ -1,20 +1,21 @@
-const webpack = require('webpack');
-const path = require('path');
-const { readFileSync } = require('fs');
+import webpack, { type Configuration } from 'webpack';
+import path from 'path';
+import { readFileSync } from 'fs';
 
-const SVG_LOGO_PATH =
-  '../../app/images/fox.svg';
-function getBuildIcon() {
+const SVG_LOGO_PATH = '../../app/images/fox.svg';
+function getBuildIcon(): string {
   const svg = readFileSync(SVG_LOGO_PATH, 'utf8');
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 // Get the build type from environment variable
 const isBuildTypeFlask = process.env.METAMASK_BUILD_TYPE === 'flask';
-const appId = isBuildTypeFlask ? 'io.metamask.mobile.flask' : 'io.metamask.mobile';
+const appId = isBuildTypeFlask
+  ? 'io.metamask.mobile.flask'
+  : 'io.metamask.mobile';
 
-const config = {
-  entry: './src/index.js',
+const config: Configuration = {
+  entry: './src/index.ts',
 
   output: {
     path: path.resolve(__dirname, 'dist'),
@@ -25,17 +26,18 @@ const config = {
   module: {
     rules: [
       {
-        test: /\.(js|jsx|mjs)$/u,
+        test: /\.(js|jsx|mjs|ts)$/u,
         use: {
           loader: 'babel-loader',
           options: {
-            presets: ['@babel/preset-env'],
+            presets: ['@babel/preset-env', '@babel/preset-typescript'],
           },
         },
       },
     ],
   },
   resolve: {
+    extensions: ['...', '.ts'],
     fallback: {
       buffer: require.resolve('buffer'),
       stream: require.resolve('stream-browserify'),
@@ -59,7 +61,10 @@ const config = {
   ],
 };
 
-module.exports = (_env, argv) => {
+export default (
+  _env: Record<string, unknown>,
+  argv: { mode?: Configuration['mode'] },
+): Configuration => {
   if (argv.mode === 'development') {
     config.mode = 'development';
   }
