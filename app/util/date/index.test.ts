@@ -11,7 +11,7 @@ const TZ = 'America/Toronto';
 describe('Date', () => {
   describe('toDateFormat', () => {
     it('should be America/Toronto timeZone', () => {
-      // we're explicitly setting TZ in `jest.config.js`
+      // we're explicitly setting TZ in `jest.config.ts`
       // this test is to verify that
       expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(TZ);
     });
