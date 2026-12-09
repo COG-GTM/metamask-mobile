@@ -9,7 +9,24 @@ module.exports = {
     'plugin:react/recommended',
   ],
 
+  settings: {
+    'import/resolver': {
+      node: { extensions: ['.js', '.ts'] },
+    },
+  },
+
   overrides: [
+    {
+      // @react-native/eslint-config enables these @typescript-eslint rules for
+      // .ts files, but the hoisted plugin (v7) crashes under ppom's ESLint 7.
+      // tsconfig.json's noUnusedLocals/noUnusedParameters cover unused vars.
+      files: ['**/*.ts'],
+      rules: {
+        '@typescript-eslint/no-unused-vars': 0,
+        '@typescript-eslint/no-shadow': 0,
+        '@typescript-eslint/func-call-spacing': 0,
+      },
+    },
     {
       files: ['scripts/**/*.js'],
       rules: {
