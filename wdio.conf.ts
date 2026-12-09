@@ -1,4 +1,4 @@
-const dotenv = require('dotenv');
+import dotenv from 'dotenv';
 dotenv.config({ path: '.e2e.env' });
 
 import generateTestReports from './wdio/utils/generateTestReports';
@@ -14,7 +14,16 @@ import {
 import FixtureBuilder from './e2e/fixtures/fixture-builder';
 import { loadFixture, startFixtureServer, stopFixtureServer } from './e2e/fixtures/fixture-helper';
 import FixtureServer from './e2e/fixtures/fixture-server';
-const { removeSync } = require('fs-extra');
+import { removeSync } from 'fs-extra';
+import type { Capabilities, Frameworks } from '@wdio/types';
+import type { ITestCaseHookParameter } from '@cucumber/cucumber';
+
+interface ScenarioContext {
+  multisig?: string;
+  erc20?: string;
+  erc721?: string;
+  mock?: ReturnType<typeof gasApiDown>;
+}
 
 const fixtureServer = new FixtureServer();
 
@@ -27,7 +36,7 @@ const GAS_API_DOWN = '@gasApiDown';
 const MOCK = '@mock';
 const FIXTURES_SKIP_ONBOARDING = '@fixturesSkipOnboarding'
 
-export const config = {
+export const config: WebdriverIO.Config = {
   //
   // ====================
   // Runner Configuration
@@ -227,7 +236,9 @@ export const config = {
         outputDir: './wdio/reports/junit-results',
         outputFileFormat: function (options) {
           // optional
-          return `results-${options.cid}.${options.capabilities.platformName}.xml`;
+          return `results-${options.cid}.${
+            (options.capabilities as Capabilities.Capabilities).platformName
+          }.xml`;
         },
       },
     ],
@@ -314,12 +325,13 @@ export const config = {
    * @param {Object}         browser      instance of created browser/device session
    */
   before: async function (capabilities) {
+    // Declared as async in wdio/helpers/Selectors.ts; callers await the plain value
     driver.getPlatform = function getPlatform() {
-      return capabilities.platformName;
-    };
+      return (capabilities as Capabilities.Capabilities).platformName;
+    } as unknown as WebdriverIO.Browser['getPlatform'];
 
     if (await driver.getPlatform() === 'Android') {
-      const adb = await ADB.createADB();
+      const adb = await ADB.createADB({});
       await adb.reversePort(8545, 8545);
       await adb.reversePort(12345, 12345);
     }
@@ -345,7 +357,10 @@ export const config = {
    * @param {ITestCaseHookParameter} world    world object containing information on pickle and test step
    * @param {Object}                 context  Cucumber World object
    */
-  beforeScenario: async function (world, context) {
+  beforeScenario: async function (
+    world: ITestCaseHookParameter,
+    context: ScenarioContext,
+  ) {
     const tags = world.pickle.tags;
 
     if (tags.filter((e) => e.name === GANACHE).length > 0) {
@@ -409,7 +424,10 @@ export const config = {
    * @param {number}                 result.duration  duration of scenario in milliseconds
    * @param {Object}                 context          Cucumber World object
    */
-  afterScenario: async function (world, context) {
+  afterScenario: async function (
+    world: ITestCaseHookParameter,
+    _result: Frameworks.PickleResult,
+  ) {
     const tags = world.pickle.tags;
 
     if (tags.filter((e) => e.name === GANACHE).length > 0) {
@@ -448,8 +466,9 @@ export const config = {
     // Stop the fixture server
     await stopFixtureServer(fixtureServer);
 
-    if (capabilities.bundleId) {
-      driver.terminateApp(capabilities.bundleId);
+    const { bundleId } = capabilities as Capabilities.AppiumIOSCapabilities;
+    if (bundleId) {
+      driver.terminateApp(bundleId);
     }
   },
   /**

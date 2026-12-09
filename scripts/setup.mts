@@ -1,7 +1,7 @@
 /* eslint-disable import/no-nodejs-modules */
 import fs from 'fs';
 import { $ } from 'execa';
-import { Listr } from 'listr2';
+import { Listr, ListrTask } from 'listr2';
 import path from 'path';
 
 const IS_CI = process.env.CI;
@@ -9,8 +9,8 @@ const IS_OSX = process.platform === 'darwin';
 // iOS builds are enabled by default on macOS only but can be enabled or disabled explicitly
 let BUILD_IOS = IS_OSX;
 let IS_NODE = false;
-let BUILD_ANDROID = true
-let INSTALL_PODS;
+let BUILD_ANDROID = true;
+let INSTALL_PODS: boolean | undefined;
 const args = process.argv.slice(2) || [];
 for (const arg of args) {
   switch (arg) {
@@ -30,7 +30,7 @@ for (const arg of args) {
       IS_NODE = true;
       continue;
     case '--no-build-android':
-      BUILD_ANDROID = false
+      BUILD_ANDROID = false;
       continue;
     default:
       throw new Error(`Unrecognized CLI arg ${arg}`);
@@ -53,7 +53,7 @@ const rendererOptions = {
 /*
  * TODO: parse example env file and add missing variables to existing .js.env
  */
-const copyAndSourceEnvVarsTask = {
+const copyAndSourceEnvVarsTask: ListrTask = {
   title: 'Copy and source environment variables',
   task: (_, task) => {
     if (IS_CI) {
@@ -109,7 +109,7 @@ const copyAndSourceEnvVarsTask = {
   },
 };
 
-const buildPpomTask = {
+const buildPpomTask: ListrTask = {
   title: 'Build PPOM',
   task: (_, task) => {
     if (IS_NODE) {
@@ -153,14 +153,14 @@ const buildPpomTask = {
   },
 };
 
-const setupIosTask = {
+const setupIosTask: ListrTask = {
   title: 'Set up iOS',
   task: async (_, task) => {
     if (!BUILD_IOS) {
       return task.skip('Skipping iOS set up.');
     }
 
-    const tasks = [
+    const tasks: ListrTask[] = [
       {
         title: 'Install bundler gem',
         task: async () => {
@@ -201,7 +201,7 @@ const setupIosTask = {
   },
 };
 
-const buildInpageBridgeTask = {
+const buildInpageBridgeTask: ListrTask = {
   title: 'Build inpage bridge',
   task: async (_, task) => {
     if (IS_NODE) {
@@ -213,7 +213,7 @@ const buildInpageBridgeTask = {
   },
 };
 
-const nodeifyTask = {
+const nodeifyTask: ListrTask = {
   // TODO: find a saner alternative to bring node modules into react native bundler. See ReactNativify
   title: 'Nodeify npm packages',
   task: async (_, task) => {
@@ -224,7 +224,7 @@ const nodeifyTask = {
   },
 };
 
-const jetifyTask = {
+const jetifyTask: ListrTask = {
   title: 'Jetify npm packages for Android',
   task: async (_, task) => {
     if (!BUILD_ANDROID) {
@@ -237,17 +237,17 @@ const jetifyTask = {
   },
 };
 
-const patchPackageTask = {
+const patchPackageTask: ListrTask = {
   title: 'Patch npm packages',
   task: async () => {
     await $`yarn patch-package --error-on-fail`;
   },
 };
 
-const expoBuildLinks = {
+const expoBuildLinks: ListrTask = {
   title: 'Try EXPO!',
   task: async () => {
-    function hyperlink(label, url) {
+    function hyperlink(label: string, url: string): string {
       return `\x1b]8;;${url}\x1b\\${label}\x1b]8;;\x1b\\`;
     }
 
@@ -264,7 +264,7 @@ const expoBuildLinks = {
   },
 };
 
-const updateGitSubmodulesTask = {
+const updateGitSubmodulesTask: ListrTask = {
   title: 'Init git submodules',
   task: async (_, task) => {
     if (IS_NODE) {
@@ -274,14 +274,14 @@ const updateGitSubmodulesTask = {
   },
 };
 
-const runLavamoatAllowScriptsTask = {
+const runLavamoatAllowScriptsTask: ListrTask = {
   title: 'Run lavamoat allow-scripts',
   task: async () => {
     await $`yarn allow-scripts`;
   },
 };
 
-const generateTermsOfUseTask = {
+const generateTermsOfUseTask: ListrTask = {
   title: 'Generate Terms of Use',
   task: (_, task) =>
     task.newListr(
@@ -336,7 +336,7 @@ const generateTermsOfUseTask = {
 /**
  * Tasks that changes node modules and should run sequentially
  */
-const prepareDependenciesTask = {
+const prepareDependenciesTask: ListrTask = {
   title: 'Prepare dependencies',
   task: (_, task) =>
     task.newListr(
@@ -362,7 +362,7 @@ const prepareDependenciesTask = {
 /**
  * Tasks that are run concurrently
  */
-const concurrentTasks = {
+const concurrentTasks: ListrTask = {
   title: 'Concurrent tasks',
   task: (_, task) =>
     task.newListr([setupIosTask, buildPpomTask, generateTermsOfUseTask], {
