@@ -1,6 +1,9 @@
-/* eslint-disable import/no-commonjs */
-require('dotenv').config({ path: '.e2e.env' });
-module.exports = {
+import dotenv from 'dotenv';
+import type { Config } from 'jest';
+
+dotenv.config({ path: '.e2e.env' });
+
+const config: Config = {
   rootDir: '..',
   testMatch: [
     '<rootDir>/e2e/specs/*.spec.{js,ts}',
@@ -10,7 +13,7 @@ module.exports = {
   ],
   testTimeout: 250000,
   maxWorkers: process.env.CI ? 3 : 1,
-  setupFilesAfterEnv: ['<rootDir>/e2e/init.js'],
+  setupFilesAfterEnv: ['<rootDir>/e2e/init.ts'],
   globalSetup: 'detox/runners/jest/globalSetup',
   globalTeardown: 'detox/runners/jest/globalTeardown',
   reporters: [
@@ -25,3 +28,5 @@ module.exports = {
   testEnvironment: 'detox/runners/jest/testEnvironment',
   verbose: true,
 };
+
+export default config;

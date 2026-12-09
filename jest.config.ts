@@ -1,3 +1,5 @@
+import type { Config } from 'jest';
+
 process.env.TZ = 'America/Toronto';
 
 process.env.SEGMENT_DELETE_API_SOURCE_ID = 'testSourceId';
@@ -14,7 +16,7 @@ process.env.LAUNCH_DARKLY_URL =
 
 process.env.MM_SMART_ACCOUNT_UI_ENABLED = 'true';
 
-const config = {
+const config: Config = {
   preset: 'react-native',
   setupFilesAfterEnv: ['<rootDir>/app/util/test/testSetup.tsx'],
   testEnvironment: 'jest-environment-node',
@@ -52,5 +54,4 @@ const config = {
   cache: false,
 };
 
-// eslint-disable-next-line import/no-commonjs
-module.exports = config;
+export default config;

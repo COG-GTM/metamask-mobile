@@ -65,7 +65,8 @@
     "e2e/**/*",
     "shim.ts",
     "locales/**/*",
-    ".storybook/**/*"
+    ".storybook/**/*",
+    "jest.config.ts"
   ],
   "exclude": [
     "node_modules",
