@@ -34,7 +34,7 @@ module.exports = {
       app: process.env.CI ? 'ios.qa' :'ios.debug',
       testRunner: {
         args: {
-          "$0": "node -r @babel/register -r ts-node/register e2e/api-specs/run-api-spec-tests.ts",
+          "$0": "node e2e/api-specs/run-api-spec-tests.js",
         },
       },
     },

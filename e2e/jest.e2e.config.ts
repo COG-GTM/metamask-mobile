@@ -1,7 +1,7 @@
-import dotenv from 'dotenv';
+import { config as loadDotenv } from 'dotenv';
 import type { Config } from 'jest';
 
-dotenv.config({ path: '.e2e.env' });
+loadDotenv({ path: '.e2e.env' });
 
 const config: Config = {
   rootDir: '..',
