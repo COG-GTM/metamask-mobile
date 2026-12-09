@@ -1,25 +1,38 @@
 /* eslint-disable no-console */
 /* eslint-disable import/no-nodejs-modules */
-/* eslint-disable import/no-commonjs */
 
-const fs = require('fs');
+import fs from 'fs';
+import path from 'path';
+
+type LocaleMessages = Record<string, Record<string, unknown>>;
+
 const languagesFolder = './languages';
 const languagesToUpdateFolder = './languagesToUpdate';
-const en = require(`${languagesFolder}/en.json`);
+// JSON locale files are resolved relative to this script (like `require`), other fs calls relative to cwd
+const en: LocaleMessages = JSON.parse(
+  fs.readFileSync(path.join(__dirname, languagesFolder, 'en.json'), 'utf8'),
+);
 
 /**
  * Checks every language on the language folder and updates all the languages to the same format as en.json
  */
 
-const updateLanguage = (language) => {
-  const languageToUpdate = require(`${languagesToUpdateFolder}/${language}`);
+const updateLanguage = (language: string) => {
+  const languageToUpdate: LocaleMessages = JSON.parse(
+    fs.readFileSync(
+      path.join(__dirname, languagesToUpdateFolder, language),
+      'utf8',
+    ),
+  );
 
-  let existentLanguage = {};
+  let existentLanguage: LocaleMessages = {};
   if (fs.existsSync(`${languagesFolder}/${language}`)) {
-    existentLanguage = require(`${languagesFolder}/${language}`);
+    existentLanguage = JSON.parse(
+      fs.readFileSync(path.join(__dirname, languagesFolder, language), 'utf8'),
+    );
   }
 
-  const updated = {};
+  const updated: LocaleMessages = {};
 
   for (const screenKey in en) {
     // Checks if either the new language file or the existent language file has the screen key
@@ -28,14 +41,12 @@ const updateLanguage = (language) => {
       for (const translationKey in en[screenKey]) {
         // Update the language either with the new translation or the existent one if it exists
         if (
-          languageToUpdate[screenKey] &&
-          languageToUpdate[screenKey][translationKey]
+          languageToUpdate[screenKey]?.[translationKey]
         ) {
           updated[screenKey][translationKey] =
             languageToUpdate[screenKey][translationKey];
         } else if (
-          existentLanguage[screenKey] &&
-          existentLanguage[screenKey][translationKey]
+          existentLanguage[screenKey]?.[translationKey]
         ) {
           updated[screenKey][translationKey] =
             existentLanguage[screenKey][translationKey];
