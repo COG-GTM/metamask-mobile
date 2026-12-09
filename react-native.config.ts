@@ -1,6 +1,12 @@
-// react-native.config.js
-// eslint-disable-next-line import/no-commonjs
-module.exports = {
+interface ReactNativeConfig {
+  dependencies: Record<
+    string,
+    { platforms: Record<string, Record<string, unknown> | null> }
+  >;
+  assets: string[];
+}
+
+const config: ReactNativeConfig = {
   dependencies: {
     'react-native-aes-crypto-forked': {
       platforms: {
@@ -10,3 +16,5 @@ module.exports = {
   },
   assets: ['./app/fonts/'],
 };
+
+export default config;

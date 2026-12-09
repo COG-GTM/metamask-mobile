@@ -65,6 +65,9 @@
     "e2e/**/*",
     "shim.ts",
     "babel.config.tests.cts",
+    "index.ts",
+    "app.config.ts",
+    "react-native.config.ts",
     "locales/**/*",
     ".storybook/**/*",
     "jest.config.ts"

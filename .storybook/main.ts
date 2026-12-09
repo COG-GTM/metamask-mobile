@@ -1,4 +1,11 @@
-module.exports = {
+interface StorybookMainConfig {
+  stories: string[];
+  addons: string[];
+  framework: string;
+  core: { builder: string };
+}
+
+const config: StorybookMainConfig = {
   stories: [
     '../app/component-library/components/**/*.stories.?(ts|tsx|js|jsx)',
     '../app/component-library/base-components/**/*.stories.?(ts|tsx|js|jsx)',
@@ -13,3 +20,5 @@ module.exports = {
     builder: '@storybook/builder-webpack5',
   },
 };
+
+export default config;
