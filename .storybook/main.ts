@@ -21,4 +21,5 @@ const config: StorybookMainConfig = {
   },
 };
 
-export default config;
+// The pinned sb-rn-watcher reads `require(main).stories` without unwrapping `default`
+export = config;
