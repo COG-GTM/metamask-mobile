@@ -21,4 +21,4 @@ const config: StorybookMainConfig = {
   },
 };
 
-export default config;
+export = config;
