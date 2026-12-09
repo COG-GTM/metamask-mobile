@@ -773,7 +773,7 @@ workflows:
             - content: |-
                 #!/usr/bin/env bash
                 echo 'REPORT AUTOMATED TEST RESULTS TO TESTRAIL'
-                node ./scripts/testrail/testrail.api.js
+                npx ts-node ./scripts/testrail/testrail.api.ts
 
   run_ios_app_launch_times_appium_test:
     envs:

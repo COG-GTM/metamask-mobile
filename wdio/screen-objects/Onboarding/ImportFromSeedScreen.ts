@@ -17,7 +17,7 @@ import {
 import Selectors from '../../helpers/Selectors';
 import Gestures from '../../helpers/Gestures';
 
-// getPlatform is attached to the driver at runtime in wdio.conf.js
+// getPlatform is attached to the driver at runtime in wdio.conf.ts
 type PlatformDriver = WebdriverIO.Browser & { getPlatform(): Promise<string> };
 
 class ImportFromSeed {

@@ -1,5 +1,20 @@
-const axios = require('axios');
-require('dotenv').config({ path: './.js.env' });
+import axios from 'axios';
+import dotenv from 'dotenv';
+dotenv.config({ path: './.js.env' });
+
+interface TestRailCase {
+  id: number;
+}
+
+interface TestRailTest {
+  id: number;
+}
+
+interface TestRailResult {
+  test_id: number;
+  status_id: number;
+  comment: string;
+}
 
 const TESTRAIL_MM_API_URL = 'https://mmig.testrail.io/index.php?/api/v2';
 const TESTRAIL_PROJECT_ID = 4;
@@ -10,16 +25,16 @@ const getAutomatedTestRun = `${TESTRAIL_MM_API_URL}/get_tests/`;
 const addResults = `${TESTRAIL_MM_API_URL}/add_results/`;
 
 axios.defaults.headers.common.Authorization = `Basic ${AUTH_TOKEN}`;
-let runID;
+let runID: number;
 
 axios
-  .get(automatedTestCasesEndpoint)
+  .get<{ cases: TestRailCase[] }>(automatedTestCasesEndpoint)
   .then((response) => {
     const automatedcaseids = response.data.cases.map(
       (automatedcase) => automatedcase.id,
     );
     console.log(`test case id count: ${automatedcaseids.length}`);
-    return axios.post(addTestRun, {
+    return axios.post<{ id: number }>(addTestRun, {
       name: 'Automated Test Run on bitrise release_e2e_pipline',
       description: 'Automated test run on release branch',
       include_all: false,
@@ -28,14 +43,16 @@ axios
   })
   .then((response) => {
     runID = response.data.id;
-    return axios.get(`${getAutomatedTestRun}${runID}`);
+    return axios.get<{ tests: TestRailTest[] }>(`${getAutomatedTestRun}${runID}`);
   })
   .then((response) => {
-    const automatedResults = response.data.tests.map((test) => ({
-      test_id: test.id,
-      status_id: 1,
-      comment: 'Passed on bitrise',
-    }));
+    const automatedResults: TestRailResult[] = response.data.tests.map(
+      (test) => ({
+        test_id: test.id,
+        status_id: 1,
+        comment: 'Passed on bitrise',
+      }),
+    );
     return axios.post(`${addResults}${runID}`, {
       results: automatedResults,
     });
