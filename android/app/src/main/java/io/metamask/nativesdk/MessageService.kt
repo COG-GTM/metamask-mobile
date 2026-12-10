@@ -80,6 +80,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
         super.onDestroy()
         Logger.log("MessageService:: onDestroy")
         activeService = null
+        workHandler.post { clients.values.forEach { it.outbound.shutdownNow() } }
         workerThread.quitSafely()
     }
 
