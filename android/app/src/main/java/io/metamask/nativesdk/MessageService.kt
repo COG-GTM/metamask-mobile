@@ -14,9 +14,10 @@ import android.os.Process
 import org.json.JSONObject
 import java.lang.ref.WeakReference
 import java.security.MessageDigest
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * Exported Binder service that native dapps (other apps) bind to.
@@ -31,7 +32,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
         var deathRecipient: IBinder.DeathRecipient? = null
         val keyExchange = KeyExchange()
         // Callbacks are synchronous Binder calls; a dapp that never returns only blocks its own queue.
-        val outbound: ExecutorService = Executors.newSingleThreadExecutor()
+        val outbound = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue(MAX_PENDING_CALLBACKS))
     }
 
     // Dapp callbacks are synchronous Binder calls, so keep them off the UI thread.
@@ -49,6 +50,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
 
     companion object {
         private const val SESSION_BINDINGS_PREFS = "io.metamask.nativesdk.session_bindings"
+        private const val MAX_PENDING_CALLBACKS = 64
 
         @Volatile
         private var activeService: WeakReference<MessageService>? = null
@@ -320,7 +322,8 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
                 }
             }
         } catch (e: RejectedExecutionException) {
-            Logger.log("MessageService:: dropping message for removed dapp uid=${client.uid}")
+            Logger.error("MessageService:: dapp uid=${client.uid} is not accepting messages, disconnecting it")
+            removeClient(client)
         }
     }
 
