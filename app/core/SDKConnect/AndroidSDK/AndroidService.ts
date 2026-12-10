@@ -511,6 +511,7 @@ export default class AndroidService extends EventEmitter2 {
     if (permissionsController.getPermissions(channelId)) {
       permissionsController.revokeAllPermissions(channelId);
     }
+    this.bridgeByClientId[channelId]?.onDisconnect();
     delete this.bridgeByClientId[channelId];
     delete this.connections[channelId];
   }
