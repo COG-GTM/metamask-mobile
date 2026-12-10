@@ -316,7 +316,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
                     callback.onMessageReceived(bundle)
                 } catch (e: Exception) {
                     Logger.error("MessageService:: failed to reach dapp uid=${client.uid}: ${e.message}")
-                    workHandler.post { removeClient(client) }
+                    workHandler.post { if (client.callback === callback) removeClient(client) }
                 }
             }
         } catch (e: RejectedExecutionException) {
