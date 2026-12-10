@@ -895,9 +895,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
           senderOrigin !== new URLParse(bridge.url).origin
         ) {
           Logger.log(
-            `Browser::onMessage dropped message from ${
-              isMainFrame ? 'main frame' : 'subframe'
-            } ${frameOrigin} for bridge ${bridge.url}`,
+            'Browser::onMessage dropped message from unverified sender',
           );
           return;
         }
