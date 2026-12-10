@@ -8,8 +8,8 @@ import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
-import android.os.Looper
 import android.os.Process
 import org.json.JSONObject
 import java.lang.ref.WeakReference
@@ -29,7 +29,9 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
         val keyExchange = KeyExchange()
     }
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    // Dapp callbacks are synchronous Binder calls, so keep them off the UI thread.
+    private val workerThread = HandlerThread("MessageService").apply { start() }
+    private val workHandler = Handler(workerThread.looper)
     private val clients = HashMap<Int, DappClient>()
     private val jobQueue: MutableList<() -> Unit> = mutableListOf()
 
@@ -49,7 +51,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
         /** Called in-process by [CommunicationClient] with a plaintext wallet message. */
         fun sendToDapp(sessionId: String, message: String): Boolean {
             val service = activeService?.get() ?: return false
-            service.mainHandler.post { service.deliverToDapp(sessionId, message) }
+            service.workHandler.post { service.deliverToDapp(sessionId, message) }
             return true
         }
     }
@@ -71,6 +73,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
         super.onDestroy()
         Logger.log("MessageService:: onDestroy")
         activeService = null
+        workerThread.quitSafely()
     }
 
     override fun onBind(p0: Intent?): IBinder {
@@ -80,7 +83,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
 
     override fun onMetaMaskConnect() {
         Logger.log("MessageService:: onMetaMaskConnect")
-        mainHandler.post {
+        workHandler.post {
             isMetaMaskBoundServiceConnected = true
             resumeQueuedJobs()
         }
@@ -88,7 +91,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
 
     override fun onMetaMaskReady() {
         Logger.log("MessageService:: onMetaMaskReady")
-        mainHandler.post {
+        workHandler.post {
             isMetaMaskReady = true
             resumeQueuedJobs()
         }
@@ -96,17 +99,17 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
 
     override fun onMetaMaskBroadcastRegistered() {
         Logger.log("MessageService:: onMetaMaskBroadcastRegistered")
-        mainHandler.post { isMetaMaskBroadcastRegistered = true }
+        workHandler.post { isMetaMaskBroadcastRegistered = true }
     }
 
     override fun onMetaMaskBroadcastUnregistered() {
         Logger.log("MessageService:: onMetaMaskBroadcastUnregistered")
-        mainHandler.post { isMetaMaskBroadcastRegistered = false }
+        workHandler.post { isMetaMaskBroadcastRegistered = false }
     }
 
     override fun onMetaMaskDisconnect() {
         Logger.log("MessageService:: onMetaMaskDisconnect")
-        mainHandler.post { isMetaMaskBoundServiceConnected = false }
+        workHandler.post { isMetaMaskBoundServiceConnected = false }
         trackEvent(Event.SDK_DISCONNECTED, SessionManager.getInstance().sessionId)
     }
 
@@ -117,7 +120,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
                 Logger.log("MessageService:: Metamask callback registered")
                 return
             }
-            mainHandler.post { registerDappCallback(uid, callback) }
+            workHandler.post { registerDappCallback(uid, callback) }
         }
 
         override fun sendMessage(bundle: Bundle) {
@@ -127,7 +130,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
             }
             val keyExchangeJson = bundle.getString(KEY_EXCHANGE)
             val messageJson = bundle.getString(MESSAGE)
-            mainHandler.post { handleDappMessage(uid, keyExchangeJson, messageJson) }
+            workHandler.post { handleDappMessage(uid, keyExchangeJson, messageJson) }
         }
     }
 
@@ -147,7 +150,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
         client.deathRecipient?.let { client.callback?.asBinder()?.unlinkToDeath(it, 0) }
         client.callback = callback
         client.deathRecipient = callback?.let {
-            val recipient = IBinder.DeathRecipient { mainHandler.post { removeClient(client) } }
+            val recipient = IBinder.DeathRecipient { workHandler.post { removeClient(client) } }
             try {
                 it.asBinder().linkToDeath(recipient, 0)
                 recipient
