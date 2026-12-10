@@ -877,7 +877,29 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
         return;
       }
       if (dataParsed.name) {
-        backgroundBridgeRef.current?.onMessage(dataParsed);
+        const bridge = backgroundBridgeRef.current;
+        if (!bridge) {
+          return;
+        }
+        // Only the top-level page may talk to its bridge. Messages from iframes, or from a
+        // frame whose origin differs from the bridge's, would otherwise be attributed to the
+        // top-level site.
+        const { isMainFrame, frameOrigin } = nativeEvent;
+        const senderOrigin = frameOrigin
+          ? new URLParse(frameOrigin).origin
+          : '';
+        if (
+          isMainFrame !== true ||
+          !senderOrigin ||
+          senderOrigin === 'null' ||
+          senderOrigin !== new URLParse(bridge.url).origin
+        ) {
+          Logger.log(
+            'Browser::onMessage dropped message from unverified sender',
+          );
+          return;
+        }
+        bridge.onMessage(dataParsed);
         return;
       }
     } catch (e: unknown) {

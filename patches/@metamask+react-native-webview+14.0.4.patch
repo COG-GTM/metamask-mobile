@@ -1,3 +1,141 @@
+diff --git a/node_modules/@metamask/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/node_modules/@metamask/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+index ac7c832..ec26549 100644
+--- a/node_modules/@metamask/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
++++ b/node_modules/@metamask/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+@@ -4,6 +4,7 @@ import static android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARN
+ 
+ import android.annotation.SuppressLint;
+ import android.graphics.Rect;
++import android.net.Uri;
+ import android.os.Build;
+ import android.text.TextUtils;
+ import android.view.ActionMode;
+@@ -20,7 +21,12 @@ import android.webkit.WebChromeClient;
+ import android.webkit.WebView;
+ import android.webkit.WebViewClient;
+ 
++import androidx.annotation.NonNull;
+ import androidx.annotation.Nullable;
++import androidx.webkit.JavaScriptReplyProxy;
++import androidx.webkit.WebMessageCompat;
++import androidx.webkit.WebViewCompat;
++import androidx.webkit.WebViewFeature;
+ 
+ import com.facebook.common.logging.FLog;
+ import com.facebook.react.bridge.Arguments;
+@@ -42,6 +48,7 @@ import com.reactnativecommunity.webview.events.TopMessageEvent;
+ import org.json.JSONException;
+ import org.json.JSONObject;
+ 
++import java.util.Collections;
+ import java.util.List;
+ import java.util.Map;
+ 
+@@ -273,7 +280,13 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+     protected RNCWebViewBridge createRNCWebViewBridge(RNCWebView webView) {
+         if (bridge == null) {
+             bridge = new RNCWebViewBridge(webView);
+-            addJavascriptInterface(bridge, JAVASCRIPT_INTERFACE);
++            // addJavascriptInterface exposes the bridge to every frame without telling us which
++            // frame called it. WebMessageListener reports the sending frame and its origin.
++            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
++                WebViewCompat.addWebMessageListener(this, JAVASCRIPT_INTERFACE, Collections.singleton("*"), bridge);
++            } else {
++                addJavascriptInterface(bridge, JAVASCRIPT_INTERFACE);
++            }
+         }
+         return bridge;
+     }
+@@ -327,6 +340,10 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+     }
+ 
+     public void onMessage(String message) {
++        onMessage(message, null, null);
++    }
++
++    public void onMessage(String message, @Nullable Boolean isMainFrame, @Nullable String frameOrigin) {
+         ThemedReactContext reactContext = getThemedReactContext();
+         RNCWebView mWebView = this;
+ 
+@@ -340,6 +357,7 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+                     }
+                     WritableMap data = mRNCWebViewClient.createWebViewEvent(webView, webView.getUrl());
+                     data.putString("data", message);
++                    putFrameInfo(data, isMainFrame, frameOrigin);
+ 
+                     if (mCatalystInstance != null) {
+                         mWebView.sendDirectMessage("onMessage", data);
+@@ -351,6 +369,7 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+         } else {
+             WritableMap eventData = Arguments.createMap();
+             eventData.putString("data", message);
++            putFrameInfo(eventData, isMainFrame, frameOrigin);
+ 
+             if (mCatalystInstance != null) {
+                 this.sendDirectMessage("onMessage", eventData);
+@@ -417,11 +436,20 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+         super.destroy();
+     }
+ 
++  private static void putFrameInfo(WritableMap event, @Nullable Boolean isMainFrame, @Nullable String frameOrigin) {
++    if (isMainFrame != null) {
++      event.putBoolean("isMainFrame", isMainFrame);
++    }
++    if (frameOrigin != null) {
++      event.putString("frameOrigin", frameOrigin);
++    }
++  }
++
+   public ThemedReactContext getThemedReactContext() {
+     return (ThemedReactContext) this.getContext();
+   }
+ 
+-  protected class RNCWebViewBridge {
++  protected class RNCWebViewBridge implements WebViewCompat.WebMessageListener {
+         private String TAG = "RNCWebViewBridge";
+         RNCWebView mWebView;
+         String injectedObjectJson;
+@@ -449,6 +477,19 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+ 
+         @JavascriptInterface
+         public String injectedObjectJson() { return injectedObjectJson; }
++
++        /**
++         * Called when JavaScript calls window[JAVASCRIPT_INTERFACE].postMessage and the bridge
++         * is registered with WebViewCompat.addWebMessageListener.
++         */
++        @Override
++        public void onPostMessage(@NonNull WebView view, @NonNull WebMessageCompat message, @NonNull Uri sourceOrigin, boolean isMainFrame, @NonNull JavaScriptReplyProxy replyProxy) {
++            if (mWebView.getMessagingEnabled()) {
++                mWebView.onMessage(message.getData(), isMainFrame, sourceOrigin.toString());
++            } else {
++                FLog.w(TAG, "ReactNativeWebView.postMessage method was called but messaging is disabled. Pass an onMessage handler to the WebView.");
++            }
++        }
+     }
+ 
+ 
+diff --git a/node_modules/@metamask/react-native-webview/apple/RNCWebViewImpl.m b/node_modules/@metamask/react-native-webview/apple/RNCWebViewImpl.m
+index 6a58db3..6106b93 100644
+--- a/node_modules/@metamask/react-native-webview/apple/RNCWebViewImpl.m
++++ b/node_modules/@metamask/react-native-webview/apple/RNCWebViewImpl.m
+@@ -735,7 +735,15 @@ RCTAutoInsetsProtocol>
+   } else if ([message.name isEqualToString:MessageHandlerName]) {
+     if (_onMessage) {
+       NSMutableDictionary<NSString *, id> *event = [self baseEvent];
+-      [event addEntriesFromDictionary: @{@"data": message.body}];
++      WKSecurityOrigin *securityOrigin = message.frameInfo.securityOrigin;
++      NSString *frameOrigin = securityOrigin.port > 0
++        ? [NSString stringWithFormat:@"%@://%@:%ld", securityOrigin.protocol, securityOrigin.host, (long)securityOrigin.port]
++        : [NSString stringWithFormat:@"%@://%@", securityOrigin.protocol, securityOrigin.host];
++      [event addEntriesFromDictionary: @{
++        @"data": message.body,
++        @"isMainFrame": @(message.frameInfo.isMainFrame),
++        @"frameOrigin": frameOrigin
++      }];
+       _onMessage(event);
+     }
+   }
 diff --git a/node_modules/@metamask/react-native-webview/ios/RNCWebView.xcodeproj/project.pbxproj b/node_modules/@metamask/react-native-webview/ios/RNCWebView.xcodeproj/project.pbxproj
 index 4aa4617..8098026 100644
 --- a/node_modules/@metamask/react-native-webview/ios/RNCWebView.xcodeproj/project.pbxproj
@@ -24,3 +162,41 @@ index 4aa4617..8098026 100644
  				);
  				LIBRARY_SEARCH_PATHS = "$(inherited)";
  				OTHER_LDFLAGS = "-ObjC";
+diff --git a/node_modules/@metamask/react-native-webview/lib/WebViewTypes.d.ts b/node_modules/@metamask/react-native-webview/lib/WebViewTypes.d.ts
+index 317fa32..21912ff 100644
+--- a/node_modules/@metamask/react-native-webview/lib/WebViewTypes.d.ts
++++ b/node_modules/@metamask/react-native-webview/lib/WebViewTypes.d.ts
+@@ -68,6 +68,14 @@ export interface FileDownload {
+ export declare type DecelerationRateConstant = 'normal' | 'fast';
+ export interface WebViewMessage extends WebViewNativeEvent {
+     data: string;
++    /**
++     * Whether the message was posted by the top-level frame.
++     */
++    isMainFrame?: boolean;
++    /**
++     * Origin of the frame that posted the message.
++     */
++    frameOrigin?: string;
+ }
+ export interface WebViewError extends WebViewNativeEvent {
+     /**
+diff --git a/node_modules/@metamask/react-native-webview/src/WebViewTypes.ts b/node_modules/@metamask/react-native-webview/src/WebViewTypes.ts
+index 3214318..ee484bd 100644
+--- a/node_modules/@metamask/react-native-webview/src/WebViewTypes.ts
++++ b/node_modules/@metamask/react-native-webview/src/WebViewTypes.ts
+@@ -115,6 +115,14 @@ export type DecelerationRateConstant = 'normal' | 'fast';
+ 
+ export interface WebViewMessage extends WebViewNativeEvent {
+   data: string;
++  /**
++   * Whether the message was posted by the top-level frame.
++   */
++  isMainFrame?: boolean;
++  /**
++   * Origin of the frame that posted the message.
++   */
++  frameOrigin?: string;
+ }
+ 
+ export interface WebViewError extends WebViewNativeEvent {
