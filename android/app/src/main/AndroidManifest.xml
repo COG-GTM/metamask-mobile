@@ -168,6 +168,7 @@
 				android:resource="@xml/filepaths"
 			/>
 		</provider>
+    <!-- Exported so native dapps can bind; MessageService authenticates every caller by UID and binds sessions to it. -->
     <service
       android:name="io.metamask.nativesdk.MessageService"
       android:enabled="true"

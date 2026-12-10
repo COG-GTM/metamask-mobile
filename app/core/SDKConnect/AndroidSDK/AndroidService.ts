@@ -41,6 +41,8 @@ import {
   Caip25EndowmentPermissionName,
 } from '@metamask/chain-agnostic-permission';
 import { getDefaultCaip25CaveatValue } from '../../Permissions';
+import { removeDappConnection } from '../../../actions/sdk';
+import { store } from '../../../store';
 
 export default class AndroidService extends EventEmitter2 {
   public communicationClient = NativeModules.CommunicationClient;
@@ -128,6 +130,12 @@ export default class AndroidService extends EventEmitter2 {
       const clientInfo: DappClient = JSON.parse(sClientInfo);
 
       DevLogger.log(`AndroidService::clients_connected`, clientInfo);
+      if (clientInfo.newBinding && this.connections?.[clientInfo.clientId]) {
+        // The session existed before it was bound to the calling app, so the
+        // caller has to be approved again.
+        this.revokeConnection(clientInfo.clientId);
+      }
+
       if (this.connections?.[clientInfo.clientId]) {
         // Skip existing client -- bridge has been setup
         Logger.log(
@@ -148,6 +156,7 @@ export default class AndroidService extends EventEmitter2 {
             },
           },
           false,
+          clientInfo.clientId,
         ).catch((err) => {
           Logger.log(
             `AndroidService::clients_connected - error sending ready message to client ${clientInfo.clientId}`,
@@ -215,6 +224,7 @@ export default class AndroidService extends EventEmitter2 {
               },
             },
             false,
+            clientInfo.clientId,
           ).catch((err) => {
             Logger.log(
               err,
@@ -226,13 +236,17 @@ export default class AndroidService extends EventEmitter2 {
             error,
             `AndroidService::clients_connected sending jsonrpc error to client - connection rejected`,
           );
-          this.sendMessage({
-            data: {
-              error,
-              jsonrpc: '2.0',
+          this.sendMessage(
+            {
+              data: {
+                error,
+                jsonrpc: '2.0',
+              },
+              name: 'metamask-provider',
             },
-            name: 'metamask-provider',
-          }).catch((err) => {
+            undefined,
+            clientInfo.clientId,
+          ).catch((err) => {
             Logger.log(
               err,
               `AndroidService::clients_connected error failed sending jsonrpc error to client`,
@@ -312,7 +326,7 @@ export default class AndroidService extends EventEmitter2 {
           Logger.log(error, `AndroidService::onMessageReceived error`);
         }
 
-        let sessionId: string,
+        let sessionId = '',
           message: string,
           // TODO: Replace "any" with type
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -333,13 +347,17 @@ export default class AndroidService extends EventEmitter2 {
             error,
             `AndroidService::onMessageReceived invalid json param`,
           );
-          this.sendMessage({
-            data: {
-              error,
-              jsonrpc: '2.0',
+          this.sendMessage(
+            {
+              data: {
+                error,
+                jsonrpc: '2.0',
+              },
+              name: 'metamask-provider',
             },
-            name: 'metamask-provider',
-          }).catch((err) => {
+            undefined,
+            sessionId,
+          ).catch((err) => {
             Logger.log(
               err,
               `AndroidService::onMessageReceived error sending jsonrpc error message to client ${sessionId}`,
@@ -439,6 +457,7 @@ export default class AndroidService extends EventEmitter2 {
               },
             },
             false,
+            clientInfo.clientId,
           ).catch((err) => {
             Logger.log(
               err,
@@ -473,11 +492,32 @@ export default class AndroidService extends EventEmitter2 {
       isMMSDK: true,
       url: PROTOCOLS.METAMASK + '://' + AppConstants.MM_SDK.SDK_REMOTE_ORIGIN,
       isRemoteConn: true,
-      sendMessage: this.sendMessage.bind(this),
+      // TODO: Replace "any" with type
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      sendMessage: (message: any) =>
+        this.sendMessage(message, undefined, clientInfo.clientId),
       ...defaultBridgeParams,
     });
 
     this.bridgeByClientId[clientInfo.clientId] = bridge;
+  }
+
+  private revokeConnection(channelId: string) {
+    const permissionsController = (
+      Engine.context as {
+        // TODO: Replace "any" with type
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        PermissionController: PermissionController<any, any>;
+      }
+    ).PermissionController;
+    if (permissionsController.getPermissions(channelId)) {
+      permissionsController.revokeAllPermissions(channelId);
+    }
+    this.bridgeByClientId[channelId]?.onDisconnect();
+    delete this.bridgeByClientId[channelId];
+    delete this.connections[channelId];
+    delete SDKConnect.getInstance().state.dappConnections[channelId];
+    store.dispatch(removeDappConnection(channelId));
   }
 
   async removeConnection(channelId: string) {
@@ -494,9 +534,13 @@ export default class AndroidService extends EventEmitter2 {
     }
   }
 
-  // TODO: Replace "any" with type
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async sendMessage(message: any, forceRedirect?: boolean) {
-    return sendMessage(this, message, forceRedirect);
+  async sendMessage(
+    // TODO: Replace "any" with type
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    message: any,
+    forceRedirect?: boolean,
+    targetClientId?: string,
+  ) {
+    return sendMessage(this, message, forceRedirect, targetClientId);
   }
 }

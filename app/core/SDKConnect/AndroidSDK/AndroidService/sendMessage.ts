@@ -12,8 +12,10 @@ async function sendMessage(
   instance: AndroidService,
   message: any,
   forceRedirect?: boolean,
+  targetClientId?: string,
 ) {
   const id = message?.data?.id;
+  const clientId = targetClientId ?? instance.currentClientId ?? '';
   let rpcMethod = instance.rpcQueueManager.getId(id);
 
   const isConnectionResponse = rpcMethod === RPC_METHODS.ETH_REQUESTACCOUNTS;
@@ -58,7 +60,7 @@ async function sendMessage(
     }
   }
 
-  instance.communicationClient.sendMessage(JSON.stringify(message));
+  instance.communicationClient.sendMessage(JSON.stringify(message), clientId);
 
   DevLogger.log(`AndroidService::sendMessage method=${rpcMethod}`, message);
 
@@ -68,10 +70,9 @@ async function sendMessage(
     const isLastRpcOrError = await handleBatchRpcResponse({
       chainRpcs: chainRPCs,
       msg: message,
-      backgroundBridge:
-        instance.bridgeByClientId[instance.currentClientId ?? ''],
+      backgroundBridge: instance.bridgeByClientId[clientId],
       batchRPCManager: instance.batchRPCManager,
-      sendMessage: ({ msg }) => instance.sendMessage(msg),
+      sendMessage: ({ msg }) => instance.sendMessage(msg, undefined, clientId),
     });
     DevLogger.log(
       `AndroidService::sendMessage isLastRpc=${isLastRpcOrError}`,

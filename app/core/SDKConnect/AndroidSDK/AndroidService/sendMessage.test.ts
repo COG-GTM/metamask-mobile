@@ -58,6 +58,7 @@ describe('sendMessage', () => {
       },
       bridgeByClientId: {},
       currentClientId: 'test-client-id',
+      sendMessage: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<AndroidService>;
 
     message = {
@@ -87,6 +88,7 @@ describe('sendMessage', () => {
           result: ['0x1', '0x2'],
         },
       }),
+      'test-client-id',
     );
   });
 
@@ -105,7 +107,10 @@ describe('sendMessage', () => {
 
     await sendMessage(instance, message);
 
-    expect(mockSendMessage).toHaveBeenCalledWith(JSON.stringify(message));
+    expect(mockSendMessage).toHaveBeenCalledWith(
+      JSON.stringify(message),
+      'test-client-id',
+    );
   });
 
   it('should handle multichain rpc call responses separately', async () => {
@@ -117,7 +122,43 @@ describe('sendMessage', () => {
 
     expect(handleBatchRpcResponse).toHaveBeenCalled();
     expect(mockRemove).toHaveBeenCalledWith('test-id');
-    expect(mockSendMessage).toHaveBeenCalledWith(JSON.stringify(message));
+    expect(mockSendMessage).toHaveBeenCalledWith(
+      JSON.stringify(message),
+      'test-client-id',
+    );
+  });
+
+  it('should send the message only to the target client session', async () => {
+    mockGetId.mockReturnValue('someMethod');
+
+    await sendMessage(instance, message, false, 'acme-session');
+
+    expect(mockSendMessage).toHaveBeenCalledTimes(1);
+    expect(mockSendMessage).toHaveBeenCalledWith(
+      JSON.stringify(message),
+      'acme-session',
+    );
+  });
+
+  it('should route batch responses to the target client session', async () => {
+    const acmeBridge = {};
+    instance.bridgeByClientId = {
+      'acme-session': acmeBridge,
+    } as unknown as AndroidService['bridgeByClientId'];
+    mockGetId.mockReturnValue('someMethod');
+    mockGetById.mockReturnValue(['rpc1', 'rpc2']);
+    (handleBatchRpcResponse as jest.Mock).mockResolvedValue(true);
+
+    await sendMessage(instance, message, false, 'acme-session');
+
+    const batchParams = (handleBatchRpcResponse as jest.Mock).mock.calls[0][0];
+    expect(batchParams.backgroundBridge).toBe(acmeBridge);
+    batchParams.sendMessage({ msg: message });
+    expect(instance.sendMessage).toHaveBeenCalledWith(
+      message,
+      undefined,
+      'acme-session',
+    );
   });
 
   it('should not call goBack if rpcQueueManager is not empty', async () => {
