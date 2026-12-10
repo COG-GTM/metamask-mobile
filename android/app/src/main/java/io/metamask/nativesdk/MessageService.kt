@@ -175,7 +175,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
         if (clients[client.uid] === client) {
             clients.remove(client.uid)
             sessionRegistry.forgetUid(client.uid)
-            client.outbound.shutdown()
+            client.outbound.shutdownNow()
         }
     }
 
@@ -323,8 +323,8 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
                 }
             }
         } catch (e: RejectedExecutionException) {
-            Logger.error("MessageService:: dapp uid=${client.uid} is not accepting messages, disconnecting it")
-            removeClient(client)
+            // Keep the client so a stuck dapp keeps its single worker instead of getting a new one on reconnect.
+            Logger.error("MessageService:: dapp uid=${client.uid} is not accepting messages, dropping message")
         }
     }
 
