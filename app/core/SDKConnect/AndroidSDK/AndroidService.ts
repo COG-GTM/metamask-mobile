@@ -41,6 +41,8 @@ import {
   Caip25EndowmentPermissionName,
 } from '@metamask/chain-agnostic-permission';
 import { getDefaultCaip25CaveatValue } from '../../Permissions';
+import { removeDappConnection } from '../../../actions/sdk';
+import { store } from '../../../store';
 
 export default class AndroidService extends EventEmitter2 {
   public communicationClient = NativeModules.CommunicationClient;
@@ -514,6 +516,8 @@ export default class AndroidService extends EventEmitter2 {
     this.bridgeByClientId[channelId]?.onDisconnect();
     delete this.bridgeByClientId[channelId];
     delete this.connections[channelId];
+    delete SDKConnect.getInstance().state.dappConnections[channelId];
+    store.dispatch(removeDappConnection(channelId));
   }
 
   async removeConnection(channelId: string) {
