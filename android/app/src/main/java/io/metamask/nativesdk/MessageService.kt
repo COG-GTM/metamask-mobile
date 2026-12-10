@@ -14,6 +14,9 @@ import android.os.Process
 import org.json.JSONObject
 import java.lang.ref.WeakReference
 import java.security.MessageDigest
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * Exported Binder service that native dapps (other apps) bind to.
@@ -27,6 +30,8 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
         var callback: IMessegeServiceCallback? = null
         var deathRecipient: IBinder.DeathRecipient? = null
         val keyExchange = KeyExchange()
+        // Callbacks are synchronous Binder calls; a dapp that never returns only blocks its own queue.
+        val outbound: ExecutorService = Executors.newSingleThreadExecutor()
     }
 
     // Dapp callbacks are synchronous Binder calls, so keep them off the UI thread.
@@ -150,7 +155,9 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
         client.deathRecipient?.let { client.callback?.asBinder()?.unlinkToDeath(it, 0) }
         client.callback = callback
         client.deathRecipient = callback?.let {
-            val recipient = IBinder.DeathRecipient { workHandler.post { removeClient(client) } }
+            val recipient = IBinder.DeathRecipient {
+                workHandler.post { if (client.callback === it) removeClient(client) }
+            }
             try {
                 it.asBinder().linkToDeath(recipient, 0)
                 recipient
@@ -165,6 +172,7 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
         if (clients[client.uid] === client) {
             clients.remove(client.uid)
             sessionRegistry.forgetUid(client.uid)
+            client.outbound.shutdown()
         }
     }
 
@@ -300,12 +308,19 @@ class MessageService : Service(), MetaMaskConnectionStatusCallback {
     }
 
     private fun sendToClient(client: DappClient, key: String, value: String) {
+        val callback = client.callback ?: return
         val bundle = Bundle().apply { putString(key, value) }
         try {
-            client.callback?.onMessageReceived(bundle)
-        } catch (e: Exception) {
-            Logger.error("MessageService:: failed to reach dapp uid=${client.uid}: ${e.message}")
-            removeClient(client)
+            client.outbound.execute {
+                try {
+                    callback.onMessageReceived(bundle)
+                } catch (e: Exception) {
+                    Logger.error("MessageService:: failed to reach dapp uid=${client.uid}: ${e.message}")
+                    workHandler.post { removeClient(client) }
+                }
+            }
+        } catch (e: RejectedExecutionException) {
+            Logger.log("MessageService:: dropping message for removed dapp uid=${client.uid}")
         }
     }
 
