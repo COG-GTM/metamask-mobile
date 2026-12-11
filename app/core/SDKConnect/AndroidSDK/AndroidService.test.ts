@@ -304,6 +304,54 @@ describe('AndroidService onMessageReceived account/chain check', () => {
     );
   });
 
+  it('checks the calls of a batch whose method uses different casing', async () => {
+    (checkActiveAccountAndChainId as jest.Mock).mockRejectedValueOnce(
+      new Error('must provide a permitted address'),
+    );
+
+    await receive({
+      id: '1',
+      jsonrpc: '2.0',
+      method: 'MetaMask_Batch',
+      params: [
+        { method: 'wallet_switchEthereumChain', params: [{ chainId: '0x1' }] },
+        { method: 'personal_sign', params: ['0x00', '0xother'] },
+      ],
+    });
+
+    expect(checkActiveAccountAndChainId).toHaveBeenCalledWith(
+      expect.objectContaining({ address: '0xother' }),
+    );
+    expect(onMessage).not.toHaveBeenCalled();
+  });
+
+  it('leaves calls after a permission request in a batch to execution time', async () => {
+    await receive({
+      id: '1',
+      jsonrpc: '2.0',
+      method: 'metamask_batch',
+      params: [
+        { method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] },
+        { method: 'personal_sign', params: ['0x00', MOCK_ADDRESS] },
+      ],
+    });
+
+    expect(checkActiveAccountAndChainId).not.toHaveBeenCalled();
+    expect(onMessage).toHaveBeenCalled();
+  });
+
+  it('does not apply the spam filter to the batch wrapper', async () => {
+    await receive({
+      id: '1',
+      jsonrpc: '2.0',
+      method: 'metamask_batch',
+      params: [{ method: 'eth_chainId', params: [] }],
+    });
+
+    expect(validateOriginThrottling).not.toHaveBeenCalled();
+    expect(onMessage).toHaveBeenCalled();
+  });
+
   it('does not run the check for methods without an account', async () => {
     await receive({
       id: '1',

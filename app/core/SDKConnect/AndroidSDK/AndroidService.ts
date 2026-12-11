@@ -406,12 +406,6 @@ export default class AndroidService extends EventEmitter2 {
         );
 
         try {
-          // Run the spam filter first so a blocked dapp cannot trigger the
-          // account/chain alert below.
-          validateOriginThrottling({
-            req: { ...data, jsonrpc: '2.0', origin: sessionId },
-            store,
-          });
           await this.checkRequestAccountAndChainId({
             rpc: data,
             channelId: sessionId,
@@ -482,8 +476,10 @@ export default class AndroidService extends EventEmitter2 {
     rpc: { method: string; params?: any };
     channelId: string;
   }) {
+    // handleCustomRpcCalls matches the batch method case-insensitively.
     const rpcs =
-      rpc.method === RPC_METHODS.METAMASK_BATCH && Array.isArray(rpc.params)
+      rpc.method?.toLowerCase?.() === RPC_METHODS.METAMASK_BATCH &&
+      Array.isArray(rpc.params)
         ? rpc.params
         : [rpc];
 
@@ -491,11 +487,16 @@ export default class AndroidService extends EventEmitter2 {
     // their chain is checked downstream when they are executed.
     let isChainSwitchPending = false;
 
-    for (const { method, params } of rpcs) {
+    for (const { id, method, params } of rpcs) {
       const args = params ?? [];
       let address: string | undefined;
       let chainId: number | undefined;
       switch (method) {
+        // Later calls in a batch may sign with an account this call grants,
+        // so they are checked downstream when they are executed.
+        case RPC_METHODS.WALLET_REQUESTPERMISSIONS:
+        case RPC_METHODS.ETH_REQUESTACCOUNTS:
+          return;
         case RPC_METHODS.WALLET_SWITCHETHEREUMCHAIN:
         case RPC_METHODS.WALLET_ADDETHEREUMCHAIN:
           isChainSwitchPending = true;
@@ -533,6 +534,12 @@ export default class AndroidService extends EventEmitter2 {
           continue;
       }
 
+      // Run the spam filter first so a blocked dapp cannot trigger the
+      // account/chain alert below.
+      validateOriginThrottling({
+        req: { id, method, params, jsonrpc: '2.0', origin: channelId },
+        store,
+      });
       await checkActiveAccountAndChainId({
         address,
         chainId: isChainSwitchPending ? undefined : chainId,
