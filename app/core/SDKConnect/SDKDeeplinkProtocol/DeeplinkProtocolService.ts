@@ -639,21 +639,15 @@ export default class DeeplinkProtocolService {
     scheme: string;
     account: string; // account@chainid
   }) {
-    let walletSelectedAddress = '';
-    let walletSelectedChainId = '';
-    let dappAccountChainId = '';
-    let dappAccountAddress = '';
+    const walletSelectedAddress = this.getSelectedAddress();
+    const walletSelectedChainId = this.getChainId();
+    const [, dappAccountAddress = '', dappAccountChainId = ''] =
+      /^([^@]+)@([^@]+)$/.exec(params.account ?? '') ?? [];
 
-    if (!params.account?.includes('@')) {
+    if (!dappAccountAddress) {
       DevLogger.log(
         `DeeplinkProtocolService:: handleMessage invalid params.account format ${params.account}`,
       );
-    } else {
-      const account = params.account.split('@');
-      walletSelectedAddress = this.getSelectedAddress();
-      walletSelectedChainId = this.getChainId();
-      dappAccountChainId = account[1];
-      dappAccountAddress = account[0];
     }
 
     DevLogger.log(
@@ -700,7 +694,10 @@ export default class DeeplinkProtocolService {
         DevLogger.log('DeeplinkProtocolService:: parsed message:-', message);
         data = message;
 
-        const isAccountChanged = dappAccountAddress !== walletSelectedAddress;
+        const isAccountChanged =
+          !dappAccountAddress ||
+          dappAccountAddress.toLowerCase() !==
+            walletSelectedAddress.toLowerCase();
         const isChainChanged = dappAccountChainId !== walletSelectedChainId;
 
         const rpcMethod = data.method;

@@ -508,6 +508,97 @@ describe('DeeplinkProtocolService', () => {
       service.handleMessage(params);
       expect(DevLogger.log).toHaveBeenCalled();
     });
+
+    describe('account/chain guard', () => {
+      const mockBridge = { onMessage: jest.fn() };
+      const sendTransactionMessage = Buffer.from(
+        JSON.stringify({
+          id: '1',
+          method: 'eth_sendTransaction',
+          params: [{ from: MOCK_ADDRESS, to: MOCK_ADDRESS, value: '0x1' }],
+        }),
+      ).toString('base64');
+
+      const handleMessageAndWait = async (account: string) => {
+        service.handleMessage({
+          dappPublicKey: 'key',
+          url: 'url',
+          message: sendTransactionMessage,
+          channelId: 'channel1',
+          scheme: 'scheme',
+          account,
+        });
+        // handleMessage waits 200ms for the UI before processing the request
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      };
+
+      beforeEach(() => {
+        service.connections.channel1 = {
+          clientId: 'channel1',
+          originatorInfo: { url: 'test.com', title: 'Test' },
+          connected: false,
+          validUntil: Date.now() + 100000,
+        } as unknown as DappClient;
+        service.bridgeByClientId.channel1 =
+          mockBridge as unknown as BackgroundBridge;
+        jest.spyOn(service, 'sendMessage').mockResolvedValue(undefined);
+        (handleCustomRpcCalls as jest.Mock).mockImplementation(
+          async ({ rpc }) => rpc,
+        );
+      });
+
+      it.each([
+        ['without an @', 'x'],
+        ['with an empty address', '@0x1'],
+        ['with an empty chain id', `${MOCK_ADDRESS}@`],
+        ['that is empty', ''],
+        ['with more than one @', `${MOCK_ADDRESS}@0x1@0x1`],
+      ])('rejects the request when account is %s', async (_, account) => {
+        await handleMessageAndWait(account);
+
+        expect(service.sendMessage).toHaveBeenCalledWith(
+          {
+            data: {
+              id: '1',
+              error: {
+                code: -32602,
+                message: 'The selected account has changed. Please try again.',
+              },
+              jsonrpc: '2.0',
+            },
+            name: 'metamask-provider',
+          },
+          true,
+        );
+        expect(handleCustomRpcCalls).not.toHaveBeenCalled();
+        expect(mockBridge.onMessage).not.toHaveBeenCalled();
+      });
+
+      it('rejects the request when the chain differs from the selected chain', async () => {
+        await handleMessageAndWait(`${MOCK_ADDRESS}@0x89`);
+
+        expect(service.sendMessage).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              error: {
+                code: -32602,
+                message: 'The selected chain has changed. Please try again.',
+              },
+            }),
+          }),
+          true,
+        );
+        expect(mockBridge.onMessage).not.toHaveBeenCalled();
+      });
+
+      it('processes the request when the address matches the selected account case-insensitively', async () => {
+        await handleMessageAndWait(`${MOCK_ADDRESS.toLowerCase()}@0x1`);
+
+        expect(service.sendMessage).not.toHaveBeenCalled();
+        expect(handleCustomRpcCalls).toHaveBeenCalled();
+        expect(mockBridge.onMessage).toHaveBeenCalled();
+      });
+    });
   });
 
   describe('removeConnection', () => {
