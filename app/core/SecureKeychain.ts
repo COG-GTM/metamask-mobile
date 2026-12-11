@@ -3,6 +3,7 @@ import { Encryptor, LEGACY_DERIVATION_OPTIONS } from './Encryptor';
 import { strings } from '../../locales/i18n';
 import StorageWrapper from '../store/storage-wrapper';
 import { Platform } from 'react-native';
+import { isPinOrFingerprintSet } from 'react-native-device-info';
 import { MetaMetricsEvents, MetaMetrics } from '../core/Analytics';
 import {
   BIOMETRY_CHOICE,
@@ -145,7 +146,14 @@ export default {
       });
     } else if (type === this.TYPES.REMEMBER_ME) {
       // The vault password must never sit in the keychain without an OS
-      // user-presence gate: the foxCode wrap is not a secret.
+      // user-presence gate: the foxCode wrap is not a secret. Without a device
+      // passcode the OS cannot gate the item, so Remember Me is not stored.
+      if (!(await isPinOrFingerprintSet())) {
+        return await this.resetGenericPassword();
+      }
+      // Drop the previous entry and its Android Keystore key, which may have
+      // been created without an authentication requirement and would be reused.
+      await Keychain.resetGenericPassword(defaultOptions);
       authOptions.accessControl =
         Keychain.ACCESS_CONTROL.BIOMETRY_ANY_OR_DEVICE_PASSCODE;
       await metrics.addTraitsToUser({

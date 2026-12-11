@@ -47,6 +47,11 @@ jest.mock('../store/storage-wrapper', () => ({
   },
 }));
 
+const mockIsPinOrFingerprintSet = jest.fn().mockResolvedValue(true);
+jest.mock('react-native-device-info', () => ({
+  isPinOrFingerprintSet: () => mockIsPinOrFingerprintSet(),
+}));
+
 const mockAddTraitsToUser = jest.fn();
 jest.mock('../core/Analytics', () => ({
   MetaMetrics: {
@@ -133,6 +138,34 @@ describe('SecureKeychain - setGenericPassword', () => {
       BIOMETRY_CHOICE_DISABLED,
       TRUE,
     );
+  });
+
+  it('should clear the previous entry and key before storing remember me', async () => {
+    await SecureKeychain.setGenericPassword(
+      mockPassword,
+      SecureKeychain.TYPES.REMEMBER_ME,
+    );
+
+    expect(Keychain.resetGenericPassword).toHaveBeenCalledWith(
+      expect.objectContaining({ service: 'com.metamask' }),
+    );
+    const resetOrder = (Keychain.resetGenericPassword as jest.Mock).mock
+      .invocationCallOrder[0];
+    const setOrder = (Keychain.setGenericPassword as jest.Mock).mock
+      .invocationCallOrder[0];
+    expect(resetOrder).toBeLessThan(setOrder);
+  });
+
+  it('should not store remember me when the device has no passcode', async () => {
+    mockIsPinOrFingerprintSet.mockResolvedValueOnce(false);
+
+    await SecureKeychain.setGenericPassword(
+      mockPassword,
+      SecureKeychain.TYPES.REMEMBER_ME,
+    );
+
+    expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+    expect(Keychain.resetGenericPassword).toHaveBeenCalled();
   });
 
   it('should reset password when no type is provided', async () => {
