@@ -99,7 +99,7 @@ describe('checkPermissions', () => {
     mockGetPermittedAccounts.mockReturnValue([]);
 
     connection = {
-      channelId: 'channelId',
+      channelId: '8f5b6b8e-3c1a-4f7e-9d2b-6a1c0e4b7d93',
       isApproved: mockIsApproved,
       revalidate: mockRevalidate,
       initialConnection: true,
@@ -146,6 +146,20 @@ describe('checkPermissions', () => {
   afterAll(() => {
     jest.useFakeTimers({ legacyFakeTimers: true });
   });
+
+  it.each(['MetaMask Mobile', 'app.uniswap.org'])(
+    'rejects a non-UUID channelId (%s) without reading or requesting its permissions',
+    async (channelId) => {
+      mockGetPermittedAccounts.mockReturnValue(['0x123']);
+      connection.channelId = channelId;
+
+      await expect(checkPermissions({ connection, engine })).rejects.toThrow(
+        'invalid SDK channelId',
+      );
+      expect(mockGetPermittedAccounts).not.toHaveBeenCalled();
+      expect(requestPermissions).not.toHaveBeenCalled();
+    },
+  );
 
   it('should return true if permitted accounts exist', async () => {
     mockGetPermittedAccounts.mockReturnValue(['0x123']);

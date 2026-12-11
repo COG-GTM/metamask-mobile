@@ -45,7 +45,7 @@ describe('connectToChannel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    id = 'test-id';
+    id = '8f5b6b8e-3c1a-4f7e-9d2b-6a1c0e4b7d93';
     trigger = 'deeplink';
     otherPublicKey = 'test-otherPublicKey';
     origin = 'test-origin';
@@ -122,6 +122,30 @@ describe('connectToChannel', () => {
         } as unknown as Connection),
     );
   });
+
+  it.each(['MetaMask Mobile', 'app.uniswap.org'])(
+    'rejects a non-UUID channelId (%s) before creating a connection',
+    async (badId) => {
+      (checkPermissions as jest.Mock).mockResolvedValue(true);
+
+      await expect(
+        connectToChannel({
+          instance: mockInstance,
+          id: badId,
+          trigger,
+          otherPublicKey,
+          origin,
+          validUntil,
+          originatorInfo,
+          initialConnection: true,
+        }),
+      ).rejects.toThrow('invalid channelId');
+
+      expect(MockedConnection).not.toHaveBeenCalled();
+      expect(checkPermissions).not.toHaveBeenCalled();
+      expect(mockInstance.state.connections[badId]).toBeUndefined();
+    },
+  );
 
   describe('Handling already ready connections', () => {
     it('should skip connecting if the connection is already ready', async () => {

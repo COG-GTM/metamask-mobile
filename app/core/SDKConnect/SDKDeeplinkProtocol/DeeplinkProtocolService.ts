@@ -21,6 +21,7 @@ import {
 import handleBatchRpcResponse from '../handlers/handleBatchRpcResponse';
 import handleCustomRpcCalls from '../handlers/handleCustomRpcCalls';
 import DevLogger from '../utils/DevLogger';
+import { isUUID } from '../utils/isUUID';
 import { wait, waitForKeychainUnlocked } from '../utils/wait.util';
 import { AccountsController } from '@metamask/accounts-controller';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
@@ -279,6 +280,12 @@ export default class DeeplinkProtocolService {
     originatorInfo: OriginatorInfo;
     channelId: string;
   }): Promise<unknown> {
+    if (!isUUID(channelId)) {
+      throw new Error(
+        'DeeplinkProtocolService::checkPermission invalid channelId',
+      );
+    }
+
     const permissionsController = (
       Engine.context as {
         // TODO: Replace "any" with type
@@ -425,6 +432,16 @@ export default class DeeplinkProtocolService {
         'DeeplinkProtocolService::handleConnection no originatorInfo',
       );
       Logger.error(deepLinkError, params);
+
+      return;
+    }
+
+    if (!isUUID(params.channelId)) {
+      Logger.error(
+        new Error(
+          'DeeplinkProtocolService::handleConnection invalid channelId',
+        ),
+      );
 
       return;
     }
