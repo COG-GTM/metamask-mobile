@@ -575,10 +575,14 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
               window.__mmFavorites = ${JSON.stringify(
                 injectedBookmarks || bookmarks,
               )};
-              window.__mmSearchEngine = "${searchEngine}";
-              window.__mmMetametrics = ${analyticsEnabled};
-              window.__mmDistinctId = "${disctinctId}";
-              window.__mmMixpanelToken = "${MM_MIXPANEL_TOKEN}";
+              window.__mmSearchEngine = ${JSON.stringify(String(searchEngine))};
+              window.__mmMetametrics = ${JSON.stringify(
+                Boolean(analyticsEnabled),
+              )};
+              window.__mmDistinctId = ${JSON.stringify(String(disctinctId))};
+              window.__mmMixpanelToken = ${JSON.stringify(
+                String(MM_MIXPANEL_TOKEN),
+              )};
               (function () {
                   try {
                       window.dispatchEvent(new Event('metamask_onHomepageScriptsInjected'));
@@ -1108,7 +1112,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = ({
       }
       // Directly update url in webview
       webviewRef.current?.injectJavaScript(`
-      window.location.href = '${sanitizeUrlInput(processedUrl)}';
+      window.location.href = ${JSON.stringify(sanitizeUrlInput(processedUrl))};
       true;  // Required for iOS
     `);
     },
