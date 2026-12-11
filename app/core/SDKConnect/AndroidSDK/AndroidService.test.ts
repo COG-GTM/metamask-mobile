@@ -166,6 +166,22 @@ describe('AndroidService onMessageReceived account/chain guard', () => {
     });
   });
 
+  it('normalizes the chain id casing before running the check', async () => {
+    (checkActiveAccountAndChainId as jest.Mock).mockResolvedValueOnce(
+      undefined,
+    );
+
+    await receiveRpc({
+      method: 'eth_sendTransaction',
+      params: [{ from: MOCK_ADDRESS, to: MOCK_ADDRESS, chainId: '0xA' }],
+    });
+
+    expect(checkActiveAccountAndChainId).toHaveBeenCalledWith(
+      expect.objectContaining({ chainId: '0xa' }),
+    );
+    expect(mockBridge.onMessage).toHaveBeenCalled();
+  });
+
   it('does not run the check for methods without an account', async () => {
     await receiveRpc({ method: 'eth_chainId', params: [] });
 

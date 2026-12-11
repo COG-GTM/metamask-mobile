@@ -421,7 +421,10 @@ export default class AndroidService extends EventEmitter2 {
           try {
             await checkActiveAccountAndChainId({
               address: requestAccountByMethod[data.method],
-              chainId: firstParam?.chainId,
+              chainId:
+                typeof firstParam?.chainId === 'string'
+                  ? firstParam.chainId.toLowerCase()
+                  : firstParam?.chainId,
               channelId: sessionId,
               hostname:
                 this.connections[sessionId]?.originatorInfo?.url ??
