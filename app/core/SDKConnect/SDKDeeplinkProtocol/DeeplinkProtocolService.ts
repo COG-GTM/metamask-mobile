@@ -24,6 +24,7 @@ import DevLogger from '../utils/DevLogger';
 import { wait, waitForKeychainUnlocked } from '../utils/wait.util';
 import { AccountsController } from '@metamask/accounts-controller';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
+import { Hex, isValidHexAddress } from '@metamask/utils';
 import {
   Caip25CaveatType,
   Caip25EndowmentPermissionName,
@@ -639,21 +640,18 @@ export default class DeeplinkProtocolService {
     scheme: string;
     account: string; // account@chainid
   }) {
-    let walletSelectedAddress = '';
-    let walletSelectedChainId = '';
-    let dappAccountChainId = '';
-    let dappAccountAddress = '';
+    const accountParts =
+      typeof params.account === 'string' ? params.account.split('@') : [];
+    const [dappAccountAddress = '', dappAccountChainId = ''] = accountParts;
+    const isWellFormedAccount =
+      accountParts.length === 2 &&
+      isValidHexAddress(dappAccountAddress as Hex) &&
+      /^(0x[0-9a-f]+|\d+)$/iu.test(dappAccountChainId);
 
-    if (!params.account?.includes('@')) {
+    if (!isWellFormedAccount) {
       DevLogger.log(
         `DeeplinkProtocolService:: handleMessage invalid params.account format ${params.account}`,
       );
-    } else {
-      const account = params.account.split('@');
-      walletSelectedAddress = this.getSelectedAddress();
-      walletSelectedChainId = this.getChainId();
-      dappAccountChainId = account[1];
-      dappAccountAddress = account[0];
     }
 
     DevLogger.log(
@@ -700,8 +698,14 @@ export default class DeeplinkProtocolService {
         DevLogger.log('DeeplinkProtocolService:: parsed message:-', message);
         data = message;
 
-        const isAccountChanged = dappAccountAddress !== walletSelectedAddress;
-        const isChainChanged = dappAccountChainId !== walletSelectedChainId;
+        // Fail closed: a malformed account param counts as a mismatch.
+        const isAccountChanged =
+          !isWellFormedAccount ||
+          dappAccountAddress.toLowerCase() !==
+            this.getSelectedAddress().toLowerCase();
+        const isChainChanged =
+          !isWellFormedAccount ||
+          Number(dappAccountChainId) !== Number(this.getChainId());
 
         const rpcMethod = data.method;
 
@@ -731,9 +735,11 @@ export default class DeeplinkProtocolService {
         const isRpcMethodToSkip = checkForRpcMethodToSkip();
 
         if (isAccountChanged || (!isRpcMethodToSkip && isChainChanged)) {
-          const dynamicErrorMessage = `The selected ${
-            isAccountChanged ? 'account' : 'chain'
-          } has changed. Please try again.`;
+          const dynamicErrorMessage = isWellFormedAccount
+            ? `The selected ${
+                isAccountChanged ? 'account' : 'chain'
+              } has changed. Please try again.`
+            : 'Invalid account parameter: expected <address>@<chainId>.';
 
           this.sendMessage(
             {

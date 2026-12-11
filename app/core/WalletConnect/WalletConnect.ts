@@ -12,9 +12,10 @@ import {
 import { WALLETCONNECT_SESSIONS } from '../../constants/storage';
 import { WalletDevice } from '@metamask/transaction-controller';
 import type { Json } from '@metamask/utils';
+import { toHex } from '@metamask/controller-utils';
+import { rpcErrors } from '@metamask/rpc-errors';
 import BackgroundBridge from '../BackgroundBridge/BackgroundBridge';
 import getRpcMethodMiddleware, {
-  checkActiveAccountAndChainId,
   ApprovalTypes,
   RPCMethodsMiddleParameters,
 } from '../RPCMethods/RPCMethodMiddleware';
@@ -209,18 +210,35 @@ class WalletConnect {
           // We have to implement this method here since the eth_sendTransaction in Engine is not working because we can't send correct origin
           if (payload.method === 'eth_sendTransaction') {
             try {
-              const selectedAddress =
-                Engine.context.AccountsController.getSelectedAccount().address?.toLowerCase();
+              // WC v1 sessions have no permission-controller grants, so the
+              // request is checked against what the v1 session approved.
+              const { from, chainId: requestedChainId } = payload.params[0];
+              const { accounts: approvedAccounts, chainId: approvedChainId } = (
+                this.walletConnector as RNWalletConnect
+              ).session;
 
-              const chainId = payload.params[0].chainId;
+              const isApprovedAccount =
+                typeof from === 'string' &&
+                (approvedAccounts ?? []).some(
+                  (account) => account?.toLowerCase() === from.toLowerCase(),
+                );
+              if (!isApprovedAccount) {
+                throw rpcErrors.invalidParams({
+                  message: `Invalid parameters: must provide an Ethereum address approved for this WalletConnect session.`,
+                });
+              }
 
-              checkActiveAccountAndChainId({
-                address: payload.params[0].from,
-                chainId,
-                isWalletConnect: true,
-                activeAccounts: [selectedAddress],
-                hostname: payloadHostname,
-              } as Parameters<typeof checkActiveAccountAndChainId>[0]);
+              if (
+                !approvedChainId ||
+                (requestedChainId !== undefined &&
+                  Number(requestedChainId) !== approvedChainId)
+              ) {
+                throw rpcErrors.invalidParams({
+                  message: `Invalid parameters: chainId is different than the one approved for this WalletConnect session.`,
+                });
+              }
+
+              const chainId = toHex(approvedChainId);
 
               const { NetworkController } = Engine.context;
               const networkClientId =
@@ -365,7 +383,7 @@ class WalletConnect {
     const selectedAddress =
       Engine.context.AccountsController.getSelectedAccount().address?.toLowerCase();
     const approveData = {
-      chainId: parseInt(chainId, 10),
+      chainId: parseInt(chainId, 16),
       accounts: [selectedAddress],
     } as Parameters<RNWalletConnect['approveSession']>[0];
     if (existing) {

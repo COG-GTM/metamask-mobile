@@ -7,6 +7,7 @@ import SDKConnect from '../SDKConnect';
 import handleBatchRpcResponse from '../handlers/handleBatchRpcResponse';
 import handleCustomRpcCalls from '../handlers/handleCustomRpcCalls';
 import DevLogger from '../utils/DevLogger';
+import { wait } from '../utils/wait.util';
 import DeeplinkProtocolService from './DeeplinkProtocolService';
 import AppConstants from '../../AppConstants';
 import { DappClient } from '../AndroidSDK/dapp-sdk-types';
@@ -20,6 +21,10 @@ jest.mock('../utils/DevLogger');
 jest.mock('../../../util/Logger');
 jest.mock('../handlers/handleCustomRpcCalls');
 jest.mock('../handlers/handleBatchRpcResponse');
+jest.mock('../utils/wait.util', () => ({
+  ...jest.requireActual('../utils/wait.util'),
+  wait: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('../../Permissions', () => ({
   ...jest.requireActual('../../Permissions'),
   getPermittedAccounts: jest.fn().mockReturnValue([]),
@@ -507,6 +512,97 @@ describe('DeeplinkProtocolService', () => {
       };
       service.handleMessage(params);
       expect(DevLogger.log).toHaveBeenCalled();
+    });
+
+    describe('account/chain guard', () => {
+      const encodeRpc = (method: string) =>
+        Buffer.from(JSON.stringify({ id: '1', method, params: [] })).toString(
+          'base64',
+        );
+      let onMessage: jest.Mock;
+      let sendMessageSpy: jest.SpyInstance;
+
+      const handle = async (account: string, method = 'personal_sign') => {
+        service.handleMessage({
+          dappPublicKey: 'key',
+          url: 'url',
+          message: encodeRpc(method),
+          channelId: 'channel1',
+          scheme: 'scheme',
+          account,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+
+      const expectRejected = () => {
+        expect(sendMessageSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              id: '1',
+              error: expect.objectContaining({ code: -32602 }),
+            }),
+          }),
+          true,
+        );
+        expect(handleCustomRpcCalls).not.toHaveBeenCalled();
+        expect(onMessage).not.toHaveBeenCalled();
+      };
+
+      beforeEach(() => {
+        (wait as jest.Mock).mockResolvedValue(undefined);
+        onMessage = jest.fn();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        service.connections.channel1 = { clientId: 'channel1' } as any;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        service.bridgeByClientId.channel1 = { onMessage } as any;
+        sendMessageSpy = jest
+          .spyOn(service, 'sendMessage')
+          .mockResolvedValue(undefined);
+      });
+
+      it.each([
+        ['without an @', 'x'],
+        ['empty on both sides', '@'],
+        ['with an empty address', '@0x1'],
+        ['with an invalid address', 'notanaddress@0x1'],
+        ['with an invalid chain id', `${MOCK_ADDRESS}@mainnet`],
+        ['with extra parts', `${MOCK_ADDRESS}@0x1@0x1`],
+      ])('rejects a request whose account is %s', async (_, account) => {
+        await handle(account);
+        expectRejected();
+      });
+
+      it('rejects a malformed account even for chain-switch methods', async () => {
+        await handle('x', 'wallet_switchEthereumChain');
+        expectRejected();
+      });
+
+      it('rejects a request for a different account', async () => {
+        await handle('0x0000000000000000000000000000000000000001@0x1');
+        expectRejected();
+      });
+
+      it('rejects a request for a different chain', async () => {
+        await handle(`${MOCK_ADDRESS}@0x89`);
+        expectRejected();
+      });
+
+      it.each([
+        ['a lowercase address and hex chain id', `${MOCK_ADDRESS}@0x1`],
+        [
+          'a checksummed address and decimal chain id',
+          `${toChecksumHexAddress(MOCK_ADDRESS)}@1`,
+        ],
+      ])(
+        'processes a request for the selected account and chain with %s',
+        async (_, account) => {
+          await handle(account);
+          expect(sendMessageSpy).not.toHaveBeenCalled();
+          expect(handleCustomRpcCalls).toHaveBeenCalled();
+          expect(onMessage).toHaveBeenCalled();
+        },
+      );
     });
   });
 

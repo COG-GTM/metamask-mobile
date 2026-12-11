@@ -26,7 +26,12 @@ import { KeyringController } from '@metamask/keyring-controller';
 import { PermissionController } from '@metamask/permission-controller';
 import { PROTOCOLS } from '../../../constants/deeplinks';
 import BatchRPCManager from '../BatchRPCManager';
-import { DEFAULT_SESSION_TIMEOUT_MS } from '../SDKConnectConstants';
+import {
+  DEFAULT_SESSION_TIMEOUT_MS,
+  RPC_METHODS,
+} from '../SDKConnectConstants';
+import { checkActiveAccountAndChainId } from '../../RPCMethods/RPCMethodMiddleware';
+import { rpcErrors } from '@metamask/rpc-errors';
 import handleCustomRpcCalls from '../handlers/handleCustomRpcCalls';
 import DevLogger from '../utils/DevLogger';
 import AndroidSDKEventHandler from './AndroidNativeSDKEventHandler';
@@ -397,6 +402,40 @@ export default class AndroidService extends EventEmitter2 {
           networkController.state?.selectedNetworkClientId,
         );
 
+        try {
+          await this.checkRequestAccountAndChainId({
+            rpc: data,
+            channelId: sessionId,
+          });
+        } catch (error) {
+          Logger.log(
+            error,
+            `AndroidService::onMessageReceived account/chain check failed`,
+          );
+          this.sendMessage(
+            {
+              data: {
+                id: data.id,
+                error: {
+                  code: (error as { code?: number })?.code ?? -32602,
+                  message:
+                    (error as Error)?.message ??
+                    'Invalid account or chain for this request.',
+                },
+                jsonrpc: '2.0',
+              },
+              name: 'metamask-provider',
+            },
+            true,
+          ).catch((err) => {
+            Logger.log(
+              err,
+              `AndroidService::onMessageReceived error sending jsonrpc error message to client ${sessionId}`,
+            );
+          });
+          return;
+        }
+
         this.currentClientId = sessionId;
 
         // Handle custom rpc method
@@ -424,6 +463,55 @@ export default class AndroidService extends EventEmitter2 {
         );
       });
     });
+  }
+
+  private async checkRequestAccountAndChainId({
+    rpc,
+    channelId,
+  }: {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rpc: { method: string; params?: any };
+    channelId: string;
+  }) {
+    const rpcs =
+      rpc.method === RPC_METHODS.METAMASK_BATCH && Array.isArray(rpc.params)
+        ? rpc.params
+        : [rpc];
+
+    for (const { method, params } of rpcs) {
+      const args = Array.isArray(params) ? params : [];
+      let address: string | undefined;
+      let chainId: number | undefined;
+      switch (method) {
+        case RPC_METHODS.ETH_SENDTRANSACTION:
+          address = args[0]?.from;
+          chainId = args[0]?.chainId;
+          if (!address) {
+            throw rpcErrors.invalidParams({
+              message: `Invalid parameters: must provide an Ethereum address.`,
+            });
+          }
+          break;
+        case RPC_METHODS.PERSONAL_SIGN:
+        case RPC_METHODS.ETH_SIGNTYPEDEATA:
+          address = args[1];
+          break;
+        case RPC_METHODS.ETH_SIGNTYPEDEATAV3:
+        case RPC_METHODS.ETH_SIGNTYPEDEATAV4:
+          address = args[0];
+          break;
+        default:
+          continue;
+      }
+
+      await checkActiveAccountAndChainId({
+        address,
+        chainId,
+        channelId,
+        hostname: channelId,
+        isWalletConnect: false,
+      });
+    }
   }
 
   private restorePreviousConnections() {
