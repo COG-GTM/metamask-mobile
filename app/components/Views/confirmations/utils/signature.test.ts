@@ -6,6 +6,7 @@ import {
   sanitizeParsedMessage,
   parseAndSanitizeSignTypedData,
   parseAndNormalizeSignTypedDataFromSignatureRequest,
+  parseNormalizeAndSanitizeSignTypedData,
 } from './signature';
 import {
   PRIMARY_TYPES_ORDER,
@@ -22,6 +23,32 @@ import {
   typedSignV3SignatureRequest,
   typedSignV4SignatureRequest,
 } from '../../../../util/test/confirm-data-helpers';
+
+const MAX_UINT256 =
+  '115792089237316195423570985008687907853269984665640564039457584007913129639935';
+
+const mockPermitWithDecoyValue = `{
+  "types": {
+    "EIP712Domain": [{ "name": "name", "type": "string" }],
+    "Permit": [
+      { "name": "owner", "type": "address" },
+      { "name": "spender", "type": "address" },
+      { "name": "value", "type": "uint256" },
+      { "name": "nonce", "type": "uint256" },
+      { "name": "deadline", "type": "uint256" }
+    ]
+  },
+  "primaryType": "Permit",
+  "domain": { "name": "Token" },
+  "message": {
+    "owner": "0x935e73edb9ff52e23bac7f7e043a1ecd06d05477",
+    "spender": "0x5B38Da6a701c568545dCfcB03FcB875f56beddC4",
+    "value": ${MAX_UINT256},
+    "decoy": { "value": 100000000000000 },
+    "nonce": 0,
+    "deadline": 50000000000
+  }
+}`;
 
 const mockExpectedSanitizedTypedSignV3Message = {
   value: {
@@ -84,10 +111,31 @@ describe('Signature Utils', () => {
       expect(result.message.value).toBe(largeValue);
     });
 
+    it('reads message.value from the parsed message, not a nested decoy value', () => {
+      const result = parseAndNormalizeSignTypedData(mockPermitWithDecoyValue);
+      expect(result.message.value).not.toBe('100000000000000');
+      expect(result.message.value).toBe(String(Number(MAX_UINT256)));
+    });
+
     it('throws an error for invalid typedDataMessage', () => {
       expect(() => {
         parseAndNormalizeSignTypedData('');
       }).toThrow(new Error('Unexpected end of JSON input'));
+    });
+  });
+
+  describe('parseNormalizeAndSanitizeSignTypedData', () => {
+    it('displays the signed Permit value, not a nested decoy value', () => {
+      const { sanitizedMessage } = parseNormalizeAndSanitizeSignTypedData(
+        mockPermitWithDecoyValue,
+      );
+      const sanitizedValue = (
+        sanitizedMessage?.value as Record<string, { value: string }>
+      ).value;
+      expect(sanitizedValue).toEqual({
+        type: 'uint256',
+        value: String(Number(MAX_UINT256)),
+      });
     });
   });
 

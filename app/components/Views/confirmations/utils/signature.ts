@@ -143,37 +143,18 @@ export const sanitizeParsedMessage = (
 };
 
 
-const REGEX_MESSAGE_VALUE_LARGE =
-  /"message"\s*:\s*\{[^}]*"value"\s*:\s*(\d{15,})/u;
-
-/** Returns the value of the message if it is a digit greater than 15 digits */
-function extractLargeMessageValue(messageParamsData: string): string | undefined {
-  if (typeof messageParamsData !== 'string') {
-    return undefined;
-  }
-  return messageParamsData.match(REGEX_MESSAGE_VALUE_LARGE)?.[1];
-}
-
 /**
- * JSON.parse has a limitation which coerces values to scientific notation if numbers are greater than
- * Number.MAX_SAFE_INTEGER. This can cause a loss in precision.
+ * Parses typed sign data and normalizes message.value to a string.
  *
- * Aside from precision concerns, if the value returned was a large number greater than 15 digits,
- * e.g. 3.000123123123121e+26, passing the value to BigNumber will throw the error:
- * Error: new BigNumber() number type has more than 15 significant digits
- *
- * Note that using JSON.parse reviver cannot help since the value will be coerced by the time it
- * reaches the reviver function.
- *
- * This function has a workaround to extract the large value from the message and replace
- * the message value with the string value.
+ * The displayed value is always read from the parsed message so it matches the field that is
+ * signed. Numeric values above Number.MAX_SAFE_INTEGER lose precision in JSON.parse and are
+ * shown in exponent form (e.g. "1.157920892373162e+77"); string values are kept exactly.
  */
 export const parseAndNormalizeSignTypedData = (messageParamsData: string) => {
   const result = JSON.parse(messageParamsData);
 
-  const largeMessageValue = extractLargeMessageValue(messageParamsData);
   if (result.message?.value) {
-    result.message.value = largeMessageValue || String(result.message.value);
+    result.message.value = String(result.message.value);
   }
 
   return result;
