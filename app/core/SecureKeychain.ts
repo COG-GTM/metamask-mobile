@@ -144,11 +144,14 @@ export default {
         [UserProfileProperty.AUTHENTICATION_TYPE]: AUTHENTICATION_TYPE.PASSCODE,
       });
     } else if (type === this.TYPES.REMEMBER_ME) {
+      // The vault password must never sit in the keychain without an OS
+      // user-presence gate: the foxCode wrap is not a secret.
+      authOptions.accessControl =
+        Keychain.ACCESS_CONTROL.BIOMETRY_ANY_OR_DEVICE_PASSCODE;
       await metrics.addTraitsToUser({
         [UserProfileProperty.AUTHENTICATION_TYPE]:
           AUTHENTICATION_TYPE.REMEMBER_ME,
       });
-      //Don't need to add any parameter
     } else {
       // Setting a password without a type does not save it
       return await this.resetGenericPassword();

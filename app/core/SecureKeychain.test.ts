@@ -32,6 +32,7 @@ jest.mock('react-native-keychain', () => ({
   ACCESS_CONTROL: {
     BIOMETRY_CURRENT_SET: 'BIOMETRY_CURRENT_SET',
     DEVICE_PASSCODE: 'DEVICE_PASSCODE',
+    BIOMETRY_ANY_OR_DEVICE_PASSCODE: 'BIOMETRY_ANY_OR_DEVICE_PASSCODE',
   },
   setGenericPassword: jest.fn(),
   getGenericPassword: jest.fn(),
@@ -119,8 +120,9 @@ describe('SecureKeychain - setGenericPassword', () => {
     expect(Keychain.setGenericPassword).toHaveBeenCalledWith(
       'metamask-user',
       expect.any(String),
-      expect.not.objectContaining({
-        accessControl: expect.anything(),
+      expect.objectContaining({
+        accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+        accessControl: Keychain.ACCESS_CONTROL.BIOMETRY_ANY_OR_DEVICE_PASSCODE,
       }),
     );
     expect(StorageWrapper.setItem).toHaveBeenCalledWith(
