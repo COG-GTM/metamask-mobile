@@ -32,6 +32,9 @@ import {
 } from '../SDKConnectConstants';
 import { checkActiveAccountAndChainId } from '../../RPCMethods/RPCMethodMiddleware';
 import { rpcErrors } from '@metamask/rpc-errors';
+import { validateOriginThrottling } from '../../RPCMethods/spam';
+import { store } from '../../../store';
+import { resemblesAddress } from '../../../util/address';
 import handleCustomRpcCalls from '../handlers/handleCustomRpcCalls';
 import DevLogger from '../utils/DevLogger';
 import AndroidSDKEventHandler from './AndroidNativeSDKEventHandler';
@@ -403,6 +406,12 @@ export default class AndroidService extends EventEmitter2 {
         );
 
         try {
+          // Run the spam filter first so a blocked dapp cannot trigger the
+          // account/chain alert below.
+          validateOriginThrottling({
+            req: { ...data, jsonrpc: '2.0', origin: sessionId },
+            store,
+          });
           await this.checkRequestAccountAndChainId({
             rpc: data,
             channelId: sessionId,
@@ -478,21 +487,41 @@ export default class AndroidService extends EventEmitter2 {
         ? rpc.params
         : [rpc];
 
+    // Later calls in a batch run after an earlier switch/add chain call, so
+    // their chain is checked downstream when they are executed.
+    let isChainSwitchPending = false;
+
     for (const { method, params } of rpcs) {
-      const args = Array.isArray(params) ? params : [];
+      const args = params ?? [];
       let address: string | undefined;
       let chainId: number | undefined;
       switch (method) {
-        case RPC_METHODS.ETH_SENDTRANSACTION:
+        case RPC_METHODS.WALLET_SWITCHETHEREUMCHAIN:
+        case RPC_METHODS.WALLET_ADDETHEREUMCHAIN:
+          isChainSwitchPending = true;
+          continue;
+        case RPC_METHODS.ETH_SENDTRANSACTION: {
           address = args[0]?.from;
-          chainId = args[0]?.chainId;
+          const requestedChainId = args[0]?.chainId;
+          // Same normalization as the eth_sendTransaction handler.
+          chainId =
+            typeof requestedChainId === 'number' || !requestedChainId
+              ? requestedChainId
+              : parseInt(requestedChainId, 16);
           if (!address) {
             throw rpcErrors.invalidParams({
               message: `Invalid parameters: must provide an Ethereum address.`,
             });
           }
           break;
+        }
         case RPC_METHODS.PERSONAL_SIGN:
+          // personal_sign also accepts [address, message], like its handler.
+          address =
+            resemblesAddress(args[0]) && !resemblesAddress(args[1])
+              ? args[0]
+              : args[1];
+          break;
         case RPC_METHODS.ETH_SIGNTYPEDEATA:
           address = args[1];
           break;
@@ -506,7 +535,7 @@ export default class AndroidService extends EventEmitter2 {
 
       await checkActiveAccountAndChainId({
         address,
-        chainId,
+        chainId: isChainSwitchPending ? undefined : chainId,
         channelId,
         hostname: channelId,
         isWalletConnect: false,

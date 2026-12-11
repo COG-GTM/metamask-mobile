@@ -1,5 +1,6 @@
 import { checkActiveAccountAndChainId } from '../../RPCMethods/RPCMethodMiddleware';
 import handleCustomRpcCalls from '../handlers/handleCustomRpcCalls';
+import { validateOriginThrottling } from '../../RPCMethods/spam';
 import AndroidService from './AndroidService';
 
 const MOCK_ADDRESS = '0xc4955c0d639d99699bfd7ec54d9fafee40e4d272';
@@ -60,6 +61,10 @@ jest.mock('../handlers/handleCustomRpcCalls', () => ({
   default: jest.fn(({ rpc }) => Promise.resolve(rpc)),
 }));
 jest.mock('../../BackgroundBridge/BackgroundBridge');
+jest.mock('../../RPCMethods/spam', () => ({
+  validateOriginThrottling: jest.fn(),
+}));
+jest.mock('../../../store', () => ({ store: { getState: jest.fn() } }));
 jest.mock('./AndroidService/sendMessage', () => ({
   __esModule: true,
   default: jest.fn().mockResolvedValue(undefined),
@@ -114,7 +119,7 @@ describe('AndroidService onMessageReceived account/chain check', () => {
     expect(checkActiveAccountAndChainId).toHaveBeenCalledWith(
       expect.objectContaining({
         address: MOCK_ADDRESS,
-        chainId: '0x89',
+        chainId: 137,
         channelId: MOCK_CHANNEL_ID,
         isWalletConnect: false,
       }),
@@ -181,13 +186,122 @@ describe('AndroidService onMessageReceived account/chain check', () => {
     expect(checkActiveAccountAndChainId).toHaveBeenCalledWith(
       expect.objectContaining({
         address: MOCK_ADDRESS,
-        chainId: '0x1',
+        chainId: 1,
         channelId: MOCK_CHANNEL_ID,
       }),
     );
     expect(handleCustomRpcCalls).toHaveBeenCalled();
     expect(onMessage).toHaveBeenCalled();
     expect(sendMessageSpy).not.toHaveBeenCalled();
+  });
+
+  it('normalizes a hex chain id to a number like eth_sendTransaction', async () => {
+    await receive({
+      id: '1',
+      jsonrpc: '2.0',
+      method: 'eth_sendTransaction',
+      params: [{ from: MOCK_ADDRESS, chainId: '0X0A' }],
+    });
+
+    expect(checkActiveAccountAndChainId).toHaveBeenCalledWith(
+      expect.objectContaining({ address: MOCK_ADDRESS, chainId: 10 }),
+    );
+  });
+
+  it('reads params passed as an indexed object', async () => {
+    await receive({
+      id: '1',
+      jsonrpc: '2.0',
+      method: 'eth_sendTransaction',
+      params: { 0: { from: MOCK_ADDRESS, chainId: 1 } },
+    });
+
+    expect(checkActiveAccountAndChainId).toHaveBeenCalledWith(
+      expect.objectContaining({ address: MOCK_ADDRESS, chainId: 1 }),
+    );
+    expect(onMessage).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['message, address', ['0xdeadbeef', MOCK_ADDRESS]],
+    ['address, message', [MOCK_ADDRESS, '0xdeadbeef']],
+  ])(
+    'checks the signer of personal_sign with params in %s order',
+    async (_, params) => {
+      await receive({
+        id: '1',
+        jsonrpc: '2.0',
+        method: 'personal_sign',
+        params,
+      });
+
+      expect(checkActiveAccountAndChainId).toHaveBeenCalledWith(
+        expect.objectContaining({ address: MOCK_ADDRESS }),
+      );
+    },
+  );
+
+  it('leaves the chain check of calls after a chain switch in a batch to execution time', async () => {
+    await receive({
+      id: '1',
+      jsonrpc: '2.0',
+      method: 'metamask_batch',
+      params: [
+        {
+          method: 'eth_sendTransaction',
+          params: [{ from: MOCK_ADDRESS, chainId: '0x1' }],
+        },
+        { method: 'wallet_switchEthereumChain', params: [{ chainId: '0x89' }] },
+        {
+          method: 'eth_sendTransaction',
+          params: [{ from: MOCK_ADDRESS, chainId: '0x89' }],
+        },
+      ],
+    });
+
+    expect(checkActiveAccountAndChainId).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ address: MOCK_ADDRESS, chainId: 1 }),
+    );
+    expect(checkActiveAccountAndChainId).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ address: MOCK_ADDRESS, chainId: undefined }),
+    );
+    expect(onMessage).toHaveBeenCalled();
+  });
+
+  it('applies the spam filter before the account/chain check', async () => {
+    (validateOriginThrottling as jest.Mock).mockImplementationOnce(() => {
+      throw Object.assign(new Error('Request blocked due to spam filter.'), {
+        code: 4100,
+      });
+    });
+
+    await receive({
+      id: '1',
+      jsonrpc: '2.0',
+      method: 'eth_sendTransaction',
+      params: [{ from: MOCK_ADDRESS, chainId: '0x89' }],
+    });
+
+    expect(validateOriginThrottling).toHaveBeenCalledWith(
+      expect.objectContaining({
+        req: expect.objectContaining({
+          method: 'eth_sendTransaction',
+          origin: MOCK_CHANNEL_ID,
+        }),
+      }),
+    );
+    expect(checkActiveAccountAndChainId).not.toHaveBeenCalled();
+    expect(onMessage).not.toHaveBeenCalled();
+    expect(sendMessageSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          error: { code: 4100, message: 'Request blocked due to spam filter.' },
+        }),
+      }),
+      true,
+    );
   });
 
   it('does not run the check for methods without an account', async () => {
