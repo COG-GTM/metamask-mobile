@@ -15,6 +15,7 @@ import { Connection, ConnectionProps } from '../Connection';
 import checkPermissions from '../handlers/checkPermissions';
 import { DEFAULT_SESSION_TIMEOUT_MS } from '../SDKConnectConstants';
 import DevLogger from '../utils/DevLogger';
+import { isUUID } from '../utils/isUUID';
 import { wait, waitForCondition } from '../utils/wait.util';
 import { SDKConnect } from './../SDKConnect';
 
@@ -34,6 +35,10 @@ async function connectToChannel({
 }: ConnectionProps & {
   instance: SDKConnect;
 }) {
+  if (!isUUID(id)) {
+    throw new Error('SDKConnect::connectToChannel - invalid channelId');
+  }
+
   const existingConnection = instance.state.connected[id] !== undefined;
   const isReady = existingConnection && instance.state.connected[id].isReady;
 

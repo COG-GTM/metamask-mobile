@@ -47,7 +47,6 @@ describe('handleMetaMaskProtocol', () => {
 
   const handled = jest.fn();
 
-
   let url = '';
 
   let params = {
@@ -78,7 +77,7 @@ describe('handleMetaMaskProtocol', () => {
         navigation: {
           navigate: mockNavigate,
         },
-      }
+      },
     }));
 
     mockWC2ManagerGetInstance.mockResolvedValue({
@@ -134,7 +133,7 @@ describe('handleMetaMaskProtocol', () => {
     beforeEach(() => {
       url = `${PREFIXES.METAMASK}${ACTIONS.CONNECT}`;
       params.comm = 'deeplinking';
-      params.channelId = 'test-channel-id';
+      params.channelId = '8f5b6b8e-3c1a-4f7e-9d2b-6a1c0e4b7d93';
       params.pubkey = 'test-pubkey';
       params.originatorInfo = 'test-originator-info';
       params.request = 'test-request';
@@ -154,6 +153,34 @@ describe('handleMetaMaskProtocol', () => {
         });
       }).toThrow('DeepLinkManager failed to connect - Invalid scheme');
     });
+
+    it.each(['MetaMask Mobile', 'app.uniswap.org'])(
+      'rejects a non-UUID channelId (%s) without calling handleConnection',
+      (channelId) => {
+        const mockHandleConnection = jest.fn();
+        mockSDKConnectGetInstance.mockImplementation(() => ({
+          state: {
+            deeplinkingService: {
+              handleConnection: mockHandleConnection,
+            },
+          },
+        }));
+        params.scheme = 'test-scheme';
+        params.channelId = channelId;
+
+        expect(() => {
+          handleMetaMaskDeeplink({
+            instance,
+            handled,
+            params,
+            url,
+            origin,
+            wcURL,
+          });
+        }).toThrow('DeepLinkManager failed to connect - Invalid channelId');
+        expect(mockHandleConnection).not.toHaveBeenCalled();
+      },
+    );
 
     it('should call handleConnection if params.scheme is defined', () => {
       const mockHandleConnection = jest.fn();
@@ -291,12 +318,31 @@ describe('handleMetaMaskProtocol', () => {
       });
     });
 
+    it.each(['MetaMask Mobile', 'app.uniswap.org'])(
+      'rejects a non-UUID channelId (%s) without calling handleDeeplink',
+      (channelId) => {
+        params.channelId = channelId;
+        params.redirect = '';
+
+        expect(() => {
+          handleMetaMaskDeeplink({
+            instance,
+            handled,
+            params,
+            url,
+            origin: AppConstants.DEEPLINKS.ORIGIN_DEEPLINK,
+            wcURL,
+          });
+        }).toThrow('DeepLinkManager failed to connect - Invalid channelId');
+        expect(mockHandleDeeplink).not.toHaveBeenCalled();
+      },
+    );
 
     it('should call handleDeeplink when channel exists and params.redirect is falsy', () => {
       origin = AppConstants.DEEPLINKS.ORIGIN_DEEPLINK;
-      params.channelId = 'ABC';
+      params.channelId = '8f5b6b8e-3c1a-4f7e-9d2b-6a1c0e4b7d93';
       params.redirect = '';
-      mockGetApprovedHosts.mockReturnValue({ ABC: true });
+      mockGetApprovedHosts.mockReturnValue({ [params.channelId]: true });
 
       handleMetaMaskDeeplink({
         instance,

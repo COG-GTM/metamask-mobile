@@ -13,6 +13,7 @@ import {
 } from '../../Permissions';
 import { Connection } from '../Connection';
 import DevLogger from '../utils/DevLogger';
+import { isUUID } from '../utils/isUUID';
 import {
   wait,
   waitForCondition,
@@ -35,6 +36,12 @@ export const checkPermissions = async ({
   try {
     // close poientially open loading modal
     connection.setLoading(false);
+
+    // The channelId is the permission subject, so it must be an SDK channel UUID and
+    // never a web hostname or an internal origin such as 'MetaMask Mobile'.
+    if (!isUUID(connection.channelId)) {
+      throw new Error('checkPermissions - invalid SDK channelId');
+    }
     const currentRouteName = connection.navigation?.getCurrentRoute()?.name;
 
     DevLogger.log(

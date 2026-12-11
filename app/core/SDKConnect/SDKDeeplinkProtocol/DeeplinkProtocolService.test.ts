@@ -280,7 +280,7 @@ describe('DeeplinkProtocolService', () => {
         dappPublicKey: 'key',
         url: 'url',
         scheme: 'scheme',
-        channelId: 'channel1',
+        channelId: '8f5b6b8e-3c1a-4f7e-9d2b-6a1c0e4b7d93',
         originatorInfo: Buffer.from(
           JSON.stringify({
             originatorInfo: {
@@ -292,8 +292,8 @@ describe('DeeplinkProtocolService', () => {
           }),
         ).toString('base64'),
       };
-      service.connections.channel1 = {
-        clientId: 'channel1',
+      service.connections['8f5b6b8e-3c1a-4f7e-9d2b-6a1c0e4b7d93'] = {
+        clientId: '8f5b6b8e-3c1a-4f7e-9d2b-6a1c0e4b7d93',
         originatorInfo: {
           url: 'test.com',
           title: 'Test',
@@ -307,7 +307,9 @@ describe('DeeplinkProtocolService', () => {
 
       await service.handleConnection(connectionParams);
 
-      expect(service.connections.channel1.connected).toBe(true);
+      expect(
+        service.connections['8f5b6b8e-3c1a-4f7e-9d2b-6a1c0e4b7d93'].connected,
+      ).toBe(true);
     });
   });
 
@@ -323,13 +325,35 @@ describe('DeeplinkProtocolService', () => {
   });
 
   describe('checkPermission', () => {
+    it.each(['MetaMask Mobile', 'app.uniswap.org'])(
+      'rejects a non-UUID channelId (%s) without requesting permissions',
+      async (channelId) => {
+        const spy = jest.spyOn(
+          Engine.context.PermissionController,
+          'requestPermissions',
+        );
+        await expect(
+          service.checkPermission({
+            channelId,
+            originatorInfo: {
+              url: 'test.com',
+              title: 'Test',
+              platform: 'test',
+              dappId: 'dappId',
+            },
+          }),
+        ).rejects.toThrow('invalid channelId');
+        expect(spy).not.toHaveBeenCalled();
+      },
+    );
+
     it('should request permissions', async () => {
       const spy = jest.spyOn(
         Engine.context.PermissionController,
         'requestPermissions',
       );
       await service.checkPermission({
-        channelId: 'channel1',
+        channelId: '8f5b6b8e-3c1a-4f7e-9d2b-6a1c0e4b7d93',
         originatorInfo: {
           url: 'test.com',
           title: 'Test',
@@ -342,12 +366,34 @@ describe('DeeplinkProtocolService', () => {
   });
 
   describe('handleConnection', () => {
+    it.each(['MetaMask Mobile', 'app.uniswap.org'])(
+      'ignores a non-UUID channelId (%s)',
+      async (channelId) => {
+        const checkPermissionSpy = jest.spyOn(service, 'checkPermission');
+        await service.handleConnection({
+          dappPublicKey: 'key',
+          url: 'url',
+          scheme: 'scheme',
+          channelId,
+          originatorInfo: Buffer.from(
+            JSON.stringify({
+              originatorInfo: { url: 'test.com', title: 'Test' },
+            }),
+          ).toString('base64'),
+        });
+        expect(service.currentClientId).toBeUndefined();
+        expect(service.connections[channelId]).toBeUndefined();
+        expect(service.dappPublicKeyByClientId[channelId]).toBeUndefined();
+        expect(checkPermissionSpy).not.toHaveBeenCalled();
+      },
+    );
+
     it('should handle a new connection', async () => {
       const connectionParams = {
         dappPublicKey: 'key',
         url: 'url',
         scheme: 'scheme',
-        channelId: 'channel1',
+        channelId: '8f5b6b8e-3c1a-4f7e-9d2b-6a1c0e4b7d93',
         originatorInfo: Buffer.from(
           JSON.stringify({
             originatorInfo: { url: 'test.com', title: 'Test' },
