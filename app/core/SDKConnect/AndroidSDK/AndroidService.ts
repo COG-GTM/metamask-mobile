@@ -26,7 +26,10 @@ import { KeyringController } from '@metamask/keyring-controller';
 import { PermissionController } from '@metamask/permission-controller';
 import { PROTOCOLS } from '../../../constants/deeplinks';
 import BatchRPCManager from '../BatchRPCManager';
-import { DEFAULT_SESSION_TIMEOUT_MS } from '../SDKConnectConstants';
+import {
+  DEFAULT_SESSION_TIMEOUT_MS,
+  RPC_METHODS,
+} from '../SDKConnectConstants';
 import handleCustomRpcCalls from '../handlers/handleCustomRpcCalls';
 import DevLogger from '../utils/DevLogger';
 import AndroidSDKEventHandler from './AndroidNativeSDKEventHandler';
@@ -41,6 +44,8 @@ import {
   Caip25EndowmentPermissionName,
 } from '@metamask/chain-agnostic-permission';
 import { getDefaultCaip25CaveatValue } from '../../Permissions';
+import { checkActiveAccountAndChainId } from '../../RPCMethods/RPCMethodMiddleware';
+import { resemblesAddress } from '../../../util/address';
 
 export default class AndroidService extends EventEmitter2 {
   public communicationClient = NativeModules.CommunicationClient;
@@ -396,6 +401,58 @@ export default class AndroidService extends EventEmitter2 {
         } = networkController.getNetworkClientById(
           networkController.state?.selectedNetworkClientId,
         );
+
+        const [firstParam, secondParam] = Array.isArray(data.params)
+          ? data.params
+          : [];
+        const requestAccountByMethod: Record<string, string | undefined> = {
+          [RPC_METHODS.ETH_SENDTRANSACTION]: firstParam?.from,
+          [RPC_METHODS.ETH_SIGNTRANSACTION]: firstParam?.from,
+          [RPC_METHODS.PERSONAL_SIGN]:
+            resemblesAddress(firstParam) && !resemblesAddress(secondParam)
+              ? firstParam
+              : secondParam,
+          [RPC_METHODS.ETH_SIGNTYPEDEATA]: secondParam,
+          [RPC_METHODS.ETH_SIGNTYPEDEATAV3]: firstParam,
+          [RPC_METHODS.ETH_SIGNTYPEDEATAV4]: firstParam,
+        };
+
+        if (data.method in requestAccountByMethod) {
+          try {
+            await checkActiveAccountAndChainId({
+              address: requestAccountByMethod[data.method],
+              chainId:
+                typeof firstParam?.chainId === 'string'
+                  ? firstParam.chainId.toLowerCase()
+                  : firstParam?.chainId,
+              channelId: sessionId,
+              hostname:
+                this.connections[sessionId]?.originatorInfo?.url ??
+                this.connections[sessionId]?.originatorInfo?.title ??
+                '',
+              isWalletConnect: false,
+            });
+          } catch (error) {
+            const { code, message: errorMessage } = error as {
+              code?: number;
+              message?: string;
+            };
+            this.sendMessage({
+              data: {
+                id: data.id,
+                error: { code: code ?? -32602, message: errorMessage },
+                jsonrpc: '2.0',
+              },
+              name: 'metamask-provider',
+            }).catch((err) => {
+              Logger.log(
+                err,
+                `AndroidService::onMessageReceived error sending jsonrpc error message to client ${sessionId}`,
+              );
+            });
+            return;
+          }
+        }
 
         this.currentClientId = sessionId;
 
