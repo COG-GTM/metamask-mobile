@@ -26,7 +26,15 @@ import { KeyringController } from '@metamask/keyring-controller';
 import { PermissionController } from '@metamask/permission-controller';
 import { PROTOCOLS } from '../../../constants/deeplinks';
 import BatchRPCManager from '../BatchRPCManager';
-import { DEFAULT_SESSION_TIMEOUT_MS } from '../SDKConnectConstants';
+import {
+  DEFAULT_SESSION_TIMEOUT_MS,
+  RPC_METHODS,
+} from '../SDKConnectConstants';
+import { checkActiveAccountAndChainId } from '../../RPCMethods/RPCMethodMiddleware';
+import { rpcErrors } from '@metamask/rpc-errors';
+import { validateOriginThrottling } from '../../RPCMethods/spam';
+import { store } from '../../../store';
+import { resemblesAddress } from '../../../util/address';
 import handleCustomRpcCalls from '../handlers/handleCustomRpcCalls';
 import DevLogger from '../utils/DevLogger';
 import AndroidSDKEventHandler from './AndroidNativeSDKEventHandler';
@@ -397,6 +405,40 @@ export default class AndroidService extends EventEmitter2 {
           networkController.state?.selectedNetworkClientId,
         );
 
+        try {
+          await this.checkRequestAccountAndChainId({
+            rpc: data,
+            channelId: sessionId,
+          });
+        } catch (error) {
+          Logger.log(
+            error,
+            `AndroidService::onMessageReceived account/chain check failed`,
+          );
+          this.sendMessage(
+            {
+              data: {
+                id: data.id,
+                error: {
+                  code: (error as { code?: number })?.code ?? -32602,
+                  message:
+                    (error as Error)?.message ??
+                    'Invalid account or chain for this request.',
+                },
+                jsonrpc: '2.0',
+              },
+              name: 'metamask-provider',
+            },
+            true,
+          ).catch((err) => {
+            Logger.log(
+              err,
+              `AndroidService::onMessageReceived error sending jsonrpc error message to client ${sessionId}`,
+            );
+          });
+          return;
+        }
+
         this.currentClientId = sessionId;
 
         // Handle custom rpc method
@@ -424,6 +466,88 @@ export default class AndroidService extends EventEmitter2 {
         );
       });
     });
+  }
+
+  private async checkRequestAccountAndChainId({
+    rpc,
+    channelId,
+  }: {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rpc: { method: string; params?: any };
+    channelId: string;
+  }) {
+    // handleCustomRpcCalls matches the batch method case-insensitively.
+    const rpcs =
+      rpc.method?.toLowerCase?.() === RPC_METHODS.METAMASK_BATCH &&
+      Array.isArray(rpc.params)
+        ? rpc.params
+        : [rpc];
+
+    // Later calls in a batch run after an earlier switch/add chain call, so
+    // their chain is checked downstream when they are executed.
+    let isChainSwitchPending = false;
+
+    for (const { id, method, params } of rpcs) {
+      const args = params ?? [];
+      let address: string | undefined;
+      let chainId: number | undefined;
+      switch (method) {
+        // Later calls in a batch may sign with an account this call grants,
+        // so they are checked downstream when they are executed.
+        case RPC_METHODS.WALLET_REQUESTPERMISSIONS:
+        case RPC_METHODS.ETH_REQUESTACCOUNTS:
+          return;
+        case RPC_METHODS.WALLET_SWITCHETHEREUMCHAIN:
+        case RPC_METHODS.WALLET_ADDETHEREUMCHAIN:
+          isChainSwitchPending = true;
+          continue;
+        case RPC_METHODS.ETH_SENDTRANSACTION: {
+          address = args[0]?.from;
+          const requestedChainId = args[0]?.chainId;
+          // Same normalization as the eth_sendTransaction handler.
+          chainId =
+            typeof requestedChainId === 'number' || !requestedChainId
+              ? requestedChainId
+              : parseInt(requestedChainId, 16);
+          if (!address) {
+            throw rpcErrors.invalidParams({
+              message: `Invalid parameters: must provide an Ethereum address.`,
+            });
+          }
+          break;
+        }
+        case RPC_METHODS.PERSONAL_SIGN:
+          // personal_sign also accepts [address, message], like its handler.
+          address =
+            resemblesAddress(args[0]) && !resemblesAddress(args[1])
+              ? args[0]
+              : args[1];
+          break;
+        case RPC_METHODS.ETH_SIGNTYPEDEATA:
+          address = args[1];
+          break;
+        case RPC_METHODS.ETH_SIGNTYPEDEATAV3:
+        case RPC_METHODS.ETH_SIGNTYPEDEATAV4:
+          address = args[0];
+          break;
+        default:
+          continue;
+      }
+
+      // Run the spam filter first so a blocked dapp cannot trigger the
+      // account/chain alert below.
+      validateOriginThrottling({
+        req: { id, method, params, jsonrpc: '2.0', origin: channelId },
+        store,
+      });
+      await checkActiveAccountAndChainId({
+        address,
+        chainId: isChainSwitchPending ? undefined : chainId,
+        channelId,
+        hostname: channelId,
+        isWalletConnect: false,
+      });
+    }
   }
 
   private restorePreviousConnections() {
