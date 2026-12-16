@@ -378,7 +378,8 @@ export default class AndroidService extends EventEmitter2 {
           if (!this.connections[sessionId]?.originatorInfo) {
             // Unknown or forgotten client: it must reconnect through clients_connected.
             // Sent directly so the reply can't touch another client's batch RPC state.
-            this.forgetClient(sessionId);
+            // Only drop the connection stub: a pending approval still needs its dapp metadata.
+            this.removeConnection(sessionId);
             this.communicationClient.sendMessage(
               JSON.stringify({
                 data: {

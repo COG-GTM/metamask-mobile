@@ -252,6 +252,24 @@ describe('AndroidService', () => {
   });
 
   describe('message', () => {
+    it('keeps pending approval metadata when a message arrives before approval', async () => {
+      mockPermissionController.requestPermissions.mockReturnValue(
+        new Promise(() => undefined),
+      );
+      const service = await createService();
+      service.communicationClient = { sendMessage: jest.fn() };
+      await clientsConnected(VALID_ID);
+      await messageReceived(VALID_ID);
+
+      expect(sdkState.dappConnections[VALID_ID]).toEqual(
+        expect.objectContaining({ originatorInfo }),
+      );
+      expect(store.dispatch).not.toHaveBeenCalled();
+      expect(mockPermissionController.requestPermissions).toHaveBeenCalledTimes(
+        1,
+      );
+    });
+
     it('answers an unknown client with an error instead of prompting', async () => {
       const service = await createService();
       service.communicationClient = { sendMessage: jest.fn() };
