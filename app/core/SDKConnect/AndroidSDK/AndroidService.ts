@@ -377,23 +377,21 @@ export default class AndroidService extends EventEmitter2 {
 
           if (!this.connections[sessionId]?.originatorInfo) {
             // Unknown or forgotten client: it must reconnect through clients_connected.
+            // Sent directly so the reply can't touch another client's batch RPC state.
             this.forgetClient(sessionId);
-            this.sendMessage({
-              data: {
-                id: data.id,
-                jsonrpc: '2.0',
-                error: {
-                  code: 4100,
-                  message: 'Unknown client, reconnect required',
+            this.communicationClient.sendMessage(
+              JSON.stringify({
+                data: {
+                  id: data.id,
+                  jsonrpc: '2.0',
+                  error: {
+                    code: 4100,
+                    message: 'Unknown client, reconnect required',
+                  },
                 },
-              },
-              name: 'metamask-provider',
-            }).catch((err) => {
-              Logger.log(
-                err,
-                `AndroidService::onMessageReceived error sending unknown client error`,
-              );
-            });
+                name: 'metamask-provider',
+              }),
+            );
             return;
           }
 

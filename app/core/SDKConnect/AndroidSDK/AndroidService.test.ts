@@ -254,21 +254,24 @@ describe('AndroidService', () => {
   describe('message', () => {
     it('answers an unknown client with an error instead of prompting', async () => {
       const service = await createService();
+      service.communicationClient = { sendMessage: jest.fn() };
       await messageReceived(VALID_ID);
 
       expect(
         mockPermissionController.requestPermissions,
       ).not.toHaveBeenCalled();
       expect(mockBackgroundBridge).not.toHaveBeenCalled();
-      expect(mockSendMessage).toHaveBeenCalledWith(
-        service,
+      // Bypasses AndroidService.sendMessage, so another client's batch RPCs are untouched.
+      expect(mockSendMessage).not.toHaveBeenCalled();
+      expect(
+        JSON.parse(service.communicationClient.sendMessage.mock.calls[0][0]),
+      ).toEqual(
         expect.objectContaining({
           data: expect.objectContaining({
             id: '1',
             error: expect.objectContaining({ code: 4100 }),
           }),
         }),
-        undefined,
       );
       expect(service.connections[VALID_ID]).toBeUndefined();
     });
