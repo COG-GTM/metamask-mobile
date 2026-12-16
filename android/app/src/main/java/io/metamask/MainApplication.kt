@@ -1,14 +1,15 @@
 package io.metamask
 
 import android.app.Application
+import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
-import android.os.Build
 import android.webkit.WebView
 import android.database.CursorWindow
+
+import androidx.core.content.ContextCompat
 
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
@@ -61,13 +62,38 @@ class MainApplication : Application(), ShareApplication, ReactApplication {
     override val reactHost: ReactHost
         get() = ReactNativeHostWrapper.createReactHost(applicationContext, reactNativeHost)
 
+    // Receivers registered without an explicit export flag (e.g. the native SDK's local.client and
+    // local.service receivers) must not accept broadcasts from other apps. Only receivers whose
+    // actions are all sent by another app are exported.
     @Suppress("OVERRIDE_DEPRECATION")
     override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter): Intent? {
-        return if (Build.VERSION.SDK_INT >= 34 && applicationInfo.targetSdkVersion >= 34) {
-            super.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            super.registerReceiver(receiver, filter)
-        }
+        val crossApp = filter.countActions() > 0 &&
+            filter.actionsIterator().asSequence().all { it in CROSS_APP_BROADCAST_ACTIONS }
+        val flags = if (crossApp) ContextCompat.RECEIVER_EXPORTED else ContextCompat.RECEIVER_NOT_EXPORTED
+        return ContextCompat.registerReceiver(this, receiver, filter, flags)
+    }
+
+    // The native SDK sends implicit local.client / local.service broadcasts, which non-exported
+    // receivers do not get. Scope them to this package so they stay in-app.
+    override fun sendBroadcast(intent: Intent) {
+        super.sendBroadcast(
+            if (intent.action in IN_APP_BROADCAST_ACTIONS && intent.`package` == null && intent.component == null) {
+                Intent(intent).setPackage(packageName)
+            } else {
+                intent
+            }
+        )
+    }
+
+    companion object {
+        private val CROSS_APP_BROADCAST_ACTIONS = setOf(
+            // Sent by Fire OS to @react-native-community/netinfo's AmazonFireDeviceConnectivityPoller.
+            "com.amazon.tv.networkmonitor.INTERNET_UP",
+            "com.amazon.tv.networkmonitor.INTERNET_DOWN",
+            // Protected broadcast sent by the Bluetooth app (own UID) to RxAndroidBle for Ledger.
+            BluetoothAdapter.ACTION_STATE_CHANGED,
+        )
+        private val IN_APP_BROADCAST_ACTIONS = setOf("local.client", "local.service")
     }
 
     override fun onCreate() {
