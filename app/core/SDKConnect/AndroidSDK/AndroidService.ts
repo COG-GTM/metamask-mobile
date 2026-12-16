@@ -41,6 +41,9 @@ import {
   Caip25EndowmentPermissionName,
 } from '@metamask/chain-agnostic-permission';
 import { getDefaultCaip25CaveatValue } from '../../Permissions';
+import { isUUID } from '../utils/isUUID';
+import { store } from '../../../store';
+import { removeDappConnection } from '../../../actions/sdk';
 
 export default class AndroidService extends EventEmitter2 {
   public communicationClient = NativeModules.CommunicationClient;
@@ -128,6 +131,13 @@ export default class AndroidService extends EventEmitter2 {
       const clientInfo: DappClient = JSON.parse(sClientInfo);
 
       DevLogger.log(`AndroidService::clients_connected`, clientInfo);
+      if (!isUUID(clientInfo?.clientId)) {
+        Logger.log(
+          `AndroidService::clients_connected - rejecting invalid client id`,
+        );
+        return;
+      }
+
       if (this.connections?.[clientInfo.clientId]) {
         // Skip existing client -- bridge has been setup
         Logger.log(
@@ -156,15 +166,6 @@ export default class AndroidService extends EventEmitter2 {
         });
         return;
       }
-
-      await SDKConnect.getInstance().addDappConnection({
-        id: clientInfo.clientId,
-        lastAuthorized: Date.now(),
-        origin: AppConstants.MM_SDK.ANDROID_SDK,
-        originatorInfo: clientInfo.originatorInfo,
-        otherPublicKey: '',
-        validUntil: Date.now() + DEFAULT_SESSION_TIMEOUT_MS,
-      });
 
       const handleEventAsync = async () => {
         const keyringController = (
@@ -226,6 +227,7 @@ export default class AndroidService extends EventEmitter2 {
             error,
             `AndroidService::clients_connected sending jsonrpc error to client - connection rejected`,
           );
+          this.forgetClient(clientInfo.clientId);
           this.sendMessage({
             data: {
               error,
@@ -320,6 +322,9 @@ export default class AndroidService extends EventEmitter2 {
         try {
           parsedMsg = JSON.parse(jsonMessage); // handle message and redirect to corresponding bridge
           sessionId = parsedMsg.id;
+          if (!isUUID(sessionId)) {
+            throw new Error('Invalid client id');
+          }
           message = parsedMsg.message;
           data = JSON.parse(message);
 
@@ -364,13 +369,17 @@ export default class AndroidService extends EventEmitter2 {
             });
 
             // Create new bridge
-            this.setupBridge(this.connections[sessionId]);
+            this.setupBridge({
+              ...this.connections[sessionId],
+              clientId: sessionId,
+            });
             bridge = this.bridgeByClientId[sessionId];
           } catch (err) {
             Logger.log(
               err,
               `AndroidService::onMessageReceived error checking permissions`,
             );
+            this.forgetClient(sessionId);
             return;
           }
         }
@@ -428,8 +437,29 @@ export default class AndroidService extends EventEmitter2 {
 
   private restorePreviousConnections() {
     if (Object.keys(this.connections ?? {}).length) {
+      const permissionsController = (
+        Engine.context as {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          PermissionController: PermissionController<any, any>;
+        }
+      ).PermissionController;
+
       Object.values(this.connections).forEach((clientInfo) => {
         try {
+          if (
+            !isUUID(clientInfo?.clientId) ||
+            !permissionsController.hasPermission(
+              clientInfo.clientId,
+              Caip25EndowmentPermissionName,
+            )
+          ) {
+            Logger.log(
+              `AndroidService:: dropping saved client without permission`,
+            );
+            this.forgetClient(clientInfo?.clientId);
+            return;
+          }
+
           this.setupBridge(clientInfo);
           this.sendMessage(
             {
@@ -478,6 +508,12 @@ export default class AndroidService extends EventEmitter2 {
     });
 
     this.bridgeByClientId[clientInfo.clientId] = bridge;
+  }
+
+  private forgetClient(clientId: string) {
+    this.removeConnection(clientId);
+    delete SDKConnect.getInstance().state.dappConnections[clientId];
+    store.dispatch(removeDappConnection(clientId));
   }
 
   async removeConnection(channelId: string) {
