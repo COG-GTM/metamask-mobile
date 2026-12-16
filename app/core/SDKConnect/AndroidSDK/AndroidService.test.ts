@@ -155,11 +155,13 @@ describe('AndroidService', () => {
         }),
       );
       const service = await createService();
+      const persistedConnections = sdkState.dappConnections;
       await clientsConnected(VALID_ID);
 
       expect(mockPermissionController.requestPermissions).toHaveBeenCalled();
       expect(mockAddDappConnection).not.toHaveBeenCalled();
       expect(store.dispatch).not.toHaveBeenCalled();
+      expect(persistedConnections[VALID_ID]).toBeUndefined();
       expect(sdkState.dappConnections[VALID_ID]).toEqual(
         expect.objectContaining({ originatorInfo }),
       );

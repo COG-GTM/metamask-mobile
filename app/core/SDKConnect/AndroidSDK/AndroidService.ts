@@ -183,16 +183,19 @@ export default class AndroidService extends EventEmitter2 {
               `AndroidService::clients_connected - new client ${clientInfo.clientId}}`,
               this.connections,
             );
-            // In-memory only (not persisted) so the approval screen can show and scan the dapp URL.
-            SDKConnect.getInstance().state.dappConnections[
-              clientInfo.clientId
-            ] = {
-              id: clientInfo.clientId,
-              lastAuthorized: Date.now(),
-              origin: AppConstants.MM_SDK.ANDROID_SDK,
-              originatorInfo: clientInfo.originatorInfo,
-              otherPublicKey: '',
-              validUntil: Date.now() + DEFAULT_SESSION_TIMEOUT_MS,
+            // In-memory only so the approval screen can show and scan the dapp URL. Copy the map:
+            // it may be the Redux object, which would persist the pending client.
+            const sdkState = SDKConnect.getInstance().state;
+            sdkState.dappConnections = {
+              ...sdkState.dappConnections,
+              [clientInfo.clientId]: {
+                id: clientInfo.clientId,
+                lastAuthorized: Date.now(),
+                origin: AppConstants.MM_SDK.ANDROID_SDK,
+                originatorInfo: clientInfo.originatorInfo,
+                otherPublicKey: '',
+                validUntil: Date.now() + DEFAULT_SESSION_TIMEOUT_MS,
+              },
             };
             // Ask for account permissions
             await this.checkPermission({
