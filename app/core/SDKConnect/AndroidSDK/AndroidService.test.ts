@@ -4,6 +4,7 @@ import { SDKConnect } from '../SDKConnect';
 import { store } from '../../../store';
 import { removeDappConnection } from '../../../actions/sdk';
 import AndroidService from './AndroidService';
+import mockSendMessage from './AndroidService/sendMessage';
 
 const mockOnClientsConnected = jest.fn();
 const mockOnMessageReceived = jest.fn();
@@ -138,7 +139,9 @@ describe('AndroidService', () => {
         await createService();
         await clientsConnected(clientId);
 
-        expect(mockPermissionController.requestPermissions).not.toHaveBeenCalled();
+        expect(
+          mockPermissionController.requestPermissions,
+        ).not.toHaveBeenCalled();
         expect(mockAddDappConnection).not.toHaveBeenCalled();
         expect(mockBackgroundBridge).not.toHaveBeenCalled();
       },
@@ -156,6 +159,10 @@ describe('AndroidService', () => {
 
       expect(mockPermissionController.requestPermissions).toHaveBeenCalled();
       expect(mockAddDappConnection).not.toHaveBeenCalled();
+      expect(store.dispatch).not.toHaveBeenCalled();
+      expect(sdkState.dappConnections[VALID_ID]).toEqual(
+        expect.objectContaining({ originatorInfo }),
+      );
 
       approve();
       await flush();
@@ -243,13 +250,36 @@ describe('AndroidService', () => {
   });
 
   describe('message', () => {
+    it('answers an unknown client with an error instead of prompting', async () => {
+      const service = await createService();
+      await messageReceived(VALID_ID);
+
+      expect(
+        mockPermissionController.requestPermissions,
+      ).not.toHaveBeenCalled();
+      expect(mockBackgroundBridge).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        service,
+        expect.objectContaining({
+          data: expect.objectContaining({
+            id: '1',
+            error: expect.objectContaining({ code: 4100 }),
+          }),
+        }),
+        undefined,
+      );
+      expect(service.connections[VALID_ID]).toBeUndefined();
+    });
+
     it.each(['app.acmeswap.example', 'MetaMask Mobile'])(
       'drops messages for non-UUID client id %s',
       async (id) => {
         const service = await createService();
         await messageReceived(id);
 
-        expect(mockPermissionController.requestPermissions).not.toHaveBeenCalled();
+        expect(
+          mockPermissionController.requestPermissions,
+        ).not.toHaveBeenCalled();
         expect(mockBackgroundBridge).not.toHaveBeenCalled();
         expect(mockBridgeOnMessage).not.toHaveBeenCalled();
         expect(service.connections[id]).toBeUndefined();

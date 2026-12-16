@@ -183,6 +183,17 @@ export default class AndroidService extends EventEmitter2 {
               `AndroidService::clients_connected - new client ${clientInfo.clientId}}`,
               this.connections,
             );
+            // In-memory only (not persisted) so the approval screen can show and scan the dapp URL.
+            SDKConnect.getInstance().state.dappConnections[
+              clientInfo.clientId
+            ] = {
+              id: clientInfo.clientId,
+              lastAuthorized: Date.now(),
+              origin: AppConstants.MM_SDK.ANDROID_SDK,
+              originatorInfo: clientInfo.originatorInfo,
+              otherPublicKey: '',
+              validUntil: Date.now() + DEFAULT_SESSION_TIMEOUT_MS,
+            };
             // Ask for account permissions
             await this.checkPermission({
               originatorInfo: clientInfo.originatorInfo,
@@ -361,6 +372,28 @@ export default class AndroidService extends EventEmitter2 {
             `sessionId=${sessionId} data.id=${data.id}`,
           );
 
+          if (!this.connections[sessionId]?.originatorInfo) {
+            // Unknown or forgotten client: it must reconnect through clients_connected.
+            this.forgetClient(sessionId);
+            this.sendMessage({
+              data: {
+                id: data.id,
+                jsonrpc: '2.0',
+                error: {
+                  code: 4100,
+                  message: 'Unknown client, reconnect required',
+                },
+              },
+              name: 'metamask-provider',
+            }).catch((err) => {
+              Logger.log(
+                err,
+                `AndroidService::onMessageReceived error sending unknown client error`,
+              );
+            });
+            return;
+          }
+
           try {
             // Ask users permissions again - it probably means the channel was removed
             await this.checkPermission({
@@ -369,10 +402,7 @@ export default class AndroidService extends EventEmitter2 {
             });
 
             // Create new bridge
-            this.setupBridge({
-              ...this.connections[sessionId],
-              clientId: sessionId,
-            });
+            this.setupBridge(this.connections[sessionId]);
             bridge = this.bridgeByClientId[sessionId];
           } catch (err) {
             Logger.log(
