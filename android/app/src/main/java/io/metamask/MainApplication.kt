@@ -1,6 +1,7 @@
 package io.metamask
 
 import android.app.Application
+import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
@@ -85,10 +86,12 @@ class MainApplication : Application(), ShareApplication, ReactApplication {
     }
 
     companion object {
-        // Sent by Fire OS to @react-native-community/netinfo's AmazonFireDeviceConnectivityPoller.
         private val CROSS_APP_BROADCAST_ACTIONS = setOf(
+            // Sent by Fire OS to @react-native-community/netinfo's AmazonFireDeviceConnectivityPoller.
             "com.amazon.tv.networkmonitor.INTERNET_UP",
             "com.amazon.tv.networkmonitor.INTERNET_DOWN",
+            // Protected broadcast sent by the Bluetooth app (own UID) to RxAndroidBle for Ledger.
+            BluetoothAdapter.ACTION_STATE_CHANGED,
         )
         private val IN_APP_BROADCAST_ACTIONS = setOf("local.client", "local.service")
     }
