@@ -159,7 +159,6 @@
     "**/get-uri/basic-ftp": "^6.2.4",
     "fast-xml-parser": "^5.12.1",
     "**/json-schema-faker/jsonpath-plus": "^10.3.0",
-    "tar": "^8.0.2",
     "socks": "^2.8.11",
     "@lavamoat/git-safe-dependencies/glob/minimatch": "^11.0.8",
     "babel-plugin-module-resolver/glob/minimatch": "^11.0.8",

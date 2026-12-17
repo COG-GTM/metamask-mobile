@@ -33,7 +33,6 @@
     }
   },
   "resolutions": {
-    "tar": "^8.0.2",
     "**/@actions/http-client/undici": "^6.29.1",
     "glob": "^14.0.6",
     "socks": "^2.8.11"
