@@ -19,5 +19,9 @@
     "allowScripts": {
       "@lavamoat/preinstall-always-fail": false
     }
+  },
+  "resolutions": {
+    "tar": "^8.0.2",
+    "socks": "^2.8.11"
   }
 }
