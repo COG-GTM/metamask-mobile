@@ -122,7 +122,14 @@ const useAddressBalance = (
             )} ${symbol}`;
             setAddressBalance(fromAccBalance);
           } catch (exp) {
-            console.error(`Error in trying to fetch token balance - ${exp}`);
+            // RPC errors can embed the provider URL, which carries API keys
+            const redactedError = String(exp).replace(
+              /https?:\/\/\S+/gi,
+              '[REDACTED_URL]',
+            );
+            console.error(
+              `Error in trying to fetch token balance - ${redactedError}`,
+            );
           }
         })();
       }
