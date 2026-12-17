@@ -1,7 +1,7 @@
 import React from 'react';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
-import { renderHook } from '@testing-library/react-native';
+import { renderHook, waitFor } from '@testing-library/react-native';
 
 import Engine from '../../../core/Engine';
 import { Asset } from './useAddressBalance.types';
@@ -126,6 +126,29 @@ describe('useAddressBalance', () => {
       wrapper: Wrapper,
     });
     expect(mockGetERC20BalanceOf).toBeCalledTimes(1);
+  });
+
+  it('should not log RPC credentials from token balance fetch errors', async () => {
+    const consoleErrorSpy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const rpcUrl = 'https://mainnet.example.io/v3/fake-project-key';
+    (mockGetERC20BalanceOf as jest.Mock).mockRejectedValueOnce(
+      new Error(`request to ${rpcUrl} failed: 404 /v3/fake-project-key`),
+    );
+    const asset = {
+      address: '0x326836cc6cd09B5aa59B81A7F72F25FcC0136b95',
+      symbol: 'TST',
+      decimals: 4,
+    };
+    renderHook(() => useAddressBalance(asset, MOCK_ADDRESS_2), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(consoleErrorSpy).toHaveBeenCalled());
+    const logged = consoleErrorSpy.mock.calls.flat().join(' ');
+    expect(logged).not.toContain('fake-project-key');
+    expect(logged).toContain('Error in trying to fetch token balance - Error');
+    consoleErrorSpy.mockRestore();
   });
 
   it('should render balance if asset is undefined', () => {
