@@ -128,13 +128,13 @@ describe('useAddressBalance', () => {
     expect(mockGetERC20BalanceOf).toBeCalledTimes(1);
   });
 
-  it('should redact RPC URLs from token balance fetch errors', async () => {
+  it('should not log RPC credentials from token balance fetch errors', async () => {
     const consoleErrorSpy = jest
       .spyOn(console, 'error')
       .mockImplementation(() => undefined);
     const rpcUrl = 'https://mainnet.example.io/v3/fake-project-key';
     (mockGetERC20BalanceOf as jest.Mock).mockRejectedValueOnce(
-      new Error(`request to ${rpcUrl} failed`),
+      new Error(`request to ${rpcUrl} failed: 404 /v3/fake-project-key`),
     );
     const asset = {
       address: '0x326836cc6cd09B5aa59B81A7F72F25FcC0136b95',
@@ -147,7 +147,7 @@ describe('useAddressBalance', () => {
     await waitFor(() => expect(consoleErrorSpy).toHaveBeenCalled());
     const logged = consoleErrorSpy.mock.calls.flat().join(' ');
     expect(logged).not.toContain('fake-project-key');
-    expect(logged).toContain('[REDACTED_URL]');
+    expect(logged).toContain('Error in trying to fetch token balance - Error');
     consoleErrorSpy.mockRestore();
   });
 
