@@ -19,5 +19,8 @@
     "allowScripts": {
       "@lavamoat/preinstall-always-fail": false
     }
+  },
+  "resolutions": {
+    "socks": "^2.8.11"
   }
 }
