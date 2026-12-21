@@ -1,16 +1,11 @@
 /* eslint-disable dot-notation */
-import {
-  UserFeedback,
-  captureUserFeedback,
-  getClient,
-} from '@sentry/react-native';
+import { UserFeedback, captureUserFeedback } from '@sentry/react-native';
 import {
   deriveSentryEnvironment,
   excludeEvents,
   captureSentryFeedback,
   maskObject,
   sentryStateMask,
-  setSentryEnabled,
   AllProperties,
 } from './utils';
 import { DeepPartial } from '../test/renderWithProvider';
@@ -21,7 +16,6 @@ import { EthScope } from '@metamask/keyring-api';
 jest.mock('@sentry/react-native', () => ({
   ...jest.requireActual('@sentry/react-native'),
   captureUserFeedback: jest.fn(),
-  getClient: jest.fn(),
 }));
 const mockedCaptureUserFeedback = jest.mocked(captureUserFeedback);
 
@@ -736,30 +730,5 @@ describe('captureSentryFeedback', () => {
         exampleObj: 'object',
       },
     });
-  });
-});
-
-describe('setSentryEnabled', () => {
-  it('updates enabled option on the active Sentry client', () => {
-    const options = { enabled: true };
-    const mockedGetClient = jest.mocked(getClient);
-    mockedGetClient.mockReturnValue({
-      getOptions: () => options,
-    } as unknown as ReturnType<typeof getClient>);
-
-    setSentryEnabled(false);
-    expect(options.enabled).toBe(false);
-
-    setSentryEnabled(true);
-    expect(options.enabled).toBe(true);
-    mockedGetClient.mockReset();
-  });
-
-  it('does not throw when no Sentry client is initialized', () => {
-    const mockedGetClient = jest.mocked(getClient);
-    mockedGetClient.mockReturnValue(undefined);
-
-    expect(() => setSentryEnabled(false)).not.toThrow();
-    mockedGetClient.mockReset();
   });
 });

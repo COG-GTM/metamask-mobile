@@ -1,4 +1,4 @@
-import { getClient } from '@sentry/react-native';
+import { close, getClient } from '@sentry/react-native';
 import MetaMetrics from './MetaMetrics';
 import StorageWrapper from '../../store/storage-wrapper';
 import {
@@ -26,6 +26,7 @@ const mockClear = jest.fn();
 
 
 jest.mock('@sentry/react-native', () => ({
+  close: jest.fn(),
   getClient: jest.fn(),
   addBreadcrumb: jest.fn(),
   captureException: jest.fn(),
@@ -151,20 +152,25 @@ describe('MetaMetrics', () => {
       expect(metaMetrics.isEnabled()).toBeFalsy();
     });
 
-    it('synchronizes Sentry client enabled state when toggling metrics', async () => {
+    it('disables and closes Sentry when opting out of metrics', async () => {
       const sentryOptions = { enabled: true };
       const mockedGetClient = jest.mocked(getClient);
+      const mockedClose = jest.mocked(close);
       mockedGetClient.mockReturnValue({
         getOptions: () => sentryOptions,
       } as unknown as ReturnType<typeof getClient>);
+      mockedClose.mockResolvedValue(undefined);
 
       const metaMetrics = TestMetaMetrics.getInstance();
       await metaMetrics.enable(false);
       expect(sentryOptions.enabled).toBe(false);
+      expect(mockedClose).toHaveBeenCalledTimes(1);
 
       await metaMetrics.enable(true);
-      expect(sentryOptions.enabled).toBe(true);
+      expect(sentryOptions.enabled).toBe(false);
+      expect(mockedClose).toHaveBeenCalledTimes(1);
       mockedGetClient.mockReset();
+      mockedClose.mockReset();
     });
 
     it('does not track event when disabled', async () => {

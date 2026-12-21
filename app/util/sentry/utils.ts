@@ -634,12 +634,5 @@ export function setupSentry() {
   init();
 }
 
-export function setSentryEnabled(enabled: boolean): void {
-  const client = Sentry.getClient?.();
-  if (client) {
-    client.getOptions().enabled = enabled;
-  }
-}
-
 // eslint-disable-next-line no-empty-function
 export function deleteSentryData() {}

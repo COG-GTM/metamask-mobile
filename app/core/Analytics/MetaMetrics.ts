@@ -4,7 +4,7 @@ import {
   JsonMap,
   UserTraits,
 } from '@segment/analytics-react-native';
-import { getClient } from '@sentry/react-native';
+import { close, getClient } from '@sentry/react-native';
 import axios, { AxiosHeaderValue } from 'axios';
 import StorageWrapper from '../../store/storage-wrapper';
 import Logger from '../../util/Logger';
@@ -593,9 +593,16 @@ class MetaMetrics implements IMetaMetrics {
   enable = async (enable = true): Promise<void> => {
     this.enabled = enable;
     await this.#storeMetricsOptInPreference(this.enabled);
-    const sentryClient = getClient?.();
-    if (sentryClient) {
-      sentryClient.getOptions().enabled = this.enabled;
+    if (!this.enabled) {
+      const sentryClient = getClient?.();
+      if (sentryClient) {
+        sentryClient.getOptions().enabled = false;
+      }
+      try {
+        await close?.();
+      } catch {
+        // Ignore Sentry close failures so opt-out completes
+      }
     }
   };
 
