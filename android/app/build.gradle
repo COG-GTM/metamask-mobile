@@ -100,7 +100,7 @@ sentry {
     // you don't need to do it manually.
     // This option has an effect only when [uploadNativeSymbols] is enabled.
     // Default is disabled.
-    includeNativeSources = true
+    includeNativeSources = false
 
     // `@sentry/react-native` ships with compatible `sentry-android`
     // This option would install the latest version that ships with the SDK or SAGP (Sentry Android Gradle Plugin)
