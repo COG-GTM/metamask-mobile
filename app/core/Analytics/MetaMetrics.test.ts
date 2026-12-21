@@ -1,3 +1,4 @@
+import { getClient } from '@sentry/react-native';
 import MetaMetrics from './MetaMetrics';
 import StorageWrapper from '../../store/storage-wrapper';
 import {
@@ -23,6 +24,13 @@ const mockGet = jest.fn();
 const mockSet = jest.fn();
 const mockClear = jest.fn();
 
+
+jest.mock('@sentry/react-native', () => ({
+  getClient: jest.fn(),
+  addBreadcrumb: jest.fn(),
+  captureException: jest.fn(),
+  withScope: jest.fn(),
+}));
 
 jest.mock('axios');
 
@@ -141,6 +149,22 @@ describe('MetaMetrics', () => {
         DENIED,
       );
       expect(metaMetrics.isEnabled()).toBeFalsy();
+    });
+
+    it('synchronizes Sentry client enabled state when toggling metrics', async () => {
+      const sentryOptions = { enabled: true };
+      const mockedGetClient = jest.mocked(getClient);
+      mockedGetClient.mockReturnValue({
+        getOptions: () => sentryOptions,
+      } as unknown as ReturnType<typeof getClient>);
+
+      const metaMetrics = TestMetaMetrics.getInstance();
+      await metaMetrics.enable(false);
+      expect(sentryOptions.enabled).toBe(false);
+
+      await metaMetrics.enable(true);
+      expect(sentryOptions.enabled).toBe(true);
+      mockedGetClient.mockReset();
     });
 
     it('does not track event when disabled', async () => {
