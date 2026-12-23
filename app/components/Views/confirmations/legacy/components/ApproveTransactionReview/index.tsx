@@ -20,7 +20,7 @@ import type { RootState } from '../../../../../../reducers';
 import type { IWithMetricsAwarenessProps } from '../../../../../hooks/useMetrics/withMetricsAwareness.types';
 import type { IQRState } from '../../../../../UI/QRHardware/types';
 import type { Theme } from '../../../../../../util/theme/models';
-import { getHost } from '../../../../../../util/browser';
+import { getHost, prefixUrlWithProtocol } from '../../../../../../util/browser';
 import {
   getAddressAccountType,
   getTokenDetails,
@@ -804,6 +804,9 @@ class ApproveTransactionReview extends PureComponent<
       isGasEstimateStatusIn,
     } = this.props;
 
+    const sdkConnection = SDKConnect.getInstance().getConnection({
+      channelId: origin,
+    });
     const styles = this.getStyles();
     const isTestNetwork = isTestNet(chainId);
 
@@ -861,10 +864,10 @@ class ApproveTransactionReview extends PureComponent<
               dontWatchAsset
               origin={origin}
               sdkDappMetadata={
-                this.sdkConnection?.originatorInfo
+                sdkConnection?.originatorInfo
                   ? {
-                      url: this.sdkConnection.originatorInfo.url,
-                      icon: this.sdkConnection.originatorInfo.icon as string,
+                      url: sdkConnection.originatorInfo.url,
+                      icon: sdkConnection.originatorInfo.icon as string,
                     }
                   : undefined
               }
@@ -1289,6 +1292,9 @@ class ApproveTransactionReview extends PureComponent<
       transaction: { origin, from },
       QRState,
     } = this.props;
+    const sdkConnection = SDKConnect.getInstance().getConnection({
+      channelId: origin,
+    });
     const styles = this.getStyles();
     return (
       <View style={styles.actionViewQRObject}>
@@ -1297,7 +1303,9 @@ class ApproveTransactionReview extends PureComponent<
             origin,
             spenderAddress,
             title: host,
-            url: this.sdkConnection?.originatorInfo?.url ?? origin,
+            url:
+              sdkConnection?.originatorInfo?.url ??
+              (origin && prefixUrlWithProtocol(origin)),
           }}
         />
         <QRSigningDetails
