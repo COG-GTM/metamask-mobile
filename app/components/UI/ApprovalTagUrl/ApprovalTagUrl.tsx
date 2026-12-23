@@ -24,13 +24,11 @@ interface ApprovalTagUrlProps {
     url: string;
     icon: string;
   };
-  url: string;
 }
 
 const ApprovalTagUrl = ({
   from,
   origin,
-  url,
   sdkDappMetadata,
   currentEnsName,
 }: ApprovalTagUrlProps) => {
@@ -56,8 +54,8 @@ const ApprovalTagUrl = ({
       title = prefixUrlWithProtocol(currentEnsName);
     } else if (origin && isOriginDeepLink) {
       title = prefixUrlWithProtocol(origin);
-    } else if (url) {
-      title = prefixUrlWithProtocol(getHost(url));
+    } else if (sdkDappMetadata?.url) {
+      title = prefixUrlWithProtocol(getHost(sdkDappMetadata.url));
     } else if (origin) {
       title = prefixUrlWithProtocol(getHost(origin));
     } else {
@@ -65,7 +63,7 @@ const ApprovalTagUrl = ({
     }
 
     return title;
-  }, [currentEnsName, origin, url, isOriginDeepLink]);
+  }, [currentEnsName, origin, sdkDappMetadata?.url, isOriginDeepLink]);
 
   const faviconSource = useFavicon(origin as string) as
     | { uri: string }

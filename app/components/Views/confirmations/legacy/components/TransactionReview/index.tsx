@@ -35,6 +35,7 @@ import { fontStyles } from '../../../../../../styles/common';
 import Logger from '../../../../../../util/Logger';
 import { safeToChecksumAddress } from '../../../../../../util/address';
 import { getBlockaidMetricsParams } from '../../../../../../util/blockaid';
+import { prefixUrlWithProtocol } from '../../../../../../util/browser';
 import Device from '../../../../../../util/device';
 import { isMultiLayerFeeNetwork } from '../../../../../../util/networks';
 import { fetchEstimatedMultiLayerL1Fee } from '../../../../../../util/networks/engineNetworkUtils';
@@ -499,20 +500,18 @@ class TransactionReview extends PureComponent<
 
     const currentConnection = sdkConnections[channelIdOrHostname ?? ''];
 
-    let url = '';
-    if (currentConnection) {
-      url = (currentConnection.originatorInfo as { url: string }).url;
-    } else {
-      url = this.getUrlFromBrowser() as string;
-    }
-
     const styles = this.getStyles();
 
     const originatorInfo = currentConnection?.originatorInfo;
-    const sdkDappMetadata = {
-      url: originatorInfo?.url ?? strings('sdk.unknown'),
-      icon: originatorInfo?.icon,
-    };
+    const sdkDappMetadata = currentConnection
+      ? {
+          url: originatorInfo?.url ?? strings('sdk.unknown'),
+          icon: originatorInfo?.icon as string,
+        }
+      : undefined;
+    const requesterUrl = currentConnection
+      ? originatorInfo?.url
+      : origin && prefixUrlWithProtocol(origin);
 
     return (
       <>
@@ -544,10 +543,7 @@ class TransactionReview extends PureComponent<
                       currentEnsName={ensRecipient}
                       from={from}
                       origin={origin}
-                      sdkDappMetadata={
-                        sdkDappMetadata as { url: string; icon: string }
-                      }
-                      url={url}
+                      sdkDappMetadata={sdkDappMetadata}
                     />
                     <View style={styles.blockaidBannerContainer}>
                       <TransactionBlockaidBanner
@@ -607,7 +603,7 @@ class TransactionReview extends PureComponent<
                         onCancelPress={this.props.onCancel}
                         gasEstimateType={gasEstimateType}
                         EIP1559GasData={EIP1559GasData}
-                        origin={dappSuggestedGas ? url : null}
+                        origin={dappSuggestedGas ? requesterUrl : null}
                         gasSelected={gasSelected}
                         originWarning={dappSuggestedGasWarning}
                         onUpdatingValuesStart={onUpdatingValuesStart}

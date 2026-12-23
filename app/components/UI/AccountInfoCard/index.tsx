@@ -172,7 +172,6 @@ class AccountInfoCard extends PureComponent<AccountInfoCardProps> {
     return operation === 'signing' && transaction !== undefined ? (
       <ApproveTransactionHeader
         origin={actualOriginUrl}
-        url={actualOriginUrl}
         from={rawFromAddress}
         sdkDappMetadata={sdkDappMetadata}
       />

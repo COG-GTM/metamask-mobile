@@ -39,7 +39,6 @@ import {
 import {
   getTicker,
   getNormalizedTxState,
-  getActiveTabUrl,
   getMethodData,
   decodeApproveData,
   generateTxWithNewTokenAllowance,
@@ -782,7 +781,6 @@ class ApproveTransactionReview extends PureComponent<
     const {
       primaryCurrency,
       gasError,
-      activeTabUrl,
       transaction: { origin, from, to, id: transactionId },
       chainId,
       over,
@@ -862,7 +860,14 @@ class ApproveTransactionReview extends PureComponent<
             <ApproveTransactionHeader
               dontWatchAsset
               origin={origin}
-              url={activeTabUrl as string}
+              sdkDappMetadata={
+                this.sdkConnection?.originatorInfo
+                  ? {
+                      url: this.sdkConnection.originatorInfo.url,
+                      icon: this.sdkConnection.originatorInfo.icon as string,
+                    }
+                  : undefined
+              }
               from={from}
               asset={{
                 address: to,
@@ -1281,7 +1286,6 @@ class ApproveTransactionReview extends PureComponent<
   renderQRDetails() {
     const { host, spenderAddress } = this.state;
     const {
-      activeTabUrl,
       transaction: { origin, from },
       QRState,
     } = this.props;
@@ -1293,7 +1297,7 @@ class ApproveTransactionReview extends PureComponent<
             origin,
             spenderAddress,
             title: host,
-            url: activeTabUrl as string,
+            url: this.sdkConnection?.originatorInfo?.url ?? origin,
           }}
         />
         <QRSigningDetails
@@ -1343,7 +1347,6 @@ const mapStateToProps = (state: RootState) => {
     providerType: selectProviderTypeByChainId(state, chainId),
     providerRpcTarget: selectRpcUrlByChainId(state, chainId),
     primaryCurrency: state.settings.primaryCurrency,
-    activeTabUrl: getActiveTabUrl(state),
     chainId,
     tokenList: selectTokenList(state),
     isNativeTokenBuySupported: isNetworkRampNativeTokenSupported(

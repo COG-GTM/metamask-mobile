@@ -25,7 +25,6 @@ describe('ApprovalTagUrl', () => {
       <ApprovalTagUrl
         from={ADDRESS_MOCK}
         origin={DOMAIN_MOCK}
-        url={`https://${DOMAIN_MOCK}/test-dapp/mock-url-query`}
         sdkDappMetadata={{ url: '', icon: '' }}
       />,
       { state: mockInitialState },
@@ -40,7 +39,6 @@ describe('ApprovalTagUrl', () => {
       <ApprovalTagUrl
         from={ADDRESS_MOCK}
         origin={INTERNAL_ORIGINS[0]}
-        url={`https://${INTERNAL_ORIGINS[0]}`}
         sdkDappMetadata={{ url: '', icon: '' }}
       />,
       { state: mockInitialState },
@@ -54,7 +52,6 @@ describe('ApprovalTagUrl', () => {
       <ApprovalTagUrl
         from={ADDRESS_MOCK}
         origin={DOMAIN_MOCK}
-        url=""
         sdkDappMetadata={{ url: '', icon: '' }}
       />,
       { state: mockInitialState },
@@ -62,5 +59,33 @@ describe('ApprovalTagUrl', () => {
 
     expect(toJSON()).toMatchSnapshot();
     expect(getByTestId(APPROVAL_TAG_URL_ORIGIN_PILL)).toBeDefined();
+  });
+
+  it('labels the request with the transaction origin, not a browser tab url', () => {
+    const spoofedTabUrl = { url: 'https://trusted-exchange.example' };
+    const { getByText, queryByText } = renderWithProvider(
+      <ApprovalTagUrl
+        from={ADDRESS_MOCK}
+        origin="evil.example"
+        {...(spoofedTabUrl as object)}
+      />,
+      { state: mockInitialState },
+    );
+
+    expect(getByText('https://evil.example')).toBeDefined();
+    expect(queryByText('https://trusted-exchange.example')).toBeNull();
+  });
+
+  it('labels SDK requests with the dapp metadata bound to the origin', () => {
+    const { getByText } = renderWithProvider(
+      <ApprovalTagUrl
+        from={ADDRESS_MOCK}
+        origin="b3f5e4c2-sdk-channel-id"
+        sdkDappMetadata={{ url: 'https://sdk-dapp.example', icon: '' }}
+      />,
+      { state: mockInitialState },
+    );
+
+    expect(getByText('https://sdk-dapp.example')).toBeDefined();
   });
 });
