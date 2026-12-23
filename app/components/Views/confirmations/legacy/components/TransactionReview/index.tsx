@@ -35,7 +35,7 @@ import { fontStyles } from '../../../../../../styles/common';
 import Logger from '../../../../../../util/Logger';
 import { safeToChecksumAddress } from '../../../../../../util/address';
 import { getBlockaidMetricsParams } from '../../../../../../util/blockaid';
-import { prefixUrlWithProtocol } from '../../../../../../util/browser';
+import { getHost, prefixUrlWithProtocol } from '../../../../../../util/browser';
 import { WALLET_CONNECT_ORIGIN } from '../../../../../../util/walletconnect';
 import Device from '../../../../../../util/device';
 import { isMultiLayerFeeNetwork } from '../../../../../../util/networks';
@@ -52,6 +52,7 @@ import { ThemeContext, mockTheme } from '../../../../../../util/theme';
 import type { Colors, Theme } from '../../../../../../util/theme/models';
 import {
   decodeTransferData,
+  getActiveTabUrl,
   getNormalizedTxState,
   getTicker,
   getTransactionReviewActionKey,
@@ -435,13 +436,9 @@ class TransactionReview extends PureComponent<
     });
     if (connection) return connection.originatorInfo?.url;
     if (!origin) return undefined;
-    try {
-      return new URL(
-        prefixUrlWithProtocol(origin.replace(WALLET_CONNECT_ORIGIN, '')),
-      ).href;
-    } catch {
-      return undefined;
-    }
+    const { activeTabUrl } = this.props;
+    if (activeTabUrl && getHost(activeTabUrl) === origin) return activeTabUrl;
+    return origin.replace(WALLET_CONNECT_ORIGIN, '');
   }
 
   getConfirmButtonState() {
@@ -516,6 +513,13 @@ class TransactionReview extends PureComponent<
         }
       : undefined;
     const requesterUrl = this.getRequesterUrl();
+    let requesterHref: string | undefined;
+    try {
+      requesterHref =
+        requesterUrl && new URL(prefixUrlWithProtocol(requesterUrl)).href;
+    } catch {
+      requesterHref = undefined;
+    }
 
     return (
       <>
@@ -607,7 +611,7 @@ class TransactionReview extends PureComponent<
                         onCancelPress={this.props.onCancel}
                         gasEstimateType={gasEstimateType}
                         EIP1559GasData={EIP1559GasData}
-                        origin={dappSuggestedGas ? requesterUrl : null}
+                        origin={dappSuggestedGas ? requesterHref : null}
                         gasSelected={gasSelected}
                         originWarning={dappSuggestedGasWarning}
                         onUpdatingValuesStart={onUpdatingValuesStart}
@@ -692,6 +696,7 @@ const mapStateToProps = (state: RootState) => {
     chainId,
     showHexData: state.settings.showHexData,
     transaction,
+    activeTabUrl: getActiveTabUrl(state) as string | undefined,
     primaryCurrency: state.settings.primaryCurrency,
     tokenList: selectTokenList(state),
     shouldUseSmartTransaction: selectShouldUseSmartTransaction(state, chainId),

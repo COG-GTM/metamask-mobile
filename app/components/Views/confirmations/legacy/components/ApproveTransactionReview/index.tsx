@@ -20,7 +20,7 @@ import type { RootState } from '../../../../../../reducers';
 import type { IWithMetricsAwarenessProps } from '../../../../../hooks/useMetrics/withMetricsAwareness.types';
 import type { IQRState } from '../../../../../UI/QRHardware/types';
 import type { Theme } from '../../../../../../util/theme/models';
-import { getHost, prefixUrlWithProtocol } from '../../../../../../util/browser';
+import { getHost } from '../../../../../../util/browser';
 import {
   getAddressAccountType,
   getTokenDetails,
@@ -46,6 +46,7 @@ import {
   generateApprovalData,
   isNFTTokenStandard,
   TOKEN_METHOD_SET_APPROVAL_FOR_ALL,
+  getActiveTabUrl,
 } from '../../../../../../util/transactions';
 import Avatar, {
   AvatarSize,
@@ -178,6 +179,7 @@ interface ApproveTransactionReviewOwnProps {
   nicknameExists?: boolean;
   isSigningQRObject?: boolean;
   QRState?: IQRState;
+  activeTabUrl?: string;
   gasSelected?: string;
   updateTransactionState?: (gas: unknown) => void;
   legacyGasObject?: Record<string, unknown>;
@@ -1291,6 +1293,7 @@ class ApproveTransactionReview extends PureComponent<
     const {
       transaction: { origin, from },
       QRState,
+      activeTabUrl,
     } = this.props;
     const sdkConnection = SDKConnect.getInstance().getConnection({
       channelId: origin,
@@ -1305,7 +1308,9 @@ class ApproveTransactionReview extends PureComponent<
             title: host,
             url:
               sdkConnection?.originatorInfo?.url ??
-              (origin && prefixUrlWithProtocol(origin)),
+              (activeTabUrl && getHost(activeTabUrl) === origin
+                ? activeTabUrl
+                : origin),
           }}
         />
         <QRSigningDetails
@@ -1350,6 +1355,7 @@ const mapStateToProps = (state: RootState) => {
     ticker: selectNativeCurrencyByChainId(state, chainId),
     networkConfigurations: selectEvmNetworkConfigurationsByChainId(state),
     transaction: getNormalizedTxState(state),
+    activeTabUrl: getActiveTabUrl(state) as string | undefined,
     tokensLength: selectTokensLength(state),
     accountsLength: selectAccountsLength(state),
     providerType: selectProviderTypeByChainId(state, chainId),
