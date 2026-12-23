@@ -36,6 +36,7 @@ import Logger from '../../../../../../util/Logger';
 import { safeToChecksumAddress } from '../../../../../../util/address';
 import { getBlockaidMetricsParams } from '../../../../../../util/blockaid';
 import { prefixUrlWithProtocol } from '../../../../../../util/browser';
+import { WALLET_CONNECT_ORIGIN } from '../../../../../../util/walletconnect';
 import Device from '../../../../../../util/device';
 import { isMultiLayerFeeNetwork } from '../../../../../../util/networks';
 import { fetchEstimatedMultiLayerL1Fee } from '../../../../../../util/networks/engineNetworkUtils';
@@ -427,15 +428,20 @@ class TransactionReview extends PureComponent<
     this.setState({ dataVisible: true });
   };
 
-  getUrlFromBrowser() {
-    const { browser } = this.props;
-    let url: string | undefined;
-    browser.tabs.forEach((tab: { id: unknown; url: string }) => {
-      if (tab.id === browser.activeTab) {
-        url = tab.url;
-      }
+  getRequesterUrl() {
+    const { origin } = this.props.transaction;
+    const connection = SDKConnect.getInstance().getConnection({
+      channelId: origin ?? '',
     });
-    return url;
+    if (connection) return connection.originatorInfo?.url;
+    if (!origin) return undefined;
+    try {
+      return new URL(
+        prefixUrlWithProtocol(origin.replace(WALLET_CONNECT_ORIGIN, '')),
+      ).href;
+    } catch {
+      return undefined;
+    }
   }
 
   getConfirmButtonState() {
@@ -496,9 +502,9 @@ class TransactionReview extends PureComponent<
       `TransactionReview render channelIdOrHostname=${channelIdOrHostname}`,
     );
 
-    const sdkConnections = SDKConnect.getInstance().getConnections();
-
-    const currentConnection = sdkConnections[channelIdOrHostname ?? ''];
+    const currentConnection = SDKConnect.getInstance().getConnection({
+      channelId: channelIdOrHostname ?? '',
+    });
 
     const styles = this.getStyles();
 
@@ -509,9 +515,7 @@ class TransactionReview extends PureComponent<
           icon: originatorInfo?.icon as string,
         }
       : undefined;
-    const requesterUrl = currentConnection
-      ? originatorInfo?.url
-      : origin && prefixUrlWithProtocol(origin);
+    const requesterUrl = this.getRequesterUrl();
 
     return (
       <>
@@ -638,7 +642,7 @@ class TransactionReview extends PureComponent<
   };
 
   renderQRDetails() {
-    const currentPageInformation = { url: this.getUrlFromBrowser() };
+    const currentPageInformation = { url: this.getRequesterUrl() };
     const {
       QRState,
       transaction: { from },
@@ -688,7 +692,6 @@ const mapStateToProps = (state: RootState) => {
     chainId,
     showHexData: state.settings.showHexData,
     transaction,
-    browser: state.browser,
     primaryCurrency: state.settings.primaryCurrency,
     tokenList: selectTokenList(state),
     shouldUseSmartTransaction: selectShouldUseSmartTransaction(state, chainId),
