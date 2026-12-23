@@ -1,8 +1,8 @@
-/* eslint-disable import/no-commonjs, import/no-nodejs-modules */
-const path = require('path');
+// eslint-disable-next-line import/no-nodejs-modules
+import path from 'path';
 
-module.exports = {
-  process(_, filename) {
+export default {
+  process(_: unknown, filename: string) {
     const assetFilename = JSON.stringify(path.basename(filename));
 
     return {
