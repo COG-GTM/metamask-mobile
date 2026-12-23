@@ -14,6 +14,17 @@ process.env.LAUNCH_DARKLY_URL =
 
 process.env.MM_SMART_ACCOUNT_UI_ENABLED = 'true';
 
+// Jest loads `transform` modules with plain Node `require`, so register
+// ts-node in this process and in forked workers to load TypeScript transformers.
+const tsNodeRegister = require.resolve('ts-node/register/transpile-only');
+require(tsNodeRegister);
+process.env.NODE_OPTIONS = [
+  process.env.NODE_OPTIONS,
+  `--require ${JSON.stringify(tsNodeRegister)}`,
+]
+  .filter(Boolean)
+  .join(' ');
+
 const config = {
   preset: 'react-native',
   setupFilesAfterEnv: ['<rootDir>/app/util/test/testSetup.tsx'],
@@ -24,7 +35,7 @@ const config = {
   transform: {
     '^.+\\.[jt]sx?$': ['babel-jest', { configFile: './babel.config.tests.js' }],
     '^.+\\.(png|jpg|jpeg|gif|webp|svg|mp4)$':
-      '<rootDir>/app/util/test/assetFileTransformer.js',
+      '<rootDir>/app/util/test/assetFileTransformer.ts',
   },
   snapshotSerializers: ['enzyme-to-json/serializer'],
   // This is an environment variable that can be used to execute logic only in development
