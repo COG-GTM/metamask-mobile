@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { cloneDeep } from 'lodash';
 import type { ComponentType } from 'react';
 import ApproveTransactionModalComponent from '.';
@@ -10,6 +10,7 @@ import {
 } from '../../../../../../util/test/renderWithProvider';
 import { SET_APPROVAL_FOR_ALL_SIGNATURE } from '../../../../../../util/transactions';
 import type { RootState } from '../../../../../../reducers';
+import { updateTab } from '../../../../../../actions/browser';
 
 // Rendered with partial props, as in the original JS test
 const ApproveTransactionModal =
@@ -47,6 +48,15 @@ jest.mock('../../../../../../core/Engine', () => {
     context: {
       KeyringController: {
         getOrAddQRKeyring: async () => ({ subscribe: () => ({}) }),
+        state: {
+          keyrings: [
+            {
+              type: 'HD Key Tree',
+              accounts: ['0xc011a73ee8576fb46f5e1c5751ca3b9fe0af2a6f'],
+            },
+          ],
+          keyringsMetadata: [{ id: 'hd-keyring', name: '' }],
+        },
       },
       AssetsContractController: {
         getERC20BalanceOf: jest.fn().mockResolvedValue(0x0186a0),
@@ -255,5 +265,48 @@ describe('ApproveTransactionModal', () => {
       const isDisabled = getByTestId('Confirm').props.disabled;
       expect(isDisabled).toBe(true);
     });
+  });
+
+  it('labels the approval with the transaction origin and ignores the active browser tab url', async () => {
+    (getTokenDetails as jest.Mock).mockReturnValue({ standard: 'ERC20' });
+    const state = cloneDeep(initialState) as unknown as TestState & {
+      browser: { activeTab: number; tabs: { id: number; url: string }[] };
+    };
+    const tabId = state.browser.activeTab;
+    state.browser.tabs = [
+      { id: tabId, url: 'https://trusted-exchange.example/' },
+    ];
+    state.engine.backgroundState.AccountTrackerController.accounts = [];
+    state.transaction = {
+      to: '0xc011a73ee8576fb46f5e1c5751ca3b9fe0af2a6f',
+      from: '0xc011a73ee8576fb46f5e1c5751ca3b9fe0af2a6f',
+      origin: 'evil.example',
+      chainId: '0x1',
+      txParams: {
+        to: '0xc011a73ee8576fb46f5e1c5751ca3b9fe0af2a6f',
+        from: '0xc011a73ee8576fb46f5e1c5751ca3b9fe0af2a6f',
+        data,
+        origin: 'evil.example',
+      },
+      data,
+    };
+
+    const { findByText, getByText, queryByText, store } = renderScreen(
+      ApproveTransactionModal,
+      { name: 'Approve' },
+      { state: state as unknown as DeepPartial<RootState> },
+    );
+
+    expect(await findByText('https://evil.example')).toBeDefined();
+    expect(queryByText('https://trusted-exchange.example')).toBeNull();
+
+    act(() => {
+      store.dispatch(
+        updateTab(tabId, { url: 'https://another-trusted.example/' }),
+      );
+    });
+
+    expect(getByText('https://evil.example')).toBeDefined();
+    expect(queryByText('https://another-trusted.example')).toBeNull();
   });
 });

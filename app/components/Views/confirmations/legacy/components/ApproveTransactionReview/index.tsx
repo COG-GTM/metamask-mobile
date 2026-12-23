@@ -39,7 +39,6 @@ import {
 import {
   getTicker,
   getNormalizedTxState,
-  getActiveTabUrl,
   getMethodData,
   decodeApproveData,
   generateTxWithNewTokenAllowance,
@@ -47,6 +46,7 @@ import {
   generateApprovalData,
   isNFTTokenStandard,
   TOKEN_METHOD_SET_APPROVAL_FOR_ALL,
+  getActiveTabUrl,
 } from '../../../../../../util/transactions';
 import Avatar, {
   AvatarSize,
@@ -179,6 +179,7 @@ interface ApproveTransactionReviewOwnProps {
   nicknameExists?: boolean;
   isSigningQRObject?: boolean;
   QRState?: IQRState;
+  activeTabUrl?: string;
   gasSelected?: string;
   updateTransactionState?: (gas: unknown) => void;
   legacyGasObject?: Record<string, unknown>;
@@ -782,7 +783,6 @@ class ApproveTransactionReview extends PureComponent<
     const {
       primaryCurrency,
       gasError,
-      activeTabUrl,
       transaction: { origin, from, to, id: transactionId },
       chainId,
       over,
@@ -806,6 +806,9 @@ class ApproveTransactionReview extends PureComponent<
       isGasEstimateStatusIn,
     } = this.props;
 
+    const sdkConnection = SDKConnect.getInstance().getConnection({
+      channelId: origin,
+    });
     const styles = this.getStyles();
     const isTestNetwork = isTestNet(chainId);
 
@@ -862,7 +865,14 @@ class ApproveTransactionReview extends PureComponent<
             <ApproveTransactionHeader
               dontWatchAsset
               origin={origin}
-              url={activeTabUrl as string}
+              sdkDappMetadata={
+                sdkConnection?.originatorInfo
+                  ? {
+                      url: sdkConnection.originatorInfo.url,
+                      icon: sdkConnection.originatorInfo.icon as string,
+                    }
+                  : undefined
+              }
               from={from}
               asset={{
                 address: to,
@@ -1281,10 +1291,13 @@ class ApproveTransactionReview extends PureComponent<
   renderQRDetails() {
     const { host, spenderAddress } = this.state;
     const {
-      activeTabUrl,
       transaction: { origin, from },
       QRState,
+      activeTabUrl,
     } = this.props;
+    const sdkConnection = SDKConnect.getInstance().getConnection({
+      channelId: origin,
+    });
     const styles = this.getStyles();
     return (
       <View style={styles.actionViewQRObject}>
@@ -1293,7 +1306,11 @@ class ApproveTransactionReview extends PureComponent<
             origin,
             spenderAddress,
             title: host,
-            url: activeTabUrl as string,
+            url:
+              sdkConnection?.originatorInfo?.url ??
+              (activeTabUrl && getHost(activeTabUrl) === origin
+                ? activeTabUrl
+                : origin),
           }}
         />
         <QRSigningDetails
@@ -1338,12 +1355,12 @@ const mapStateToProps = (state: RootState) => {
     ticker: selectNativeCurrencyByChainId(state, chainId),
     networkConfigurations: selectEvmNetworkConfigurationsByChainId(state),
     transaction: getNormalizedTxState(state),
+    activeTabUrl: getActiveTabUrl(state) as string | undefined,
     tokensLength: selectTokensLength(state),
     accountsLength: selectAccountsLength(state),
     providerType: selectProviderTypeByChainId(state, chainId),
     providerRpcTarget: selectRpcUrlByChainId(state, chainId),
     primaryCurrency: state.settings.primaryCurrency,
-    activeTabUrl: getActiveTabUrl(state),
     chainId,
     tokenList: selectTokenList(state),
     isNativeTokenBuySupported: isNetworkRampNativeTokenSupported(

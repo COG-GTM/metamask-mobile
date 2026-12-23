@@ -31,7 +31,6 @@ import { INTERNAL_ORIGINS } from '../../../../../../constants/transaction';
 const ApproveTransactionHeader = ({
   from,
   origin,
-  url,
   sdkDappMetadata,
   currentEnsName,
   asset,
@@ -79,7 +78,6 @@ const ApproveTransactionHeader = ({
         <ApprovalTagUrl
           from={from}
           origin={origin}
-          url={url}
           sdkDappMetadata={sdkDappMetadata}
           currentEnsName={currentEnsName}
         />

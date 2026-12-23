@@ -35,6 +35,8 @@ import { fontStyles } from '../../../../../../styles/common';
 import Logger from '../../../../../../util/Logger';
 import { safeToChecksumAddress } from '../../../../../../util/address';
 import { getBlockaidMetricsParams } from '../../../../../../util/blockaid';
+import { getHost, prefixUrlWithProtocol } from '../../../../../../util/browser';
+import { WALLET_CONNECT_ORIGIN } from '../../../../../../util/walletconnect';
 import Device from '../../../../../../util/device';
 import { isMultiLayerFeeNetwork } from '../../../../../../util/networks';
 import { fetchEstimatedMultiLayerL1Fee } from '../../../../../../util/networks/engineNetworkUtils';
@@ -50,6 +52,7 @@ import { ThemeContext, mockTheme } from '../../../../../../util/theme';
 import type { Colors, Theme } from '../../../../../../util/theme/models';
 import {
   decodeTransferData,
+  getActiveTabUrl,
   getNormalizedTxState,
   getTicker,
   getTransactionReviewActionKey,
@@ -426,15 +429,16 @@ class TransactionReview extends PureComponent<
     this.setState({ dataVisible: true });
   };
 
-  getUrlFromBrowser() {
-    const { browser } = this.props;
-    let url: string | undefined;
-    browser.tabs.forEach((tab: { id: unknown; url: string }) => {
-      if (tab.id === browser.activeTab) {
-        url = tab.url;
-      }
+  getRequesterUrl() {
+    const { origin } = this.props.transaction;
+    const connection = SDKConnect.getInstance().getConnection({
+      channelId: origin ?? '',
     });
-    return url;
+    if (connection) return connection.originatorInfo?.url;
+    if (!origin) return undefined;
+    const { activeTabUrl } = this.props;
+    if (activeTabUrl && getHost(activeTabUrl) === origin) return activeTabUrl;
+    return origin.replace(WALLET_CONNECT_ORIGIN, '');
   }
 
   getConfirmButtonState() {
@@ -495,24 +499,27 @@ class TransactionReview extends PureComponent<
       `TransactionReview render channelIdOrHostname=${channelIdOrHostname}`,
     );
 
-    const sdkConnections = SDKConnect.getInstance().getConnections();
-
-    const currentConnection = sdkConnections[channelIdOrHostname ?? ''];
-
-    let url = '';
-    if (currentConnection) {
-      url = (currentConnection.originatorInfo as { url: string }).url;
-    } else {
-      url = this.getUrlFromBrowser() as string;
-    }
+    const currentConnection = SDKConnect.getInstance().getConnection({
+      channelId: channelIdOrHostname ?? '',
+    });
 
     const styles = this.getStyles();
 
     const originatorInfo = currentConnection?.originatorInfo;
-    const sdkDappMetadata = {
-      url: originatorInfo?.url ?? strings('sdk.unknown'),
-      icon: originatorInfo?.icon,
-    };
+    const sdkDappMetadata = currentConnection
+      ? {
+          url: originatorInfo?.url ?? strings('sdk.unknown'),
+          icon: originatorInfo?.icon as string,
+        }
+      : undefined;
+    const requesterUrl = this.getRequesterUrl();
+    let requesterHref: string | undefined;
+    try {
+      requesterHref =
+        requesterUrl && new URL(prefixUrlWithProtocol(requesterUrl)).href;
+    } catch {
+      requesterHref = undefined;
+    }
 
     return (
       <>
@@ -544,10 +551,7 @@ class TransactionReview extends PureComponent<
                       currentEnsName={ensRecipient}
                       from={from}
                       origin={origin}
-                      sdkDappMetadata={
-                        sdkDappMetadata as { url: string; icon: string }
-                      }
-                      url={url}
+                      sdkDappMetadata={sdkDappMetadata}
                     />
                     <View style={styles.blockaidBannerContainer}>
                       <TransactionBlockaidBanner
@@ -607,7 +611,7 @@ class TransactionReview extends PureComponent<
                         onCancelPress={this.props.onCancel}
                         gasEstimateType={gasEstimateType}
                         EIP1559GasData={EIP1559GasData}
-                        origin={dappSuggestedGas ? url : null}
+                        origin={dappSuggestedGas ? requesterHref : null}
                         gasSelected={gasSelected}
                         originWarning={dappSuggestedGasWarning}
                         onUpdatingValuesStart={onUpdatingValuesStart}
@@ -642,18 +646,17 @@ class TransactionReview extends PureComponent<
   };
 
   renderQRDetails() {
-    const currentPageInformation = { url: this.getUrlFromBrowser() };
     const {
       QRState,
-      transaction: { from },
+      transaction: { from, origin },
       onCancel,
       onConfirm,
     } = this.props;
 
+    const currentPageInformation = { origin, url: this.getRequesterUrl() };
     const styles = this.getStyles();
     return (
       <View style={styles.actionViewQRObject}>
-        {/* @ts-expect-error -- only the url is available here, as in the JS implementation */}
         <TransactionHeader currentPageInformation={currentPageInformation} />
         <QRSigningDetails
           QRState={QRState as IQRState}
@@ -692,7 +695,7 @@ const mapStateToProps = (state: RootState) => {
     chainId,
     showHexData: state.settings.showHexData,
     transaction,
-    browser: state.browser,
+    activeTabUrl: getActiveTabUrl(state) as string | undefined,
     primaryCurrency: state.settings.primaryCurrency,
     tokenList: selectTokenList(state),
     shouldUseSmartTransaction: selectShouldUseSmartTransaction(state, chainId),

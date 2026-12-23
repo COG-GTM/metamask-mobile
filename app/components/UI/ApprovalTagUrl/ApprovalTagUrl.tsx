@@ -12,6 +12,7 @@ import { getHost, prefixUrlWithProtocol } from '../../../util/browser';
 import useFavicon from '../../hooks/useFavicon/useFavicon';
 import stylesheet from './ApprovalTagUrl.styles';
 import { INTERNAL_ORIGINS } from '../../../constants/transaction';
+import { WALLET_CONNECT_ORIGIN } from '../../../util/walletconnect';
 
 const { ORIGIN_DEEPLINK, ORIGIN_QR_CODE } = AppConstants.DEEPLINKS;
 export const APPROVAL_TAG_URL_ORIGIN_PILL = 'APPROVAL_TAG_URL_ORIGIN_PILL';
@@ -24,13 +25,11 @@ interface ApprovalTagUrlProps {
     url: string;
     icon: string;
   };
-  url: string;
 }
 
 const ApprovalTagUrl = ({
   from,
   origin,
-  url,
   sdkDappMetadata,
   currentEnsName,
 }: ApprovalTagUrlProps) => {
@@ -56,16 +55,18 @@ const ApprovalTagUrl = ({
       title = prefixUrlWithProtocol(currentEnsName);
     } else if (origin && isOriginDeepLink) {
       title = prefixUrlWithProtocol(origin);
-    } else if (url) {
-      title = prefixUrlWithProtocol(getHost(url));
+    } else if (sdkDappMetadata?.url) {
+      title = prefixUrlWithProtocol(getHost(sdkDappMetadata.url));
     } else if (origin) {
-      title = prefixUrlWithProtocol(getHost(origin));
+      title = prefixUrlWithProtocol(
+        getHost(origin.replace(WALLET_CONNECT_ORIGIN, '')),
+      );
     } else {
       title = '';
     }
 
     return title;
-  }, [currentEnsName, origin, url, isOriginDeepLink]);
+  }, [currentEnsName, origin, sdkDappMetadata?.url, isOriginDeepLink]);
 
   const faviconSource = useFavicon(origin as string) as
     | { uri: string }

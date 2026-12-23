@@ -76,7 +76,6 @@ const mockInitialState: DeepPartial<RootState> = {
 
 const defaultProps = {
   from: '0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272',
-  url: 'http://metamask.github.io',
   asset: {
     address: '0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272',
     symbol: 'RAN',
@@ -97,7 +96,6 @@ describe('ApproveTransactionHeader', () => {
       <ApproveTransactionHeader
         from="0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272"
         origin="http://metamask.github.io"
-        url="http://metamask.github.io"
         asset={{
           address: '0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272',
           symbol: 'ERC',
@@ -114,7 +112,6 @@ describe('ApproveTransactionHeader', () => {
       <ApproveTransactionHeader
         from="0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272"
         origin="http://metamask.github.io"
-        url="http://metamask.github.io"
         asset={{
           address: '0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272',
           symbol: 'ERC',
@@ -131,7 +128,6 @@ describe('ApproveTransactionHeader', () => {
       <ApproveTransactionHeader
         from="0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272"
         origin="http://metamask.github.io"
-        url="http://metamask.github.io"
         asset={{
           address: '0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272',
           symbol: 'RAN',
@@ -148,7 +144,6 @@ describe('ApproveTransactionHeader', () => {
       <ApproveTransactionHeader
         from="0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272"
         origin={undefined}
-        url="http://metamask.github.io"
         asset={{
           address: '0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272',
           symbol: 'RAN',
@@ -165,7 +160,6 @@ describe('ApproveTransactionHeader', () => {
       <ApproveTransactionHeader
         from="0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272"
         origin="qr-code"
-        url="http://metamask.github.io"
         asset={{
           address: '0xC4955C0d639D99699Bfd7Ec54d9FaFEe40e4D272',
           symbol: 'RAN',
