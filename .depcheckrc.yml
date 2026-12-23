@@ -30,7 +30,6 @@ ignores:
   - '@types/jest'
   - '@types/react-native-video'
   - '@wdio/appium-service'
-  - '@wdio/browserstack-service'
   - '@wdio/junit-reporter'
   - '@wdio/local-runner'
   - '@wdio/spec-reporter'
