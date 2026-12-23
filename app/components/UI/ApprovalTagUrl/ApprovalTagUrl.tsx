@@ -12,6 +12,7 @@ import { getHost, prefixUrlWithProtocol } from '../../../util/browser';
 import useFavicon from '../../hooks/useFavicon/useFavicon';
 import stylesheet from './ApprovalTagUrl.styles';
 import { INTERNAL_ORIGINS } from '../../../constants/transaction';
+import { WALLET_CONNECT_ORIGIN } from '../../../util/walletconnect';
 
 const { ORIGIN_DEEPLINK, ORIGIN_QR_CODE } = AppConstants.DEEPLINKS;
 export const APPROVAL_TAG_URL_ORIGIN_PILL = 'APPROVAL_TAG_URL_ORIGIN_PILL';
@@ -57,7 +58,9 @@ const ApprovalTagUrl = ({
     } else if (sdkDappMetadata?.url) {
       title = prefixUrlWithProtocol(getHost(sdkDappMetadata.url));
     } else if (origin) {
-      title = prefixUrlWithProtocol(getHost(origin));
+      title = prefixUrlWithProtocol(
+        getHost(origin.replace(WALLET_CONNECT_ORIGIN, '')),
+      );
     } else {
       title = '';
     }

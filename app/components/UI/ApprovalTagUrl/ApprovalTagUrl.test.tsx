@@ -76,6 +76,18 @@ describe('ApprovalTagUrl', () => {
     expect(queryByText('https://trusted-exchange.example')).toBeNull();
   });
 
+  it('labels WalletConnect v1 requests with the peer host', () => {
+    const { getByText } = renderWithProvider(
+      <ApprovalTagUrl
+        from={ADDRESS_MOCK}
+        origin="wc::https://wc-dapp.example/app"
+      />,
+      { state: mockInitialState },
+    );
+
+    expect(getByText('https://wc-dapp.example')).toBeDefined();
+  });
+
   it('labels SDK requests with the dapp metadata bound to the origin', () => {
     const { getByText } = renderWithProvider(
       <ApprovalTagUrl
