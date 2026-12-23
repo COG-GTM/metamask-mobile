@@ -646,18 +646,17 @@ class TransactionReview extends PureComponent<
   };
 
   renderQRDetails() {
-    const currentPageInformation = { url: this.getRequesterUrl() };
     const {
       QRState,
-      transaction: { from },
+      transaction: { from, origin },
       onCancel,
       onConfirm,
     } = this.props;
 
+    const currentPageInformation = { origin, url: this.getRequesterUrl() };
     const styles = this.getStyles();
     return (
       <View style={styles.actionViewQRObject}>
-        {/* @ts-expect-error -- only the url is available here, as in the JS implementation */}
         <TransactionHeader currentPageInformation={currentPageInformation} />
         <QRSigningDetails
           QRState={QRState as IQRState}
