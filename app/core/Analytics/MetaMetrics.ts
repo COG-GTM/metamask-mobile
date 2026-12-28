@@ -5,6 +5,7 @@ import {
   UserTraits,
 } from '@segment/analytics-react-native';
 import axios, { AxiosHeaderValue } from 'axios';
+import branch from 'react-native-branch';
 import StorageWrapper from '../../store/storage-wrapper';
 import Logger from '../../util/Logger';
 import {
@@ -555,6 +556,7 @@ class MetaMetrics implements IMetaMetrics {
     if (this.#isConfigured) return true;
     try {
       this.enabled = await this.#isMetaMetricsEnabled();
+      branch.disableTracking(!this.enabled);
       // get the user unique id when initializing
       this.metametricsId = await this.#getMetaMetricsId();
       this.deleteRegulationId = await this.#getDeleteRegulationIdFromPrefs();
@@ -591,6 +593,7 @@ class MetaMetrics implements IMetaMetrics {
    */
   enable = async (enable = true): Promise<void> => {
     this.enabled = enable;
+    branch.disableTracking(!this.enabled);
     await this.#storeMetricsOptInPreference(this.enabled);
   };
 

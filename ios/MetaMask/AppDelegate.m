@@ -25,6 +25,8 @@
 
  // Uncomment this line to use the test key instead of the live one.
   // [RNBranch useTestInstance];
+  // Disable Branch tracking by default until MetaMetrics consent is evaluated in JS
+  [Branch setTrackingDisabled:YES];
   [RNBranch initSessionWithLaunchOptions:launchOptions isReferrable:YES];
   // You can add your custom initial props in the dictionary below.
   // They will be passed down to the ViewController used by React Native.

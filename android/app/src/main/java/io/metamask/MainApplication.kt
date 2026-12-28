@@ -24,6 +24,7 @@ import expo.modules.ApplicationLifecycleDispatcher
 import expo.modules.ReactNativeHostWrapper
 
 import cl.json.ShareApplication
+import io.branch.referral.Branch
 import io.branch.rnbranch.RNBranchModule
 import com.airbnb.android.react.lottie.LottiePackage
 import io.metamask.nativeModules.PreventScreenshotPackage
@@ -73,8 +74,9 @@ class MainApplication : Application(), ShareApplication, ReactApplication {
     override fun onCreate() {
         super.onCreate()
         
-        // Initialize Branch
+        // Initialize Branch with tracking disabled by default until MetaMetrics consent is evaluated in JS
         RNBranchModule.getAutoInstance(this)
+        Branch.getInstance()?.disableTracking(true)
 
         // Increase cursor window size
         try {
