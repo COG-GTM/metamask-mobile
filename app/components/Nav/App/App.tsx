@@ -847,7 +847,7 @@ const App: React.FC = () => {
     branch.subscribe((opts) => {
       const { error } = opts;
 
-      if (error) {
+      if (error && !/tracking is disabled/i.test(error)) {
         // Log error for analytics and continue handling deeplink
         const branchError = new Error(error);
         Logger.error(branchError, 'Error subscribing to branch.');

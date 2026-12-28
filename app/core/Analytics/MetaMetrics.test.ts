@@ -10,6 +10,7 @@ import {
   MIXPANEL_METAMETRICS_ID,
 } from '../../constants/storage';
 import axios, { AxiosError, AxiosResponse } from 'axios';
+import branch from 'react-native-branch';
 import {
   DataDeleteResponseStatus,
   DataDeleteStatus,
@@ -784,6 +785,33 @@ describe('MetaMetrics', () => {
 
     it('does not call MetaMetricsTestUtils.trackEvent when isE2E is false', async () => {
       await testE2EMode(false);
+    });
+  });
+
+  describe('Branch.io tracking consent synchronization', () => {
+    it('disables Branch tracking on configure when MetaMetrics is not opted in', async () => {
+      mockGet.mockResolvedValue(DENIED);
+      const metaMetrics = TestMetaMetrics.getInstance();
+      await metaMetrics.configure();
+
+      expect(branch.disableTracking).toHaveBeenCalledWith(true);
+    });
+
+    it('enables Branch tracking on configure when MetaMetrics is opted in', async () => {
+      mockGet.mockResolvedValue(AGREED);
+      const metaMetrics = TestMetaMetrics.getInstance();
+      await metaMetrics.configure();
+
+      expect(branch.disableTracking).toHaveBeenCalledWith(false);
+    });
+
+    it('synchronizes Branch tracking when enable(false) and enable(true) are called', async () => {
+      const metaMetrics = TestMetaMetrics.getInstance();
+      await metaMetrics.enable(false);
+      expect(branch.disableTracking).toHaveBeenLastCalledWith(true);
+
+      await metaMetrics.enable(true);
+      expect(branch.disableTracking).toHaveBeenLastCalledWith(false);
     });
   });
 });
